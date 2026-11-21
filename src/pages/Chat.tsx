@@ -107,17 +107,17 @@ function Chat() {
         followLatest.current = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
       }}>
         {messages.length === 0 && (
-          <p className="chat-empty">
+          <p className="chat-empty liquid-glass" data-liquid-glass="">
             {t("chat.empty")}
           </p>
         )}
         {messages.map((message) =>
           message.role === "user" ? (
-            <article key={message.id} className="chat-message chat-message-user">
+            <article key={message.id} className="chat-message chat-message-user liquid-glass" data-liquid-glass="">
               <p>{message.text}</p>
             </article>
           ) : (
-            <article key={message.id} className="chat-message chat-message-assistant">
+            <article key={message.id} className="chat-message chat-message-assistant liquid-glass" data-liquid-glass="">
               <p className="chat-reply">{message.answer ?? formatReply(message.query, message.results.length)}</p>
               {message.answer === null && (
                 <p className="chat-unavailable">{t("chat.aiUnavailable")}</p>
@@ -161,18 +161,18 @@ function Chat() {
         )}
       </div>
       {error && (
-        <p className="chat-error" role="alert">
+        <p className="chat-error liquid-glass-menu" role="alert">
           {tError(error.error, error.fallback)}
         </p>
       )}
       {actionError && (
-        <p className="chat-error" role="alert">
+        <p className="chat-error liquid-glass-menu" role="alert">
           {tError(actionError.error, actionError.fallback)}
         </p>
       )}
-      {searching && <p className="chat-progress" role="status">{t("chat.searching")}</p>}
+      {searching && <p className="chat-progress liquid-glass-menu" role="status">{t("chat.searching")}</p>}
       <form className="chat-form" onSubmit={handleSubmit}>
-        <label className="chat-input-label">
+        <label className="chat-input-label liquid-glass" data-liquid-glass="">
           <span>{t("chat.searchLabel")}</span>
           <input
             type="text"
@@ -182,7 +182,7 @@ function Chat() {
             placeholder={t("chat.searchPlaceholder")}
           />
         </label>
-        <button type="submit" disabled={searching || !query.trim()}>
+        <button type="submit" className="liquid-glass-chip glass-cta" disabled={searching || !query.trim()}>
           {t("chat.send")}
         </button>
       </form>

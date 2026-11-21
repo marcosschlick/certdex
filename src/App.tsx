@@ -39,16 +39,18 @@ function App() {
   if (setup !== "complete") {
     return (
       <main className="content">
-        {setup === "required" ? <Profile setup onComplete={() => setSetup("complete")} /> :
-          setup === "error" ? <div className="profile-actions"><p role="alert">{t("app.loadProfileError")}</p><button type="button" onClick={() => { setSetup("loading"); setAttempt((value) => value + 1); }}>{t("app.tryAgain")}</button></div> :
-          <p role="status">{t("app.loadingProfile")}</p>}
+        <div className="setup-shell">
+          {setup === "required" ? <Profile setup onComplete={() => setSetup("complete")} /> :
+            setup === "error" ? <div className="profile-actions"><p role="alert" className="liquid-glass-menu">{t("app.loadProfileError")}</p><button type="button" className="liquid-glass-chip glass-cta" onClick={() => { setSetup("loading"); setAttempt((value) => value + 1); }}>{t("app.tryAgain")}</button></div> :
+            <p role="status" className="liquid-glass-menu">{t("app.loadingProfile")}</p>}
+        </div>
       </main>
     );
   }
 
   return (
     <div className={page === "chat" ? "app app-chat" : "app"}>
-      <aside className="sidebar">
+      <aside className="sidebar liquid-glass" data-liquid-glass="">
         <div className="brand">
           <img src="/certdex-logo.svg" alt="" className="brand-logo" />
           <span>Certdex</span>

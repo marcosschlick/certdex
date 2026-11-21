@@ -370,8 +370,8 @@ function Documents() {
       <h1>{t("documents.title")}</h1>
       <section className="documents-list" aria-labelledby="documents-list-heading">
         <h2 id="documents-list-heading">{t("documents.registeredTitle")}</h2>
-        {optionsError && <p role="alert">{t("documents.optionsLoadError")}</p>}
-        <div className="document-filters">
+        {optionsError && <p role="alert" className="liquid-glass-menu">{t("documents.optionsLoadError")}</p>}
+        <div className="document-filters liquid-glass" data-liquid-glass="">
           <label className="document-filter"><span>{t("documents.searchLabel")}</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
           <label className="document-filter">
             <span>{t("documents.filterTypeLabel")}</span>
@@ -383,37 +383,40 @@ function Documents() {
           <label className="document-filter"><span>{t("documents.filterYearLabel")}</span><select value={year} onChange={(event) => setYear(event.target.value)}><option value="">{t("documents.allYears")}</option>{years.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
           <label className="document-filter"><span>{t("documents.filterTagLabel")}</span><select value={tag} onChange={(event) => setTag(event.target.value)}><option value="">{t("documents.allTags")}</option>{options.tags.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
         </div>
-        {documents && !listError && <p>{t("documents.totalWorkload", { hours: formatNumber(totalHours) })}</p>}
         {documents && !listError && (
-          <div className="profile-actions">
-            <button
-              type="button"
-              disabled={generatingReport || !visibleDocuments?.length}
-              onClick={generateReport}
-            >
-              {generatingReport ? t("documents.generatingReport") : t("documents.generateReport")}
-            </button>
-            {reportStatus && <p role="status">{renderMessage(reportStatus)}</p>}
-            {reportError && <p role="alert">{renderMessage(reportError)}</p>}
+          <div className="documents-toolbar">
+            <p className="liquid-glass-chip workload-chip">{t("documents.totalWorkload", { hours: formatNumber(totalHours) })}</p>
+            <div className="profile-actions">
+              <button
+                type="button"
+                className="liquid-glass-chip glass-cta"
+                disabled={generatingReport || !visibleDocuments?.length}
+                onClick={generateReport}
+              >
+                {generatingReport ? t("documents.generatingReport") : t("documents.generateReport")}
+              </button>
+              {reportStatus && <p role="status" className="liquid-glass-menu">{renderMessage(reportStatus)}</p>}
+              {reportError && <p role="alert" className="liquid-glass-menu">{renderMessage(reportError)}</p>}
+            </div>
           </div>
         )}
-        {listError ? <p role="alert">{t("documents.loadError")}</p> : documents === null ? <p role="status">{t("documents.loading")}</p> : (
+        {listError ? <p role="alert" className="liquid-glass-menu">{t("documents.loadError")}</p> : documents === null ? <p role="status" className="liquid-glass-menu">{t("documents.loading")}</p> : (
           visibleDocuments?.length === 0 ? (
-            <p>{t("documents.empty")}</p>
+            <p className="documents-empty liquid-glass" data-liquid-glass="">{t("documents.empty")}</p>
           ) : (
-            <div className="documents-table">
+            <div className="documents-table liquid-glass" data-liquid-glass="">
               <table>
                 <thead><tr><th>{t("documents.tableTitle")}</th><th>{t("documents.tableType")}</th><th>{t("documents.tableIssueDate")}</th><th>{t("documents.tableWorkload")}</th><th>{t("documents.tableFile")}</th><th>{t("documents.tableEdit")}</th><th>{t("documents.tableDelete")}</th></tr></thead>
                 <tbody>
                   {visibleDocuments?.map((document) => (
                     <tr key={document.id}>
-                      <td>{document.title || emptyValue}</td>
-                      <td>{tDocType(document.type)}</td>
-                      <td>{formatDate(document.issue_date, emptyValue)}</td>
-                      <td>{document.workload_hours !== null ? formatNumber(document.workload_hours) : emptyValue}</td>
-                      <td><button type="button" className="open-pdf" onClick={() => openDocument(document.id)} aria-label={t("documents.openFileAria", { title: documentDisplayTitle(document) })}>{t("documents.openFile")}</button></td>
-                      <td><button type="button" className="open-pdf" disabled={formLocked || deleting} onClick={() => editDocument(document)} aria-label={t("documents.editAria", { title: documentDisplayTitle(document) })}>{t("documents.edit")}</button></td>
-                      <td>
+                      <td data-label={t("documents.tableTitle")}>{document.title || emptyValue}</td>
+                      <td data-label={t("documents.tableType")}>{tDocType(document.type)}</td>
+                      <td data-label={t("documents.tableIssueDate")}>{formatDate(document.issue_date, emptyValue)}</td>
+                      <td data-label={t("documents.tableWorkload")}>{document.workload_hours !== null ? formatNumber(document.workload_hours) : emptyValue}</td>
+                      <td data-label={t("documents.tableFile")}><button type="button" className="open-pdf" onClick={() => openDocument(document.id)} aria-label={t("documents.openFileAria", { title: documentDisplayTitle(document) })}>{t("documents.openFile")}</button></td>
+                      <td data-label={t("documents.tableEdit")}><button type="button" className="open-pdf" disabled={formLocked || deleting} onClick={() => editDocument(document)} aria-label={t("documents.editAria", { title: documentDisplayTitle(document) })}>{t("documents.edit")}</button></td>
+                      <td data-label={t("documents.tableDelete")}>
                         {confirmDeleteId === document.id ? (
                           <span className="delete-actions">
                             <button type="button" className="delete-confirm" disabled={formLocked || deleting} onClick={() => deleteDocument(document.id)} aria-label={t("documents.confirmDeleteAria", { title: documentDisplayTitle(document) })}>{t("documents.confirmDelete")}</button>
@@ -430,15 +433,15 @@ function Documents() {
             </div>
           )
         )}
-        {openError && <p role="alert">{renderMessage(openError)}</p>}
-        {deleteError && <p role="alert">{renderMessage(deleteError)}</p>}
+        {openError && <p role="alert" className="liquid-glass-menu">{renderMessage(openError)}</p>}
+        {deleteError && <p role="alert" className="liquid-glass-menu">{renderMessage(deleteError)}</p>}
       </section>
       <h2 ref={editingHeading} tabIndex={-1} className="document-form-heading">{editing === null ? t("documents.formRegisterTitle") : t("documents.formEditTitle")}</h2>
       <form onSubmit={handleSubmit} onChange={() => setValidationMessage(undefined)} onInvalid={(event) => {
         const key = invalidFieldMessage(event);
         if (key) setValidationMessage(key);
       }}>
-        <fieldset className="profile-fields" disabled={formLocked} aria-busy={processing}>
+        <fieldset className="profile-fields liquid-glass" data-liquid-glass="" disabled={formLocked} aria-busy={processing}>
           <label>
             <span>{t("documents.fieldType")}</span>
             <select name="type" value={formValues.type} required onChange={handleFieldChange}>
@@ -482,16 +485,16 @@ function Documents() {
             />
           </div>
         </fieldset>
-        {validationMessage && <p role="alert">{t(validationMessage)}</p>}
-        {readingStatus && <p role="status">{renderMessage(readingStatus)}</p>}
-        {reading?.warnings.map((warning) => <p role="alert" key={warning}>{tWarning(warning)}</p>)}
-        {analysisStatus && <p role="status">{renderMessage(analysisStatus)}</p>}
-        <div className="document-file" aria-live="polite">
+        {validationMessage && <p role="alert" className="liquid-glass-menu">{t(validationMessage)}</p>}
+        {readingStatus && <p role="status" className="liquid-glass-menu">{renderMessage(readingStatus)}</p>}
+        {reading?.warnings.map((warning) => <p role="alert" className="liquid-glass-menu" key={warning}>{tWarning(warning)}</p>)}
+        {analysisStatus && <p role="status" className="liquid-glass-menu">{renderMessage(analysisStatus)}</p>}
+        <div className="document-file liquid-glass-menu" aria-live="polite">
           {fileStatus && <p>{renderMessage(fileStatus)}</p>}
         </div>
         <div className="profile-actions">
-          <button type="submit" disabled={formLocked || ((editing === null || !!fileName) && !ready)}>{saving ? t("documents.saving") : editing === null ? t("documents.registerButton") : t("documents.saveChanges")}</button>
-          {editing !== null && <button type="button" disabled={formLocked} onClick={() => { if (!formLocked) cancelEdit(); }}>{t("documents.cancel")}</button>}
+          <button type="submit" className="liquid-glass-chip glass-cta" disabled={formLocked || ((editing === null || !!fileName) && !ready)}>{saving ? t("documents.saving") : editing === null ? t("documents.registerButton") : t("documents.saveChanges")}</button>
+          {editing !== null && <button type="button" className="liquid-glass-chip glass-secondary" disabled={formLocked} onClick={() => { if (!formLocked) cancelEdit(); }}>{t("documents.cancel")}</button>}
         </div>
       </form>
     </section>
