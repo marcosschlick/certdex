@@ -11,9 +11,9 @@
   --bg: #282828;
   --text: #f8f8f8;
   --text-muted: rgb(248 248 248 / 74%);
-  --blue: #327de1;
-  --red: #df2935;
-  --purple: #430671;
+  --blue: #6ea8fe;
+  --red: #f27474;
+  --purple: #bb9af7;
   --surface: rgb(248 248 248 / 4%);
   --surface-raised: rgb(248 248 248 / 7%);
   --border: rgb(248 248 248 / 14%);
@@ -110,7 +110,7 @@ nav button {
 }
 
 nav button[aria-current="page"] {
-  background: rgb(50 125 225 / 16%);
+  background: rgb(110 168 254 / 16%);
   border-color: var(--blue);
   font-weight: 600;
 }
@@ -176,10 +176,10 @@ h1 {
 .chat-error {
   margin: 12px 0 0;
   padding: 10px 14px;
-  border: 1px solid rgb(223 41 53 / 55%);
+  border: 1px solid rgb(242 116 116 / 55%);
   border-left: 3px solid var(--red);
   border-radius: var(--radius-md);
-  background: rgb(223 41 53 / 12%);
+  background: rgb(242 116 116 / 12%);
   color: var(--text);
   font-size: 14px;
   animation: stateEnter 160ms var(--ease-out);
@@ -188,10 +188,10 @@ h1 {
 [role="status"] {
   margin: 12px 0 0;
   padding: 10px 14px;
-  border: 1px solid rgb(50 125 225 / 50%);
+  border: 1px solid rgb(110 168 254 / 50%);
   border-left: 3px solid var(--blue);
   border-radius: var(--radius-md);
-  background: rgb(50 125 225 / 12%);
+  background: rgb(110 168 254 / 12%);
   color: var(--text);
   font-size: 14px;
   animation: stateEnter 160ms var(--ease-out);
@@ -389,7 +389,7 @@ select option:checked {
   padding: 9px 16px;
   border: 1px solid var(--blue);
   border-radius: var(--radius-md);
-  background: rgb(50 125 225 / 16%);
+  background: rgb(110 168 254 / 16%);
   color: var(--text);
   font: inherit;
   font-size: 14px;
@@ -409,7 +409,7 @@ select option:checked {
   padding: 6px 11px;
   border: 1px solid var(--blue);
   border-radius: var(--radius-md);
-  background: rgb(50 125 225 / 10%);
+  background: rgb(110 168 254 / 10%);
   color: var(--text);
   font: inherit;
   font-size: 13px;
@@ -430,7 +430,7 @@ select option:checked {
   padding: 6px 11px;
   border: 1px solid var(--red);
   border-radius: var(--radius-md);
-  background: rgb(223 41 53 / 18%);
+  background: rgb(242 116 116 / 18%);
   color: var(--text);
   font: inherit;
   font-size: 13px;
@@ -505,7 +505,7 @@ nav button:focus-visible,
   .open-pdf:hover:not(:disabled),
   .chat-action-open:hover:not(:disabled),
   .chat-form button:hover:not(:disabled) {
-    background: rgb(50 125 225 / 26%);
+    background: rgb(110 168 254 / 26%);
   }
 
   .profile-actions button[type="button"]:not(:first-child):hover:not(:disabled),
@@ -514,11 +514,11 @@ nav button:focus-visible,
   }
 
   .existing-tags .open-pdf:hover:not(:disabled) {
-    background: rgb(67 6 113 / 55%);
+    background: rgb(187 154 247 / 55%);
   }
 
   .delete-confirm:hover:not(:disabled) {
-    background: rgb(223 41 53 / 28%);
+    background: rgb(242 116 116 / 28%);
   }
 
   .documents-table tbody tr:hover {
@@ -629,7 +629,7 @@ nav button:focus-visible,
   max-width: 100%;
   padding: 4px 10px;
   border-color: var(--purple);
-  background: rgb(67 6 113 / 35%);
+  background: rgb(187 154 247 / 35%);
   font-size: 12px;
   font-weight: 500;
   white-space: normal;
@@ -724,7 +724,7 @@ nav button:focus-visible,
   align-self: flex-end;
   max-width: min(80%, 560px);
   border-color: var(--blue);
-  background: rgb(50 125 225 / 16%);
+  background: rgb(110 168 254 / 16%);
 }
 
 .chat-message-user p,
@@ -774,7 +774,7 @@ nav button:focus-visible,
   padding: 2px 8px;
   border: 1px solid var(--purple);
   border-radius: var(--radius-sm);
-  background: rgb(67 6 113 / 35%);
+  background: rgb(187 154 247 / 35%);
   font-size: 12px;
   font-weight: 500;
   text-transform: capitalize;

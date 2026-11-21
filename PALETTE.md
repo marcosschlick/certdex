@@ -9,9 +9,9 @@
 
 Use accent colors in this priority order:
 
-1. Blue: `#327de1`
-2. Red: `#df2935`
-3. Purple: `#430671`
+1. Blue: `#6ea8fe`
+2. Red: `#f27474`
+3. Purple: `#bb9af7`
 
 Use the dark background and off-white text as the default interface colors.
 

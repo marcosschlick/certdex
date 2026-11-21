@@ -11,7 +11,7 @@ mod profile;
 mod regex_extraction;
 mod search;
 
-use tauri::Manager;
+use tauri::{Manager, RunEvent};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -56,6 +56,11 @@ pub fn run() {
             app.manage(pool);
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_, event| {
+            if matches!(event, RunEvent::Exit) {
+                tauri::async_runtime::block_on(ollama::unload_models());
+            }
+        });
 }

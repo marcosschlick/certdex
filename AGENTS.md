@@ -13,7 +13,7 @@
 - Do not refactor unrelated code.
 - Write tests for important business logic and bug fixes.
 - Do not write comments in implementation code. Code should be self-explanatory through clear naming and structure.
-- Follow the colors and UI rules defined in `color-palette.md`.
+- Follow the colors and UI rules defined in `PALETTE.md`.
 - Code, identifiers, commits and technical artifacts must be written in English.
 - All user-facing text must be available in English, Brazilian Portuguese and Uruguayan Spanish. Never hardcode UI strings.
 
