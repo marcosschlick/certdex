@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createComponent } from "./componentHarness.mjs";
 
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
+const nasa = {
+  id: 42,
+  title: "Galactic Problem Solver",
+  document_type: "certificate",
+  organization: "NASA",
+  issue_date: "2025-05-10",
+  file_path: "/home/user/Certificates/nasa.pdf",
+};
 
 function collectText(node) {
   if (node == null || typeof node === "boolean") return "";
@@ -11,128 +18,80 @@ function collectText(node) {
   return collectText(node.props?.children);
 }
 
-test("chat searches documents, shows real file path, and triggers open and reveal", async () => {
+function send(chat, message) {
+  chat.find((node) => node.type === "input").props.onChange({ target: { value: message } });
+  return chat.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+}
+
+const latestReply = (chat) => chat.find((node) => node.props?.className === "chat-reply");
+
+test("chat renders a textual answer with document actions and sends recent context", async () => {
   const calls = [];
-  const invoke = async (command, args) => {
+  const chat = createComponent("Chat", async (command, args) => {
     calls.push([command, args]);
-    if (command === "search_documents_chat") {
-      return {
-        query: "certificacao",
-        used_embeddings: true,
-        results: [
-          {
-            id: 42,
-            title: "Certificação Rust",
-            document_type: "certificate",
-            organization: "IFSul",
-            issue_date: "2025-05-10",
-            file_path: "/home/user/Certificates/certificate/2025/ifsul/certificacao-rust.pdf",
-            score: 0.92,
-            matched_by: "hybrid",
-          },
-        ],
-      };
-    }
-    return null;
-  };
+    if (command !== "reply_to_chat") return null;
+    return {
+      query: args.query,
+      answer: args.history.length ? "Foi emitido em 10 de maio de 2025." : "Sim, você tem um certificado da NASA.",
+      results: [nasa],
+    };
+  }, false, {}, { navigator: { languages: ["pt-BR"] } });
 
-  const chat = createComponent("Chat", invoke);
-  const input = chat.find((node) => node.type === "input");
-  input.props.onChange({ target: { value: "certificacao" } });
-
-  const form = chat.find((node) => node.type === "form");
-  await form.props.onSubmit({ preventDefault() {} });
-  await flush();
-
-  const reply = chat.find((node) => node.props?.className === "chat-reply");
-  assert.equal(collectText(reply), 'Found 1 document matching "certificacao":');
-
-  const path = chat.find((node) => node.props?.className === "chat-result-path");
-  assert.equal(
-    collectText(path),
-    "/home/user/Certificates/certificate/2025/ifsul/certificacao-rust.pdf",
-  );
-
-  const openButton = chat.find((node) => node.props?.className === "chat-action-open");
-  await openButton.props.onClick();
-
-  const revealButton = chat.find((node) => node.props?.className === "chat-action-reveal");
-  await revealButton.props.onClick();
+  await send(chat, "Tenho certificado da NASA?");
+  assert.equal(collectText(latestReply(chat)), "Sim, você tem um certificado da NASA.");
+  assert.equal(collectText(chat.find((node) => node.props?.className === "chat-result-path")), nasa.file_path);
+  assert.equal(collectText(chat.find((node) => node.props?.className === "chat-result-type")), "Certificado");
+  await chat.find((node) => node.props?.className === "chat-action-open").props.onClick();
+  await chat.find((node) => node.props?.className === "chat-action-reveal").props.onClick();
+  await send(chat, "Qual foi a data?");
 
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
-    ["search_documents_chat", { query: "certificacao" }],
+    ["reply_to_chat", { query: "Tenho certificado da NASA?", locale: "pt-BR", history: [] }],
     ["open_document", { id: 42 }],
     ["reveal_document", { id: 42 }],
+    ["reply_to_chat", { query: "Qual foi a data?", locale: "pt-BR", history: [
+      { question: "Tenho certificado da NASA?", answer: "Sim, você tem um certificado da NASA.", document_ids: [42] },
+    ] }],
   ]);
+  assert.ok(collectText(chat.find((node) => node.props?.className === "chat-messages")).includes("Foi emitido em 10 de maio de 2025."));
 });
 
-test("chat renders localized empty reply and error feedback", async () => {
-  let fail = false;
-  const invoke = async (command) => {
-    if (command === "search_documents_chat") {
-      if (fail) throw "database.error";
-      return {
-        query: "missing",
-        used_embeddings: false,
-        results: [],
-      };
-    }
-    return null;
-  };
-
-  const chat = createComponent("Chat", invoke, false, {}, { navigator: { languages: ["es-UY"] } });
-  chat.find((node) => node.type === "input").props.onChange({ target: { value: "missing" } });
-  await chat.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
-  await flush();
-
-  const reply = chat.find((node) => node.props?.className === "chat-reply");
-  assert.equal(collectText(reply), 'No se encontraron documentos para "missing".');
+test("general questions receive only text and sending keeps a stable label", async () => {
+  let finish;
+  let calls = 0;
+  const chat = createComponent("Chat", (_command, { query }) => {
+    calls += 1;
+    return new Promise((resolve) => { finish = () => resolve({ query, answer: "Meu nome é Certdex.", results: [] }); });
+  }, false, {}, { navigator: { languages: ["pt-BR"] } });
+  chat.find((node) => node.type === "input").props.onChange({ target: { value: "Qual o teu nome?" } });
+  const submit = chat.find((node) => node.type === "form").props.onSubmit;
+  const sending = submit({ preventDefault() {} });
+  await submit({ preventDefault() {} });
+  assert.equal(calls, 1);
+  const button = chat.find((node) => node.props?.type === "submit");
+  assert.equal(button.props.disabled, true);
+  assert.equal(collectText(button), "Enviar");
+  assert.equal(collectText(chat.find((node) => node.props?.role === "status")), "Preparando uma resposta…");
+  finish();
+  await sending;
+  assert.equal(collectText(latestReply(chat)), "Meu nome é Certdex.");
   assert.equal(chat.find((node) => node.props?.className === "chat-result-card"), undefined);
+});
+
+test("chat keeps translated search results and action errors when the assistant is unavailable", async () => {
+  let fail = false;
+  const chat = createComponent("Chat", async (command, args) => {
+    if (command === "open_document") throw "document.file_not_found";
+    if (fail) throw "database.error";
+    return { query: args.query, answer: null, results: [nasa] };
+  }, false, {}, { navigator: { languages: ["es-UY"] } });
+  await send(chat, "NASA");
+  assert.equal(collectText(latestReply(chat)), 'Se encontró 1 documento para "NASA":');
+  assert.match(collectText(chat.find((node) => node.props?.className === "chat-unavailable")), /palabras clave/);
+  await chat.find((node) => node.props?.className === "chat-action-open").props.onClick();
+  assert.match(collectText(chat.find((node) => node.props?.role === "alert")), /archivo/i);
 
   fail = true;
-  chat.find((node) => node.type === "input").props.onChange({ target: { value: "retry" } });
-  await chat.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
-  await flush();
-
-  const alert = chat.find((node) => node.props?.role === "alert");
-  assert.equal(collectText(alert), "Ocurrió un error en la base de datos. Intentá de nuevo.");
-});
-
-test("chat shows FTS5 mode indicator, translated document type, and action errors", async () => {
-  const invoke = async (command) => {
-    if (command === "search_documents_chat") {
-      return {
-        query: "rust",
-        used_embeddings: false,
-        results: [
-          {
-            id: 1,
-            title: "Rust Workshop",
-            document_type: "course",
-            organization: "IFSul",
-            issue_date: "2025-05-10",
-            file_path: "/tmp/rust.pdf",
-            score: 1,
-            matched_by: "keyword",
-          },
-        ],
-      };
-    }
-    if (command === "open_document") throw "document.file_not_found";
-    return null;
-  };
-
-  const chat = createComponent("Chat", invoke, false, {}, { navigator: { languages: ["pt-BR"] } });
-  chat.find((node) => node.type === "input").props.onChange({ target: { value: "rust" } });
-  await chat.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
-  await flush();
-
-  const mode = chat.find((node) => node.props?.className === "chat-mode");
-  assert.equal(collectText(mode), "Busca por palavras-chave (FTS5)");
-  const docType = chat.find((node) => node.props?.className === "chat-result-type");
-  assert.equal(collectText(docType), "Curso");
-
-  await chat.find((node) => node.props?.className === "chat-action-open").props.onClick();
-  const alert = chat.find((node) => node.props?.role === "alert");
-  assert.equal(collectText(alert), "Arquivo do documento não encontrado.");
+  await send(chat, "retry");
+  assert.equal(collectText(chat.find((node) => node.props?.role === "alert")), "Ocurrió un error en la base de datos. Intentá de nuevo.");
 });

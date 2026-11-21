@@ -33,7 +33,7 @@ pub(crate) async fn create_tables(pool: &SqlitePool) -> Result<(), sqlx::Error> 
     let columns: Vec<String> = sqlx::query_scalar("SELECT name FROM pragma_table_info('profile')")
         .fetch_all(pool)
         .await?;
-    for column in ["photo_path", "documents_dir"] {
+    for column in ["photo_path", "documents_dir", "postal_code"] {
         if !columns.iter().any(|existing| existing == column) {
             sqlx::query(sqlx::AssertSqlSafe(format!(
                 "ALTER TABLE profile ADD COLUMN {column} TEXT"
@@ -117,7 +117,7 @@ mod tests {
     }
 
     #[test]
-    fn adds_photo_path_to_existing_profile_without_losing_data() {
+    fn adds_optional_columns_to_existing_profile_without_losing_data() {
         tauri::async_runtime::block_on(async {
             let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
             sqlx::query("CREATE TABLE profile (id INTEGER PRIMARY KEY, name TEXT)")
@@ -130,14 +130,15 @@ mod tests {
                 .unwrap();
             create_tables(&pool).await.unwrap();
             create_tables(&pool).await.unwrap();
-            let (name, photo, documents_dir): (String, Option<String>, Option<String>) =
-                sqlx::query_as("SELECT name, photo_path, documents_dir FROM profile WHERE id = 1")
-                    .fetch_one(&pool)
-                    .await
-                    .unwrap();
+            let (name, photo, documents_dir, postal_code): (String, Option<String>, Option<String>, Option<String>) =
+                sqlx::query_as("SELECT name, photo_path, documents_dir, postal_code FROM profile WHERE id = 1")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
             assert_eq!(name, "Existing");
             assert_eq!(photo, None);
             assert_eq!(documents_dir, None);
+            assert_eq!(postal_code, None);
         });
     }
 

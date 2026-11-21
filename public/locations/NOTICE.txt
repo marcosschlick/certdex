@@ -1,0 +1,12 @@
+Country and settlement data adapted from Countries States Cities Database by Darshan Gada and contributors.
+Source: https://github.com/dr5hn/countries-states-cities-database/releases/tag/v5.2.0-export.1
+License: Open Database License 1.0 (ODbL.txt). Individual contents use the Database Contents License: https://opendatacommons.org/licenses/dbcl/1-0/
+Downstream data has been projected to country codes, names, aliases, regions and settlement names, filtered by settlement type, and reorganized into per-country files.
+Upstream acknowledgments: https://github.com/dr5hn/countries-states-cities-database#credits
+
+Uruguay postal code data adapted from GeoNames.
+Source: https://download.geonames.org/export/zip/UY.zip (retrieved 2026-11-21)
+License: https://creativecommons.org/licenses/by/4.0/
+The bundled postal data retains the postal code, locality and department, with known neighborhoods mapped to their parent city.
+
+Online lookups use ViaCEP (https://viacep.com.br/) for Brazil and Zippopotam.us (https://api.zippopotam.us/) for its supported countries.

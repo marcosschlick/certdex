@@ -47,14 +47,14 @@ function App() {
   }
 
   return (
-    <div className="app">
+    <div className={page === "chat" ? "app app-chat" : "app"}>
       <aside className="sidebar">
-        <div className="sidebar-photo">
-          {photoUrl ? <img src={photoUrl} alt={t("app.profileAlt")} /> : <span aria-label={t("app.noProfilePhoto")}>●</span>}
-        </div>
         <div className="brand">
           <img src="/certdex-logo.svg" alt="" className="brand-logo" />
           <span>Certdex</span>
+        </div>
+        <div className="sidebar-photo">
+          {photoUrl ? <img src={photoUrl} alt={t("app.profileAlt")} /> : <span role="img" aria-label={t("app.noProfilePhoto")}>👤</span>}
         </div>
         <nav aria-label={t("app.mainNavigation")}>
           <button

@@ -1,15 +1,16 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import FilePicker from "../components/FilePicker";
+import ProfileLocation from "../components/ProfileLocation";
+import { invalidFieldMessage } from "../formValidation";
 import { isSupportedLocale, localeLabels, supportedLocales, type TranslationKey } from "../i18n.ts";
 import { useI18n } from "../i18nContext";
 import { isProfileComplete, requiredProfileFields } from "../profile";
+import type { Residence } from "../profileLocation";
 
-type ProfileData = {
+type ProfileData = Residence & {
   name: string;
   email: string;
   phone: string;
-  city: string;
-  state: string;
-  country: string;
   github: string;
   linkedin: string;
   orcid: string;
@@ -34,13 +35,13 @@ declare global {
   }
 }
 
-const fields: { name: keyof ProfileData; labelKey: TranslationKey; multiline?: boolean; placeholder?: string }[] = [
+type ProfileField = { name: keyof ProfileData; labelKey: TranslationKey; multiline?: boolean; placeholder?: string };
+const identityFields: ProfileField[] = [
   { name: "name", labelKey: "profile.name" },
   { name: "email", labelKey: "profile.email" },
   { name: "phone", labelKey: "profile.phone" },
-  { name: "city", labelKey: "profile.city" },
-  { name: "state", labelKey: "profile.state" },
-  { name: "country", labelKey: "profile.country" },
+];
+const additionalFields: ProfileField[] = [
   { name: "github", labelKey: "profile.github" },
   { name: "linkedin", labelKey: "profile.linkedin" },
   { name: "orcid", labelKey: "profile.orcid" },
@@ -55,6 +56,8 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [message, setMessage] = useState<ProfileMessage>(null);
   const [saving, setSaving] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [photoName, setPhotoName] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -66,7 +69,7 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!profile || saving) return;
+    if (!profile || saving || lookingUp) return;
     if (!isProfileComplete(profile)) {
       setMessage({ key: "error.profile.required_fields" });
       return;
@@ -75,7 +78,7 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
     setMessage(null);
     try {
       await window.__TAURI__.core.invoke("save_profile", {
-        profile: { ...profile, documents_dir: profile.documents_dir ?? "" },
+        profile: { ...profile, documents_dir: profile.documents_dir ?? "", postal_code: profile.postal_code?.trim() ?? "" },
       });
       if (setup) onComplete?.();
       else setMessage({ key: "profile.saved" });
@@ -86,15 +89,14 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
     }
   }
 
-  async function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
+  async function handlePhotoChange(file: File) {
+    if (saving) return;
     setSaving(true);
     setMessage(null);
     try {
       const data = Array.from(new Uint8Array(await file.arrayBuffer()));
       await window.__TAURI__.core.invoke("save_profile_photo", { data });
+      setPhotoName(file.name);
       onPhotoChange?.();
       setMessage({ key: "profile.photoSaved" });
     } catch (error) {
@@ -110,17 +112,41 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
       ? t(message.key)
       : tError(message.error, message.fallback);
 
+  function renderField(field: ProfileField) {
+    const fieldProps = {
+      name: field.name,
+      value: profile?.[field.name] ?? "",
+      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+        const value = event.target.value;
+        setProfile((current) => current && { ...current, [field.name]: value });
+        setMessage(null);
+      },
+    };
+    return (
+      <label key={field.name} className={field.multiline ? "profile-field-wide" : undefined}>
+        <span>{t(field.labelKey)}</span>
+        {field.multiline ? <textarea {...fieldProps} rows={4} /> : (
+          <input {...fieldProps} required={requiredProfileFields.some((name) => name === field.name)}
+            type={field.name === "email" ? "email" : "text"} placeholder={field.placeholder} />
+        )}
+      </label>
+    );
+  }
+
   return (
     <section className="profile">
       <h1>{setup ? t("profile.setupTitle") : t("profile.title")}</h1>
       {setup && <p>{t("profile.setupPrompt")}</p>}
       {profile ? (
-        <form onSubmit={handleSubmit}>
-          {!setup && <label className="photo-field">
-            <span>{t("profile.photoLabel")}</span>
-            <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" disabled={saving} onChange={handlePhotoChange} />
+        <form onSubmit={handleSubmit} onInvalid={(event) => {
+          const key = invalidFieldMessage(event);
+          if (key) setMessage({ key });
+        }}>
+          {!setup && <div className="photo-field">
+            <FilePicker label={t("profile.photoLabel")} accept="image/png,image/jpeg,image/gif,image/webp"
+              fileName={photoName} disabled={saving} onSelect={handlePhotoChange} />
             <span className="photo-hint">{t("profile.photoHint")}</span>
-          </label>}
+          </div>}
           <fieldset disabled={saving} className="profile-fields">
             <label>
               <span>{t("profile.language")}</span>
@@ -138,25 +164,20 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
                 ))}
               </select>
             </label>
-            {fields.filter((field) => !setup || requiredProfileFields.some((name) => name === field.name)).map((field) => (
-              <label key={field.name} className={field.multiline ? "profile-field-wide" : undefined}>
-                <span>{t(field.labelKey)}</span>
-                {field.multiline ? (
-                  <textarea value={profile[field.name] ?? ""} rows={4} onChange={(event) => {
-                    setProfile({ ...profile, [field.name]: event.target.value });
-                    setMessage(null);
-                  }} />
-                ) : (
-                  <input required={requiredProfileFields.some((name) => name === field.name)} type={field.name === "email" ? "email" : "text"} placeholder={field.placeholder} value={profile[field.name] ?? ""} onChange={(event) => {
-                    setProfile({ ...profile, [field.name]: event.target.value });
-                    setMessage(null);
-                  }} />
-                )}
-              </label>
-            ))}
+            {identityFields.map(renderField)}
+            <ProfileLocation
+              value={{ country: profile.country, state: profile.state, city: profile.city, postal_code: profile.postal_code ?? "" }}
+              onChange={(location) => {
+                setProfile((current) => current && { ...current, ...location });
+                setMessage(null);
+              }}
+              lookingUp={lookingUp}
+              onLookupChange={setLookingUp}
+            />
+            {!setup && additionalFields.map(renderField)}
           </fieldset>
           <div className="profile-actions">
-            <button type="submit" disabled={saving}>{saving ? t("profile.saving") : setup ? t("profile.saveAndContinue") : t("profile.saveChanges")}</button>
+            <button type="submit" disabled={saving || lookingUp}>{saving ? t("profile.saving") : setup ? t("profile.saveAndContinue") : t("profile.saveChanges")}</button>
             <p role="status">{renderedMessage}</p>
           </div>
         </form>

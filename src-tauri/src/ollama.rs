@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 const MODEL: &str = "qwen3:1.7b";
+const CHAT_URL: &str = "http://localhost:11434/api/chat";
 const EMBED_MODEL: &str = "nomic-embed-text";
 const EMBED_URL: &str = "http://localhost:11434/api/embed";
 const MAX_EMBED_CHARS: usize = 8000;
@@ -52,7 +53,11 @@ pub(crate) fn default_embed_url() -> &'static str {
     EMBED_URL
 }
 
-fn truncate_chars(text: &str, max_chars: usize) -> &str {
+pub(crate) fn default_chat_url() -> &'static str {
+    CHAT_URL
+}
+
+pub(crate) fn truncate_chars(text: &str, max_chars: usize) -> &str {
     match text.char_indices().nth(max_chars) {
         Some((index, _)) => &text[..index],
         None => text,
@@ -95,7 +100,7 @@ pub(crate) async fn generate_embedding_at(url: &str, text: &str) -> Result<Vec<f
 }
 
 async fn analyze_document(text: &str) -> Result<DocumentAnalysis, String> {
-    analyze_at("http://localhost:11434/api/chat", text).await
+    analyze_at(CHAT_URL, text).await
 }
 
 #[tauri::command]
@@ -109,13 +114,7 @@ pub(crate) async fn analyze_pdf_text(text: String) -> Result<DocumentAnalysis, S
 async fn analyze_at(url: &str, text: &str) -> Result<DocumentAnalysis, String> {
     let schema: serde_json::Value = serde_json::from_str(DOCUMENT_ANALYSIS_SCHEMA)
         .map_err(|_| "ollama.invalid_schema".to_string())?;
-    let client = reqwest::Client::builder()
-        .no_proxy()
-        .timeout(Duration::from_secs(180))
-        .build()
-        .map_err(|_| "ollama.client_failed".to_string())?;
-    let response = client.post(url).json(&serde_json::json!({
-        "model": MODEL,
+    let payload = serde_json::json!({
         "stream": false,
         "format": schema,
         "messages": [
@@ -123,17 +122,40 @@ async fn analyze_at(url: &str, text: &str) -> Result<DocumentAnalysis, String> {
             {"role": "user", "content": text}
         ],
         "options": {"temperature": 0}
-    }))
-    .send().await.map_err(|_| "ollama.contact_failed".to_string())?
-    .error_for_status().map_err(|_| "ollama.analysis_failed".to_string())?;
+    });
+    let content = request_chat(url, payload, 180, "ollama.analysis_failed").await?;
+    let llm: LlmDocumentAnalysis = serde_json::from_str(&content)
+        .map_err(|_| "ollama.invalid_analysis".to_string())?;
+    let regex = extract_with_regex(text);
+    Ok(combine_analysis(regex, llm))
+}
+
+pub(crate) async fn request_chat(
+    url: &str,
+    mut payload: serde_json::Value,
+    timeout_seconds: u64,
+    status_error: &str,
+) -> Result<String, String> {
+    payload["model"] = serde_json::Value::String(MODEL.into());
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(timeout_seconds))
+        .build()
+        .map_err(|_| "ollama.client_failed".to_string())?;
+    let response = client
+        .post(url)
+        .json(&payload)
+        .send()
+        .await
+        .map_err(|_| "ollama.contact_failed".to_string())?
+        .error_for_status()
+        .map_err(|_| status_error.to_string())?;
     let response: ChatResponse = response
         .json()
         .await
         .map_err(|_| "ollama.invalid_response".to_string())?;
-    let llm: LlmDocumentAnalysis = serde_json::from_str(&response.message.content)
-        .map_err(|_| "ollama.invalid_analysis".to_string())?;
-    let regex = extract_with_regex(text);
-    Ok(combine_analysis(regex, llm))
+    Ok(response.message.content)
 }
 
 async fn check_status(url: &str) -> Result<OllamaStatus, String> {
@@ -169,12 +191,12 @@ pub(crate) async fn check_ollama() -> Result<OllamaStatus, String> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use std::io::{Read, Write};
     use std::net::TcpListener;
 
-    fn read_http_body(stream: &mut std::net::TcpStream) -> Option<serde_json::Value> {
+    pub(crate) fn read_http_body(stream: &mut std::net::TcpStream) -> Option<serde_json::Value> {
         let mut bytes = Vec::new();
         let mut buffer = [0; 4096];
         loop {

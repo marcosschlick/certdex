@@ -86,6 +86,12 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
   vm.runInNewContext(source("../src/documentForm.ts"), { exports: formModule.exports });
   const profileModule = { exports: {} };
   vm.runInNewContext(source("../src/profile.ts"), { exports: profileModule.exports });
+  const locationModule = { exports: {} };
+  vm.runInNewContext(source("../src/profileLocation.ts"), { exports: locationModule.exports });
+  const validationModule = { exports: {} };
+  vm.runInNewContext(source("../src/formValidation.ts"), { exports: validationModule.exports });
+  const FilePicker = function FilePicker() {};
+  const ProfileLocation = function ProfileLocation() {};
   const reportModule = { exports: {} };
   const jsPdfStub = {
     jsPDF: class {
@@ -103,6 +109,7 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
     exports: reportModule.exports,
     require(id) {
       if (id === "jspdf") return jsPdfStub;
+      if (id === "./profileLocation.ts") return locationModule.exports;
       if (id === "./i18n.ts" || id === "./i18n") return i18nModule.exports;
       throw new Error(`Unexpected import: ${id}`);
     },
@@ -113,7 +120,10 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
     require(id) {
       if (id === "react") return react;
       if (id === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
+      if (id === "../components/FilePicker") return { __esModule: true, default: FilePicker };
+      if (id === "../components/ProfileLocation") return { __esModule: true, default: ProfileLocation };
       if (id === "../documentForm") return formModule.exports;
+      if (id === "../formValidation") return validationModule.exports;
       if (id === "../profile") return profileModule.exports;
       if (id === "../report") return reportModule.exports;
       if (id === "../i18n.ts" || id === "../i18n") return i18nModule.exports;

@@ -274,12 +274,38 @@ pub(crate) async fn try_refresh_document_embedding_at(
 }
 
 pub(crate) fn sanitize_fts_query(query: &str) -> String {
-    let tokens: Vec<String> = query
+    let mut tokens: Vec<String> = query
         .split(|character: char| !character.is_alphanumeric())
         .filter(|token| !token.is_empty())
-        .map(|token| format!("\"{token}\"*"))
+        .map(str::to_lowercase)
+        .filter(|token| {
+            !matches!(
+                token.as_str(),
+                "a" | "an" | "and" | "are" | "as" | "at" | "da" | "de" | "del" | "do" | "dos"
+                    | "e" | "el" | "em" | "en" | "es" | "eu" | "for" | "from" | "have" | "i"
+                    | "in" | "is" | "la" | "las" | "los" | "me" | "meu" | "meus" | "mi"
+                    | "minha" | "mis" | "my" | "na" | "no" | "o" | "of" | "os" | "para"
+                    | "por" | "que" | "qual" | "qué" | "quais" | "se" | "su" | "tem" | "tenho"
+                    | "tengo" | "teu" | "the" | "to" | "tu" | "um" | "uma" | "un" | "una"
+                    | "você" | "what" | "which" | "with" | "y" | "yo" | "you" | "your"
+            )
+        })
         .collect();
-    tokens.join(" OR ")
+    let generic_document_term = |word: &str| {
+        matches!(
+            word,
+            "certificate" | "certificates" | "certificado" | "certificados"
+                | "document" | "documents" | "documento" | "documentos"
+        )
+    };
+    if tokens.iter().any(|word| !generic_document_term(word)) {
+        tokens.retain(|word| !generic_document_term(word));
+    }
+    tokens
+        .iter()
+        .map(|token| format!("\"{token}\"*"))
+        .collect::<Vec<_>>()
+        .join(" OR ")
 }
 
 pub(crate) fn cosine_similarity(a: &[f32], b: &[f32]) -> f64 {
@@ -389,29 +415,8 @@ pub(crate) async fn search_documents(
 
     let mut results = Vec::with_capacity(scored.len());
     for (doc_id, score, matched_by) in scored {
-        let meta: Option<DocumentMetaRow> = sqlx::query_as(
-            "SELECT d.id, d.title, d.type, o.name AS organization, COALESCE(d.issue_date, d.start_date, d.end_date) AS issue_date, d.file_path
-             FROM documents d
-             LEFT JOIN organizations o ON o.id = d.organization_id
-             WHERE d.id = ?",
-        )
-        .bind(doc_id)
-        .fetch_optional(pool)
-        .await
-        .map_err(|_| "database.error".to_string())?;
-        if let Some(meta) = meta
-            && let Some(file_path) = meta.file_path
-        {
-            results.push(ChatDocumentResult {
-                id: meta.id,
-                title: meta.title,
-                document_type: meta.r#type,
-                organization: meta.organization,
-                issue_date: meta.issue_date,
-                file_path,
-                score,
-                matched_by: matched_by.to_string(),
-            });
+        if let Some(result) = document_result(pool, doc_id, score, matched_by).await? {
+            results.push(result);
         }
     }
 
@@ -422,12 +427,34 @@ pub(crate) async fn search_documents(
     })
 }
 
-#[tauri::command]
-pub(crate) async fn search_documents_chat(
-    pool: tauri::State<'_, SqlitePool>,
-    query: String,
-) -> Result<ChatSearchResponse, String> {
-    search_documents(&pool, default_embed_url(), &query).await
+pub(crate) async fn document_result(
+    pool: &SqlitePool,
+    id: i64,
+    score: f64,
+    matched_by: &str,
+) -> Result<Option<ChatDocumentResult>, String> {
+    let row: Option<DocumentMetaRow> = sqlx::query_as(
+        "SELECT d.id, d.title, d.type, o.name AS organization, COALESCE(d.issue_date, d.start_date, d.end_date) AS issue_date, d.file_path
+         FROM documents d
+         LEFT JOIN organizations o ON o.id = d.organization_id
+         WHERE d.id = ?",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await
+    .map_err(|_| "database.error".to_string())?;
+    Ok(row.and_then(|row| {
+        Some(ChatDocumentResult {
+            id: row.id,
+            title: row.title,
+            document_type: row.r#type,
+            organization: row.organization,
+            issue_date: row.issue_date,
+            file_path: row.file_path?,
+            score,
+            matched_by: matched_by.to_string(),
+        })
+    }))
 }
 
 #[cfg(test)]

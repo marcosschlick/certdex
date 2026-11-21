@@ -16,6 +16,8 @@ pub(crate) struct Profile {
     city: String,
     state: String,
     country: String,
+    #[serde(default)]
+    postal_code: String,
     github: String,
     linkedin: String,
     orcid: String,
@@ -59,6 +61,7 @@ async fn load(pool: &SqlitePool) -> Result<Profile, sqlx::Error> {
         "SELECT COALESCE(name, '') AS name, COALESCE(email, '') AS email,
             COALESCE(phone, '') AS phone, COALESCE(city, '') AS city,
             COALESCE(state, '') AS state, COALESCE(country, '') AS country,
+            COALESCE(postal_code, '') AS postal_code,
             COALESCE(github, '') AS github, COALESCE(linkedin, '') AS linkedin,
             COALESCE(orcid, '') AS orcid, COALESCE(website, '') AS website,
             COALESCE(professional_summary, '') AS professional_summary,
@@ -87,11 +90,11 @@ async fn save(pool: &SqlitePool, home: &Path, profile: &Profile) -> Result<(), S
     }
     resolve_documents_dir(home, &profile.documents_dir)?;
     sqlx::query(
-        "INSERT INTO profile (id, name, email, phone, city, state, country, github, linkedin, orcid, website, professional_summary, academic_summary, documents_dir)
-        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        "INSERT INTO profile (id, name, email, phone, city, state, country, postal_code, github, linkedin, orcid, website, professional_summary, academic_summary, documents_dir)
+        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET name = excluded.name, email = excluded.email,
             phone = excluded.phone, city = excluded.city, state = excluded.state,
-            country = excluded.country, github = excluded.github, linkedin = excluded.linkedin,
+            country = excluded.country, postal_code = excluded.postal_code, github = excluded.github, linkedin = excluded.linkedin,
             orcid = excluded.orcid, website = excluded.website,
             professional_summary = excluded.professional_summary, academic_summary = excluded.academic_summary,
             documents_dir = excluded.documents_dir",
@@ -102,6 +105,7 @@ async fn save(pool: &SqlitePool, home: &Path, profile: &Profile) -> Result<(), S
     .bind(&profile.city)
     .bind(&profile.state)
     .bind(&profile.country)
+    .bind(profile.postal_code.trim())
     .bind(&profile.github)
     .bind(&profile.linkedin)
     .bind(&profile.orcid)
@@ -336,6 +340,7 @@ mod tests {
                 city: "City".into(),
                 state: "State".into(),
                 country: "Country".into(),
+                postal_code: "01001-000".into(),
                 github: "GitHub".into(),
                 linkedin: "LinkedIn".into(),
                 orcid: "ORCID".into(),
@@ -347,6 +352,7 @@ mod tests {
             save(&pool, &home, &profile).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), profile);
             profile.name = "Updated".into();
+            profile.postal_code = "90210".into();
             save(&pool, &home, &profile).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), profile);
             let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM profile")

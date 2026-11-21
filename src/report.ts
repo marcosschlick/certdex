@@ -1,4 +1,5 @@
 import { jsPDF } from "jspdf";
+import { WHOLE_COUNTRY } from "./profileLocation.ts";
 import {
   formatDate,
   formatNumber,
@@ -126,7 +127,8 @@ export function generateReportPdf(
   );
 
   writeWrapped(translate(locale, "report.profileHeading"), 12, "bold", 2);
-  const location = [report.profile.city, report.profile.state, report.profile.country].filter(Boolean).join(", ");
+  const location = [report.profile.city, report.profile.state, report.profile.country]
+    .filter((part) => part && part !== WHOLE_COUNTRY).join(", ");
   const profileLines = [
     translate(locale, "report.name", { value: report.profile.name }),
     translate(locale, "report.contact", { email: report.profile.email, phone: report.profile.phone }),

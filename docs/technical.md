@@ -34,13 +34,18 @@ When a document is saved, `src-tauri/src/search.rs` indexes its fields in SQLite
 Certdex uses two local Ollama models on `http://localhost:11434` so personal documents stay on the user's machine:
 
 - `qwen3:1.7b` (`/api/chat`, `temperature: 0`, enforced JSON schema) extracts `type`, `title`, `role`, `organization`, and `event`. Certificates use varied wording and layouts across institutions, so deterministic patterns cannot reliably separate an issuing organization from a recipient or an event name from a course title. Deterministic fields such as dates, workload hours, validation codes, and URLs are handled by regular expressions instead.
+- After searching, Certdex uses the same model to route Chat messages. Catalog replies receive a bounded set of records and recent turns. General replies use conversational history. Certdex validates returned document IDs against the records supplied to the model.
 - `nomic-embed-text` (`/api/embed`) generates embeddings for documents and Chat queries. In `src-tauri/src/search.rs`, Chat search combines cosine similarity (`0.55` weight) with SQLite FTS5 BM25 scores (`0.45` weight). If Ollama is unavailable or a document has no stored embedding, search falls back to FTS5 keyword matching.
+
+## Residence data
+
+The country and settlement catalog and the Uruguay postal index are included in `public/locations`. See that directory's notice for sources and attribution. To refresh the assets, run `node scripts/build-location-data.mjs` with the upstream combined catalog, city export, extracted `UY.txt`, and catalog license. The Tauri postal command uses ViaCEP for Brazil and Zippopotam.us for other covered countries.
 
 ## Database model
 
 SQLite (`app.db`) stores all application data across these tables (defined in `src-tauri/src/database.rs`, `src-tauri/src/entities.rs`, and `src-tauri/src/search.rs`):
 
-- `profile` holds a single row (`id = 1`) with personal info, links, summaries, `photo_path`, and `documents_dir`.
+- `profile` holds a single row (`id = 1`) with personal info, links, summaries, `photo_path`, `documents_dir`, and optional `postal_code`.
 - `documents` stores document metadata (`type`, `title`, `role`, dates, `workload_hours`, `city`, `country`, `validation_code`, `validation_url`), file metadata (`original_filename`, `stored_filename`, `file_path`, `file_hash`), `extracted_text`, `extra_data`, and foreign keys `organization_id` and `event_id`.
 - `organizations`, `events`, `people`, and `tags` store normalized entities deduplicated by `normalized_name` (accent-stripped lowercase).
 - `document_people` links documents to `people` with a `role` column, and `document_tags` links documents to `tags`.

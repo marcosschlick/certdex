@@ -4,6 +4,8 @@
 
 On the first launch, Certdex asks you to complete your profile before opening the main workspace. Fill in your required contact and location details, then save. After setup, you can switch between Documents, Chat, and Profile from the sidebar, and update your profile, documents folder, or profile photo (PNG, JPEG, GIF, or WebP) at any time.
 
+To set your residence, select a country, then a state or department, then a city. These lists work offline. You can also enter a postal code and select **Look up postal code**. A Brazilian CEP can be looked up before choosing a country. A ZIP code and other shared formats need a country selection. Uruguay's lookup works offline. Online lookups send the country and postal code to the postal service.
+
 ## Registering a document
 
 Open the Documents page and use the "Register a document" form.
@@ -24,11 +26,9 @@ The Documents page provides a text search input and three dropdown filters:
 - Filter by type narrows the list to one document type (`certificate`, `course`, `article`, `proceedings`, `presentation`, `event`, `award`, `project`, `internship`, `monitoring`, or `other`).
 - Filter by year and Filter by tag narrow the list by date year or assigned tag.
 
-## Chat search
+## Chat
 
-Open the Chat page to search your catalog with natural-language queries or keywords.
-
-Type a question or topic (for example, a subject, organization, or event name) and submit. Certdex searches across titles, roles, organizations, events, people, tags, and extracted text. Each result includes buttons to open the file in your default viewer or reveal it in its folder.
+Open Chat and ask about a document or start a general conversation. Certdex searches your catalog and uses the local Ollama model to answer in the selected language. You can ask a follow-up about a recent result. Relevant document cards include controls to open or reveal the file. Keyword search remains available when the local assistant is unavailable.
 
 ## Generating a PDF report
 

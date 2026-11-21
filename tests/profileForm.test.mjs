@@ -18,7 +18,7 @@ test("requires all basic profile fields during editing as well as setup", async 
     view.find(() => false);
     await new Promise(setImmediate);
     const input = (label) => view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === label).props.children[1];
-    for (const label of ["Name", "Email", "Phone", "City", "State", "Country"]) {
+    for (const label of ["Name", "Email", "Phone"]) {
       assert.equal(input(label).props.required, true);
       for (const value of ["", "  \t "]) {
         input(label).props.onChange({ target: { value } });
@@ -28,6 +28,19 @@ test("requires all basic profile fields during editing as well as setup", async 
       }
       input(label).props.onChange({ target: { value: profile[label.toLowerCase()] } });
     }
+    const location = () => view.find((node) => node.type?.name === "ProfileLocation");
+    for (const field of ["city", "state", "country"]) {
+      location().props.onChange({ ...location().props.value, [field]: "" });
+      await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+      assert.equal(saves, 0);
+      location().props.onChange({ ...location().props.value, [field]: profile[field] });
+    }
+    location().props.onChange({ ...location().props.value, postal_code: " 01001-000 " });
+    location().props.onLookupChange(true);
+    assert.equal(view.find((node) => node.type === "button" && node.props.type === "submit").props.disabled, true);
+    await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+    assert.equal(saves, 0);
+    location().props.onLookupChange(false);
     assert.equal(input("Email").props.type, "email");
     if (!setup) {
       input("Documents folder").props.onChange({ target: { value: "~/CustomCerts" } });
@@ -35,6 +48,10 @@ test("requires all basic profile fields during editing as well as setup", async 
     await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
     assert.equal(saves, 1);
     assert.equal(savedProfile.documents_dir, setup ? "" : "~/CustomCerts");
+    assert.equal(savedProfile.postal_code, "01001-000");
+    assert.equal(savedProfile.city, profile.city);
+    assert.equal(savedProfile.state, profile.state);
+    assert.equal(savedProfile.country, profile.country);
   }
 });
 

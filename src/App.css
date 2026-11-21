@@ -39,6 +39,12 @@ body {
   min-height: 100vh;
 }
 
+.app-chat {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 360px;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -50,44 +56,39 @@ body {
 }
 
 .brand {
-  order: 1;
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px;
-  font-size: 17px;
+  padding: 0 8px;
+  font-size: 20px;
   font-weight: 650;
   letter-spacing: -0.01em;
 }
 
 .brand-logo {
-  width: 28px;
-  height: 28px;
+  width: 52px;
+  height: 52px;
   flex-shrink: 0;
 }
 
 .sidebar-photo {
-  order: 2;
   display: grid;
   place-items: center;
   width: 52px;
   height: 52px;
   margin: 20px 12px 0;
-  overflow: hidden;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--text-muted);
+  font-size: 28px;
 }
 
 .sidebar-photo img {
   width: 100%;
   height: 100%;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
   object-fit: cover;
 }
 
 nav {
-  order: 3;
   display: grid;
   gap: 6px;
   margin-top: 24px;
@@ -129,7 +130,13 @@ nav button:active {
 .chat {
   width: 100%;
   max-width: 960px;
-  animation: surfaceEnter 180ms var(--ease-out);
+  margin-inline: auto;
+}
+
+.app-chat .content {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 h1 {
@@ -284,34 +291,67 @@ textarea::placeholder {
   color: rgb(248 248 248 / 50%);
 }
 
-.photo-field input[type="file"],
-.profile-fields input[type="file"] {
-  width: 100%;
-  max-width: 100%;
+.file-field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.file-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
   padding: 8px 10px;
   border: 1px dashed var(--border-strong);
   border-radius: var(--radius-md);
   background: var(--bg);
-  color: var(--text);
-  font: inherit;
-  font-size: 13px;
   font-weight: 400;
-  cursor: pointer;
-  transition: border-color 140ms ease, background-color 140ms ease;
 }
 
-input[type="file"]::file-selector-button {
-  margin-right: 12px;
-  padding: 6px 12px;
-  border: 1px solid var(--blue);
-  border-radius: var(--radius-sm);
-  background: rgb(50 125 225 / 16%);
-  color: var(--text);
-  font: inherit;
+.file-picker span {
+  min-width: 0;
+  color: var(--text-muted);
+}
+
+.location-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  min-width: 0;
+  margin: 4px 0 0;
+  padding: 16px 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+.location-fields legend {
+  padding: 0 10px 0 0;
+  font-weight: 650;
+}
+
+.postal-lookup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+}
+
+.postal-lookup label {
+  flex: 1 1 180px;
+  width: auto;
+}
+
+.postal-lookup button {
+  min-height: 40px;
+}
+
+.location-fields .postal-help {
+  margin: 0;
+  color: var(--text-muted);
   font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 140ms ease;
 }
 
 select {
@@ -401,11 +441,11 @@ select option:checked {
 }
 
 .profile-actions button:active:not(:disabled),
-.open-pdf:active:not(:disabled),
+.open-pdf:active:not(:disabled, :focus-visible),
 .delete-confirm:active:not(:disabled),
 .chat-action-open:active:not(:disabled),
 .chat-action-reveal:active:not(:disabled),
-.chat-form button:active:not(:disabled) {
+.chat-form button:active:not(:disabled, :focus-visible) {
   transform: scale(0.97);
 }
 
@@ -426,7 +466,6 @@ nav button:focus-visible,
 .profile-fields select:focus-visible,
 .document-filter select:focus-visible,
 .document-filter input:focus-visible,
-.photo-field input:focus-visible,
 .profile-actions button:focus-visible,
 .open-pdf:focus-visible,
 .chat-action-open:focus-visible,
@@ -458,13 +497,10 @@ nav button:focus-visible,
   .profile-fields select:hover:not(:disabled),
   .document-filter select:hover:not(:disabled),
   .document-filter input:hover:not(:disabled),
-  .chat-form input:hover:not(:disabled),
-  .photo-field input[type="file"]:hover:not(:disabled),
-  .profile-fields input[type="file"]:hover:not(:disabled) {
+  .chat-form input:hover:not(:disabled) {
     border-color: rgb(248 248 248 / 45%);
   }
 
-  input[type="file"]:hover:not(:disabled)::file-selector-button,
   .profile-actions button:hover:not(:disabled),
   .open-pdf:hover:not(:disabled),
   .chat-action-open:hover:not(:disabled),
@@ -641,8 +677,9 @@ nav button:focus-visible,
 
 .chat {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  min-height: calc(100vh - 80px);
+  min-height: 0;
   gap: 20px;
 }
 
@@ -650,15 +687,37 @@ nav button:focus-visible,
   display: flex;
   flex: 1;
   flex-direction: column;
+  min-height: 0;
   gap: 16px;
+  overflow-y: auto;
+  margin-inline: -4px;
+  padding-inline: 4px;
 }
 
 .chat-message {
+  flex-shrink: 0;
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  animation: stateEnter 180ms var(--ease-out);
+}
+
+.chat-message-assistant,
+.chat-progress {
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+
+.chat-progress[role="status"] {
+  margin: 0;
+  animation: none;
+}
+
+@starting-style {
+  .chat-message-assistant,
+  .chat-progress {
+    opacity: 0;
+    transform: translateY(4px);
+  }
 }
 
 .chat-message-user {
@@ -670,7 +729,7 @@ nav button:focus-visible,
 
 .chat-message-user p,
 .chat-reply,
-.chat-mode,
+.chat-unavailable,
 .chat-result-meta,
 .chat-result-path {
   margin: 0;
@@ -678,18 +737,14 @@ nav button:focus-visible,
 
 .chat-reply {
   font-size: 15px;
-  font-weight: 600;
+  line-height: 1.6;
+  white-space: pre-wrap;
 }
 
-.chat-mode {
-  display: inline-block;
+.chat-unavailable {
   margin-top: 8px;
-  padding: 2px 8px;
-  border: 1px solid var(--purple);
-  border-radius: var(--radius-sm);
-  background: rgb(67 6 113 / 35%);
-  color: var(--text);
-  font-size: 12px;
+  color: var(--text-muted);
+  font-size: 13px;
 }
 
 .chat-results {
@@ -705,9 +760,6 @@ nav button:focus-visible,
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg);
-  opacity: 0;
-  transform: translateY(6px);
-  animation: chatCardEnter 180ms var(--ease-out) forwards;
 }
 
 .chat-result-header {
@@ -762,15 +814,13 @@ nav button:focus-visible,
   background: var(--surface);
 }
 
-@keyframes surfaceEnter {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.chat-input-label {
+  flex: 1;
+}
+
+.chat-form button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 @keyframes stateEnter {
@@ -784,14 +834,7 @@ nav button:focus-visible,
   }
 }
 
-@keyframes chatCardEnter {
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes chatCardFade {
+@keyframes stateFade {
   from {
     opacity: 0;
   }
@@ -826,6 +869,11 @@ nav button:focus-visible,
     padding: 0;
   }
 
+  .brand-logo {
+    width: 44px;
+    height: 44px;
+  }
+
   .sidebar-photo {
     width: 36px;
     height: 36px;
@@ -852,7 +900,7 @@ nav button:focus-visible,
   }
 
   .chat {
-    min-height: calc(100vh - 160px);
+    gap: 12px;
   }
 }
 
@@ -860,6 +908,10 @@ nav button:focus-visible,
   .profile-fields {
     grid-template-columns: 1fr;
     padding: 16px;
+  }
+
+  .location-fields {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .document-filters {
@@ -887,18 +939,26 @@ nav button:focus-visible,
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .profile,
-  .chat,
   [role="alert"],
   [role="status"],
   .chat-error,
   .delete-actions,
   .person-row,
-  .document-file,
-  .chat-message,
-  .chat-result-card {
+  .document-file {
     transform: none;
-    animation: chatCardFade 160ms ease forwards;
+    animation: stateFade 160ms ease forwards;
+  }
+
+  .chat-message-assistant,
+  .chat-progress {
+    transition: opacity 180ms var(--ease-out);
+  }
+
+  @starting-style {
+    .chat-message-assistant,
+    .chat-progress {
+      transform: none;
+    }
   }
 
   nav button,

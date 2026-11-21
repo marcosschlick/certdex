@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import FilePicker from "../components/FilePicker";
 import { applyDocumentAnalysis, emptyDocumentForm, matchesDocumentFilters, type DocumentAnalysis, type DocumentForm } from "../documentForm";
+import { invalidFieldMessage } from "../formValidation";
 import type { TranslationKey } from "../i18n.ts";
 import { useI18n } from "../i18nContext";
 import { buildReportData, calculateTotalWorkload, generateReportPdf, type ReportProfile } from "../report";
@@ -56,7 +58,8 @@ function Documents() {
   const [reading, setReading] = useState<PdfReading | null>(null);
   const [readingStatus, setReadingStatus] = useState<UiMessage>(null);
   const [analysisStatus, setAnalysisStatus] = useState<UiMessage>(null);
-  const [analysisPending, setAnalysisPending] = useState(false);
+  const [processing, setProcessing] = useState(false);
+  const [validationMessage, setValidationMessage] = useState<TranslationKey | undefined>();
   const [documents, setDocuments] = useState<DocumentItem[] | null>(null);
   const [listError, setListError] = useState(false);
   const [optionsError, setOptionsError] = useState(false);
@@ -79,9 +82,9 @@ function Documents() {
   const [options, setOptions] = useState<AcademicOptions>({ organizations: [], events: [], people: [], tags: [] });
   const [revision, setRevision] = useState(0);
   const selection = useRef(0);
-  const fileInput = useRef<HTMLInputElement>(null);
   const editingHeading = useRef<HTMLHeadingElement>(null);
   const [editRevision, setEditRevision] = useState(0);
+  const formLocked = processing || saving;
 
   function renderMessage(message: UiMessage): string {
     if (!message) return "";
@@ -116,9 +119,9 @@ function Documents() {
     setFormValues((current) => ({ ...current, [name]: value }));
   }
 
-  async function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+  async function handleFileChange(selectedFile: File) {
+    if (formLocked) return;
     const selected = ++selection.current;
-    const selectedFile = event.target.files?.[0];
     setFile(null);
     setReady(false);
     setFileName("");
@@ -126,7 +129,6 @@ function Documents() {
     setReading(null);
     setReadingStatus(null);
     setAnalysisStatus(null);
-    setAnalysisPending(false);
     if (editing === null) {
       editedFields.current.clear();
       setFormValues(emptyDocumentForm);
@@ -135,12 +137,11 @@ function Documents() {
       setPeople([]);
       setTags("");
     }
-    if (!selectedFile) return;
     if (![".pdf", ".png", ".jpg", ".jpeg"].some((extension) => selectedFile.name.toLowerCase().endsWith(extension))) {
-      event.target.value = "";
       setFileStatus({ key: "documents.invalidFileExtension" });
       return;
     }
+    setProcessing(true);
     setFileName(selectedFile.name);
     setFileStatus({ key: "documents.hashing" });
     try {
@@ -174,13 +175,11 @@ function Documents() {
           setAnalysisStatus({ key: "documents.noExtractedText" });
           return;
         }
-        setAnalysisPending(true);
         setAnalysisStatus({ key: "documents.checkingOllama" });
         try {
           const status = await window.__TAURI__.core.invoke<"model_available" | "model_missing" | "unavailable">("check_ollama");
           if (selected !== selection.current) return;
           if (status !== "model_available") {
-            setAnalysisPending(false);
             setAnalysisStatus({
               key: status === "unavailable" ? "documents.ollamaUnavailable" : "documents.ollamaModelMissing",
             });
@@ -192,12 +191,10 @@ function Documents() {
             setFormValues((current) => applyDocumentAnalysis(current, editedFields.current as Set<keyof DocumentForm>, analysisResult));
             if (!editedFields.current.has("organization")) setOrganization(analysisResult.organization ?? "");
             if (!editedFields.current.has("event")) setAcademicEvent(analysisResult.event ?? "");
-            setAnalysisPending(false);
             setAnalysisStatus({ key: "documents.analysisComplete" });
           }
         } catch (error) {
           if (selected === selection.current) {
-            setAnalysisPending(false);
             setAnalysisStatus({ error, fallback: "documents.analysisError" });
           }
         }
@@ -206,16 +203,17 @@ function Documents() {
       }
     } catch {
       if (selected === selection.current) setFileStatus({ key: "documents.processError" });
+    } finally {
+      if (selected === selection.current) setProcessing(false);
     }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || analysisPending || (editing === null && (!file || !reading || !ready)) || (editing !== null && fileName && (!file || !reading || !ready))) return;
+    if (formLocked || (editing === null && (!file || !reading || !ready)) || (editing !== null && fileName && (!file || !reading || !ready))) return;
     selection.current += 1;
     setReadingStatus(null);
     setAnalysisStatus(null);
-    setAnalysisPending(false);
     const value = (field: keyof DocumentForm) => formValues[field].trim() || null;
     const workload = value("workload_hours");
     setSaving(true);
@@ -261,7 +259,6 @@ function Documents() {
       setAcademicEvent("");
       setPeople([]);
       setTags("");
-      if (fileInput.current) fileInput.current.value = "";
       setFileStatus(nextMessage);
       setRevision((current) => current + 1);
     } catch (error) {
@@ -276,6 +273,7 @@ function Documents() {
   const totalHours = calculateTotalWorkload(visibleDocuments ?? []);
 
   function editDocument(document: DocumentItem) {
+    if (formLocked) return;
     selection.current += 1;
     setEditing(document.id);
     setEditRevision((value) => value + 1);
@@ -286,14 +284,13 @@ function Documents() {
     setReading(null);
     setReadingStatus(null);
     setAnalysisStatus(null);
-    setAnalysisPending(false);
+    setValidationMessage(undefined);
     editedFields.current = new Set([...Object.keys(emptyDocumentForm), "organization", "event"]);
     setFormValues({ type: document.type, title: document.title ?? "", role: document.role ?? "", issue_date: document.issue_date ?? "", start_date: document.start_date ?? "", end_date: document.end_date ?? "", workload_hours: document.workload_hours?.toString() ?? "", city: document.city ?? "", country: document.country ?? "", validation_code: document.validation_code ?? "", validation_url: document.validation_url ?? "" });
     setOrganization(document.organization ?? "");
     setAcademicEvent(document.event ?? "");
     setPeople(document.people);
     setTags(document.tags.join(", "));
-    if (fileInput.current) fileInput.current.value = "";
   }
 
   function cancelEdit() {
@@ -305,14 +302,14 @@ function Documents() {
     setReading(null);
     setReadingStatus(null);
     setAnalysisStatus(null);
-    setAnalysisPending(false);
+    setProcessing(false);
+    setValidationMessage(undefined);
     setFormValues(emptyDocumentForm);
     setOrganization("");
     setAcademicEvent("");
     setPeople([]);
     setTags("");
     setFileStatus(null);
-    if (fileInput.current) fileInput.current.value = "";
   }
 
   async function openDocument(id: number) {
@@ -325,7 +322,7 @@ function Documents() {
   }
 
   async function deleteDocument(id: number) {
-    if (deleting) return;
+    if (deleting || formLocked) return;
     setDeleting(true);
     setDeleteError(null);
     try {
@@ -415,15 +412,15 @@ function Documents() {
                       <td>{formatDate(document.issue_date, emptyValue)}</td>
                       <td>{document.workload_hours !== null ? formatNumber(document.workload_hours) : emptyValue}</td>
                       <td><button type="button" className="open-pdf" onClick={() => openDocument(document.id)} aria-label={t("documents.openFileAria", { title: documentDisplayTitle(document) })}>{t("documents.openFile")}</button></td>
-                      <td><button type="button" className="open-pdf" disabled={saving || deleting} onClick={() => editDocument(document)} aria-label={t("documents.editAria", { title: documentDisplayTitle(document) })}>{t("documents.edit")}</button></td>
+                      <td><button type="button" className="open-pdf" disabled={formLocked || deleting} onClick={() => editDocument(document)} aria-label={t("documents.editAria", { title: documentDisplayTitle(document) })}>{t("documents.edit")}</button></td>
                       <td>
                         {confirmDeleteId === document.id ? (
                           <span className="delete-actions">
-                            <button type="button" className="delete-confirm" disabled={deleting} onClick={() => deleteDocument(document.id)} aria-label={t("documents.confirmDeleteAria", { title: documentDisplayTitle(document) })}>{t("documents.confirmDelete")}</button>
+                            <button type="button" className="delete-confirm" disabled={formLocked || deleting} onClick={() => deleteDocument(document.id)} aria-label={t("documents.confirmDeleteAria", { title: documentDisplayTitle(document) })}>{t("documents.confirmDelete")}</button>
                             <button type="button" className="open-pdf" disabled={deleting} onClick={() => setConfirmDeleteId(null)}>{t("documents.cancel")}</button>
                           </span>
                         ) : (
-                          <button type="button" className="open-pdf" disabled={saving || deleting} onClick={() => { setDeleteError(null); setConfirmDeleteId(document.id); }} aria-label={t("documents.deleteAria", { title: documentDisplayTitle(document) })}>{t("documents.delete")}</button>
+                          <button type="button" className="open-pdf" disabled={formLocked || deleting} onClick={() => { setDeleteError(null); setConfirmDeleteId(document.id); }} aria-label={t("documents.deleteAria", { title: documentDisplayTitle(document) })}>{t("documents.delete")}</button>
                         )}
                       </td>
                     </tr>
@@ -437,8 +434,11 @@ function Documents() {
         {deleteError && <p role="alert">{renderMessage(deleteError)}</p>}
       </section>
       <h2 ref={editingHeading} tabIndex={-1} className="document-form-heading">{editing === null ? t("documents.formRegisterTitle") : t("documents.formEditTitle")}</h2>
-      <form onSubmit={handleSubmit}>
-        <fieldset className="profile-fields" disabled={saving}>
+      <form onSubmit={handleSubmit} onChange={() => setValidationMessage(undefined)} onInvalid={(event) => {
+        const key = invalidFieldMessage(event);
+        if (key) setValidationMessage(key);
+      }}>
+        <fieldset className="profile-fields" disabled={formLocked} aria-busy={processing}>
           <label>
             <span>{t("documents.fieldType")}</span>
             <select name="type" value={formValues.type} required onChange={handleFieldChange}>
@@ -472,18 +472,26 @@ function Documents() {
             </div>)}
             <button type="button" className="open-pdf" onClick={() => setPeople((current) => [...current, { name: "", role: "" }])}>{t("documents.addPerson")}</button>
           </div>
-          <label className="profile-field-wide"><span>{editing === null ? t("documents.fileLabel") : t("documents.replaceFileLabel")}</span><input ref={fileInput} type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" onChange={handleFileChange} /></label>
+          <div className="profile-field-wide">
+            <FilePicker
+              label={editing === null ? t("documents.fileLabel") : t("documents.replaceFileLabel")}
+              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+              fileName={fileName}
+              disabled={formLocked}
+              onSelect={handleFileChange}
+            />
+          </div>
         </fieldset>
+        {validationMessage && <p role="alert">{t(validationMessage)}</p>}
         {readingStatus && <p role="status">{renderMessage(readingStatus)}</p>}
         {reading?.warnings.map((warning) => <p role="alert" key={warning}>{tWarning(warning)}</p>)}
         {analysisStatus && <p role="status">{renderMessage(analysisStatus)}</p>}
         <div className="document-file" aria-live="polite">
-          {fileName && <p>{t("documents.selectedFile", { name: fileName })}</p>}
           {fileStatus && <p>{renderMessage(fileStatus)}</p>}
         </div>
         <div className="profile-actions">
-          <button type="submit" disabled={saving || analysisPending || ((editing === null || !!fileName) && !ready)}>{saving ? t("documents.saving") : editing === null ? t("documents.registerButton") : t("documents.saveChanges")}</button>
-          {editing !== null && <button type="button" disabled={saving} onClick={cancelEdit}>{t("documents.cancel")}</button>}
+          <button type="submit" disabled={formLocked || ((editing === null || !!fileName) && !ready)}>{saving ? t("documents.saving") : editing === null ? t("documents.registerButton") : t("documents.saveChanges")}</button>
+          {editing !== null && <button type="button" disabled={formLocked} onClick={() => { if (!formLocked) cancelEdit(); }}>{t("documents.cancel")}</button>}
         </div>
       </form>
     </section>
