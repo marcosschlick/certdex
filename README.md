@@ -57,5 +57,4 @@ npm run tauri build
 
 ## Documentation
 
-- [Usage guide](docs/usage.md) covers initial profile setup, registering documents, searching, chat search, and PDF reports.
-- [Technical documentation](docs/technical.md) covers architecture, the extraction pipeline, AI usage, and the SQLite schema.
+- [Documentation](docs/index.html) is the interactive offline guide covering initial profile setup, registering documents, search and chat, PDF reports, the extraction pipeline, local AI usage, and the SQLite schema in English, Brazilian Portuguese, and Uruguayan Spanish.

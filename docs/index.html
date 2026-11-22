@@ -1,0 +1,3137 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="../public/certdex-logo.svg" />
+    <title>Certdex Documentation</title>
+    <style>
+      :root {
+        font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        font-size: 14px;
+        line-height: 1.6;
+        color: #f8f8f8;
+        background: #282828;
+        color-scheme: dark;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        --bg: #282828;
+        --text: #f8f8f8;
+        --text-muted: rgb(248 248 248 / 74%);
+        --blue: #6ea8fe;
+        --red: #f27474;
+        --purple: #bb9af7;
+        --border: rgb(248 248 248 / 14%);
+        --border-strong: rgb(248 248 248 / 28%);
+        --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+        --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+        --glass-radius: 14px;
+        --glass-radius-lg: 20px;
+        --glass-radius-full: 9999px;
+        --glass-duration: 180ms;
+        --glass-ease: var(--ease-out);
+      }
+
+      :root,
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        --glass-tint-top: rgb(255 255 255 / 6%);
+        --glass-tint-bottom: rgb(179 179 179 / 6%);
+        --glass-tint-top-hover: rgb(255 255 255 / 11%);
+        --glass-tint-bottom-hover: rgb(179 179 179 / 11%);
+        --glass-rim-top: rgb(255 255 255 / 46%);
+        --glass-rim-hairline: rgb(255 255 255 / 10%);
+        --glass-rim-bottom: rgb(255 255 255 / 6%);
+        --glass-border: rgb(248 248 248 / 10%);
+        --glass-divider: rgb(248 248 248 / 10%);
+        --glass-shadow: 0 18px 40px rgb(0 0 0 / 34%);
+        --glass-menu-surface: #282828;
+        --glass-menu-shadow: 0 16px 36px rgb(0 0 0 / 48%), 0 4px 12px rgb(0 0 0 / 30%);
+        --glass-modal-tint: rgb(18 18 18 / 38%);
+        --glass-scrim: rgb(12 12 12 / 58%);
+        --glass-page-bg: #282828;
+        --glass-page-fg: #f8f8f8;
+        --glass-mesh-blue: rgb(110 168 254 / 16%);
+        --glass-mesh-purple: rgb(187 154 247 / 14%);
+        --glass-mesh-red: rgb(242 116 116 / 9%);
+        --glass-mesh-corner-top: rgb(110 168 254 / 10%);
+        --glass-mesh-corner-bottom: rgb(187 154 247 / 14%);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        overflow-x: clip;
+        color: var(--text);
+        background: var(--bg);
+      }
+
+      @keyframes itemEnter {
+        from {
+          opacity: 0;
+          transform: translateY(8px) scale(0.985);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0) scale(1);
+        }
+      }
+
+      .liquid-glass-backdrop {
+        position: relative;
+        isolation: isolate;
+        min-height: 100vh;
+        min-height: 100dvh;
+        background: var(--glass-page-bg);
+        color: var(--glass-page-fg);
+      }
+
+      .liquid-glass-backdrop::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background:
+          radial-gradient(40rem 32rem at 38% 34%, var(--glass-mesh-blue), transparent 60%),
+          radial-gradient(36rem 30rem at 64% 48%, var(--glass-mesh-purple), transparent 62%),
+          radial-gradient(32rem 28rem at 48% 70%, var(--glass-mesh-red), transparent 64%),
+          radial-gradient(56rem 38rem at 10% -8%, var(--glass-mesh-corner-top), transparent 60%),
+          radial-gradient(50rem 36rem at 94% 108%, var(--glass-mesh-corner-bottom), transparent 60%);
+      }
+
+      .liquid-glass {
+        position: relative;
+        border: 1px solid var(--glass-border);
+        border-radius: var(--glass-radius);
+        background: linear-gradient(180deg, var(--glass-tint-top), var(--glass-tint-bottom));
+        box-shadow:
+          var(--glass-shadow),
+          inset 0 1px 0 var(--glass-rim-top),
+          inset 0 0 0 1px var(--glass-rim-hairline),
+          inset 0 -1px 0 var(--glass-rim-bottom);
+        backdrop-filter: blur(3px) saturate(125%);
+        -webkit-backdrop-filter: blur(3px) saturate(125%);
+      }
+
+      .liquid-glass--hover {
+        transition:
+          transform var(--glass-duration) var(--glass-ease),
+          box-shadow var(--glass-duration) var(--glass-ease),
+          background var(--glass-duration) var(--glass-ease);
+      }
+
+      .liquid-glass-chip {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.4rem;
+        padding: 0.42rem 0.9rem;
+        border: 1px solid var(--glass-border);
+        border-radius: var(--glass-radius-full);
+        background: linear-gradient(180deg, var(--glass-tint-top), var(--glass-tint-bottom));
+        box-shadow:
+          inset 0 1px 0 var(--glass-rim-top),
+          inset 0 0 0 1px var(--glass-rim-hairline);
+        backdrop-filter: blur(6px) saturate(125%);
+        -webkit-backdrop-filter: blur(6px) saturate(125%);
+        color: var(--text);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        text-decoration: none;
+      }
+
+      .glass-cta,
+      .glass-secondary {
+        padding: 9px 18px;
+        font-size: 14px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition:
+          transform 140ms var(--ease-out),
+          background 140ms ease,
+          border-color 140ms ease,
+          box-shadow 140ms ease,
+          opacity 140ms ease;
+      }
+
+      .glass-cta {
+        border-color: rgb(110 168 254 / 52%);
+        background: linear-gradient(155deg, rgb(110 168 254 / 36%), rgb(110 168 254 / 18%));
+        box-shadow:
+          0 10px 24px rgb(110 168 254 / 18%),
+          inset 0 1px 0 var(--glass-rim-top),
+          inset 0 0 0 1px var(--glass-rim-hairline);
+        font-weight: 600;
+      }
+
+      .glass-secondary {
+        font-weight: 550;
+      }
+
+      .chip-button {
+        cursor: pointer;
+        white-space: nowrap;
+        transition:
+          transform 140ms var(--ease-out),
+          background 140ms ease,
+          border-color 140ms ease,
+          box-shadow 140ms ease,
+          color 140ms ease;
+      }
+
+      .chip-button[aria-selected="true"],
+      .chip-button[aria-pressed="true"],
+      .nav-item[aria-current="true"] {
+        border-color: rgb(110 168 254 / 52%);
+        background: linear-gradient(155deg, rgb(110 168 254 / 36%), rgb(110 168 254 / 18%));
+        box-shadow:
+          0 8px 20px rgb(110 168 254 / 16%),
+          inset 0 1px 0 var(--glass-rim-top),
+          inset 0 0 0 1px var(--glass-rim-hairline);
+        color: var(--text);
+        font-weight: 600;
+      }
+
+      .app {
+        display: flex;
+        min-height: 100vh;
+        min-height: 100dvh;
+      }
+
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: 262px;
+        flex-shrink: 0;
+        position: sticky;
+        top: 16px;
+        height: calc(100dvh - 32px);
+        overflow-y: auto;
+        margin: 16px 0 16px 16px;
+        padding: 4px;
+        border: 0;
+        background: transparent;
+        box-shadow: none;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 16px;
+        font-size: 20px;
+        font-weight: 650;
+        letter-spacing: -0.01em;
+        animation: itemEnter 260ms var(--ease-out) backwards;
+        animation-delay: 0ms;
+      }
+
+      .brand-logo {
+        width: 46px;
+        height: 46px;
+        flex-shrink: 0;
+      }
+
+      .brand-sub {
+        display: block;
+        color: var(--text-muted);
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+        line-height: 1.35;
+      }
+
+      .sidebar-lang {
+        display: grid;
+        gap: 6px;
+        margin: 0;
+        padding: 12px 16px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-muted);
+        animation: itemEnter 260ms var(--ease-out) backwards;
+        animation-delay: 35ms;
+      }
+
+      .sidebar-lang select {
+        width: 100%;
+        padding: 7px 2px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: inset 0 -1px 0 var(--border-strong);
+        color: var(--text);
+        color-scheme: dark;
+        accent-color: var(--blue);
+        font: inherit;
+        font-size: 13px;
+        font-weight: 500;
+        cursor: pointer;
+        transition: box-shadow 140ms ease, color 140ms ease;
+      }
+
+      .sidebar-lang select:focus {
+        outline: none;
+        box-shadow: inset 0 -2px 0 var(--blue);
+      }
+
+      .sidebar-lang select option {
+        background-color: var(--bg);
+        color: var(--text);
+      }
+
+      .sidebar nav {
+        display: grid;
+        gap: 8px;
+        margin: 2px 0 0;
+      }
+
+      .nav-item {
+        justify-content: flex-start;
+        width: 100%;
+        padding: 9px 14px;
+        color: var(--text-muted);
+        font-size: 13.5px;
+        font-weight: 500;
+        text-align: left;
+        animation: itemEnter 260ms var(--ease-out) backwards;
+        transition:
+          transform 160ms var(--ease-out),
+          color 140ms ease,
+          background 140ms ease,
+          border-color 140ms ease,
+          box-shadow 140ms ease;
+      }
+
+      .nav-item:nth-child(1) { animation-delay: 70ms; }
+      .nav-item:nth-child(2) { animation-delay: 105ms; }
+      .nav-item:nth-child(3) { animation-delay: 140ms; }
+      .nav-item:nth-child(4) { animation-delay: 175ms; }
+      .nav-item:nth-child(5) { animation-delay: 210ms; }
+      .nav-item:nth-child(6) { animation-delay: 245ms; }
+      .nav-item:nth-child(7) { animation-delay: 280ms; }
+
+      .sidebar-meta {
+        margin: auto 0 0;
+        padding: 14px 16px;
+        color: var(--text-muted);
+        font-size: 12px;
+        line-height: 1.5;
+        animation: itemEnter 260ms var(--ease-out) backwards;
+        animation-delay: 240ms;
+      }
+
+      .content {
+        flex: 1;
+        width: 100%;
+        min-width: 0;
+        max-width: 1180px;
+        margin-inline: auto;
+        padding: 36px 40px 72px;
+        overflow-wrap: anywhere;
+      }
+
+      .doc-section {
+        scroll-margin-top: 24px;
+      }
+
+      .doc-section + .doc-section {
+        margin-top: 64px;
+      }
+
+      .eyebrow {
+        margin: 0 0 10px;
+        color: var(--blue);
+        font-size: 11px;
+        font-weight: 650;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(24px, 2.5vw, 32px);
+        font-weight: 650;
+        line-height: 1.15;
+        letter-spacing: -0.025em;
+      }
+
+      h2 {
+        margin: 0;
+        font-size: clamp(21px, 2.3vw, 25px);
+        font-weight: 650;
+        line-height: 1.25;
+        letter-spacing: -0.015em;
+      }
+
+      h3 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 650;
+        line-height: 1.35;
+      }
+
+      .lead {
+        margin: 14px 0 0;
+        max-width: 60ch;
+        color: var(--text-muted);
+        font-size: 15px;
+        line-height: 1.65;
+      }
+
+      .section-intro {
+        margin: 8px 0 0;
+        max-width: 65ch;
+        color: var(--text-muted);
+        font-size: 14px;
+      }
+
+      .hero-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr);
+        gap: 28px;
+        align-items: center;
+      }
+
+      .hero-enter-1 {
+        animation: itemEnter 260ms var(--ease-out) backwards;
+        animation-delay: 20ms;
+      }
+
+      .hero-enter-2 {
+        animation: itemEnter 260ms var(--ease-out) backwards;
+        animation-delay: 65ms;
+      }
+
+      .hero-enter-3 {
+        animation: itemEnter 260ms var(--ease-out) backwards;
+        animation-delay: 110ms;
+      }
+
+      .hero-grid > *,
+      .facts-strip > *,
+      .screen-viewer > *,
+      .pipeline-panel > *,
+      .ai-grid > *,
+      .setup-grid > *,
+      .usage-grid > * {
+        min-width: 0;
+      }
+
+      .chip-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 20px;
+      }
+
+      .stack-chip {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 22px;
+      }
+
+      .screenshot-frame {
+        overflow: hidden;
+        padding: 0;
+      }
+
+      .screenshot-trigger {
+        display: block;
+        width: 100%;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        cursor: zoom-in;
+        text-align: left;
+      }
+
+      .screenshot-frame img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+      }
+
+      .screenshot-caption {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 0;
+        padding: 12px 16px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: inset 0 1px 0 var(--glass-divider);
+        color: var(--text-muted);
+        font-size: 12.5px;
+      }
+
+      .screenshot-zoom-hint {
+        color: var(--blue);
+        font-weight: 600;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .liquid-glass-scrim[hidden] {
+        display: none;
+      }
+
+      .liquid-glass-scrim {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+        background: var(--glass-scrim);
+        backdrop-filter: blur(2px);
+        -webkit-backdrop-filter: blur(2px);
+      }
+
+      .liquid-glass--modal {
+        width: min(1160px, 100%);
+        max-height: 92dvh;
+        overflow: hidden;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        border-radius: var(--glass-radius-lg);
+        background:
+          linear-gradient(180deg, var(--glass-modal-tint), var(--glass-modal-tint)),
+          linear-gradient(180deg, var(--glass-tint-top), var(--glass-tint-bottom));
+      }
+
+      .lightbox-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 14px 18px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: inset 0 -1px 0 var(--glass-divider);
+      }
+
+      .lightbox-title {
+        font-size: 13.5px;
+        font-weight: 550;
+        color: var(--text);
+        min-width: 0;
+      }
+
+      .lightbox-close {
+        padding: 6px 10px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: var(--blue);
+        font: inherit;
+        font-size: 13.5px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition:
+          transform 140ms var(--ease-out),
+          color 140ms ease;
+      }
+
+      .lightbox-body {
+        overflow: auto;
+        padding: 0;
+        background: transparent;
+      }
+
+      .lightbox-body img {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-height: 82dvh;
+        object-fit: contain;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+      }
+
+      .facts-strip {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        margin-top: 28px;
+        padding: 0;
+      }
+
+      .fact-cell {
+        padding: 18px 20px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+      }
+
+      .fact-cell + .fact-cell {
+        box-shadow: inset 1px 0 0 var(--glass-divider);
+      }
+
+      .fact-label {
+        margin: 0;
+        color: var(--blue);
+        font-size: 15px;
+        font-weight: 650;
+      }
+
+      .fact-copy {
+        margin: 6px 0 0;
+        color: var(--text-muted);
+        font-size: 13px;
+        line-height: 1.55;
+      }
+
+      .toolbar-row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        margin: 20px 0 16px;
+      }
+
+      .usage-card {
+        padding: 22px 24px;
+      }
+
+      .usage-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+        gap: 24px;
+        align-items: start;
+      }
+
+      .usage-kicker {
+        margin: 0 0 6px;
+        color: var(--blue);
+        font-size: 12px;
+        font-weight: 650;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      .usage-summary {
+        margin: 10px 0 0;
+        color: var(--text-muted);
+        font-size: 14px;
+      }
+
+      .usage-note {
+        margin: 16px 0 0;
+        padding: 12px 0 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: inset 0 1px 0 var(--glass-divider);
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+
+      .usage-steps {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      .usage-steps li {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 6px 12px;
+        align-items: baseline;
+        padding: 12px 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+      }
+
+      .usage-steps li:first-child {
+        padding-top: 0;
+      }
+
+      .usage-steps li:last-child {
+        padding-bottom: 0;
+      }
+
+      .usage-steps li + li {
+        box-shadow: inset 0 1px 0 var(--glass-divider);
+      }
+
+      .usage-step-num {
+        color: var(--purple);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        font-weight: 650;
+      }
+
+      .usage-step-text strong {
+        display: block;
+        margin-bottom: 3px;
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      .usage-step-text span {
+        color: var(--text-muted);
+        font-size: 13.5px;
+      }
+
+      .screen-viewer {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 18px;
+        align-items: start;
+      }
+
+      .screen-details {
+        padding: 22px 24px;
+      }
+
+      .screen-kicker {
+        margin: 0 0 6px;
+        color: var(--purple);
+        font-size: 12px;
+        font-weight: 650;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+      }
+
+      .screen-summary {
+        margin: 10px 0 0;
+        color: var(--text-muted);
+        font-size: 14px;
+        max-width: 70ch;
+      }
+
+      .screen-points {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px 20px;
+        margin: 18px 0 0;
+        padding: 16px 0 0;
+        list-style: none;
+        box-shadow: inset 0 1px 0 var(--glass-divider);
+      }
+
+      .screen-points li {
+        min-width: 0;
+        padding: 0;
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        font-size: 13.5px;
+        color: var(--text);
+      }
+
+      .screen-points li strong {
+        display: block;
+        margin-bottom: 3px;
+        font-weight: 600;
+      }
+
+      .screen-points li span {
+        color: var(--text-muted);
+      }
+
+      .pipeline-panel {
+        display: grid;
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr);
+        margin-top: 20px;
+        padding: 0;
+        overflow: hidden;
+      }
+
+      .pipeline-steps {
+        display: grid;
+        padding: 10px 0;
+      }
+
+      .pipeline-step-btn {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        width: 100%;
+        padding: 14px 20px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: inset 3px 0 0 transparent;
+        color: var(--text-muted);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 500;
+        text-align: left;
+        cursor: pointer;
+        transition:
+          color 140ms ease,
+          box-shadow 140ms ease,
+          transform 140ms var(--ease-out);
+      }
+
+      .pipeline-step-btn + .pipeline-step-btn {
+        box-shadow: inset 0 1px 0 var(--glass-divider), inset 3px 0 0 transparent;
+      }
+
+      .pipeline-step-btn[aria-selected="true"] {
+        color: var(--text);
+        font-weight: 600;
+        box-shadow: inset 3px 0 0 var(--blue);
+      }
+
+      .pipeline-step-btn + .pipeline-step-btn[aria-selected="true"] {
+        box-shadow: inset 0 1px 0 var(--glass-divider), inset 3px 0 0 var(--blue);
+      }
+
+      .step-num {
+        color: var(--blue);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        font-weight: 650;
+        flex-shrink: 0;
+      }
+
+      .pipeline-detail {
+        padding: 24px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: inset 1px 0 0 var(--glass-divider);
+      }
+
+      .module-tag {
+        display: inline-block;
+        margin-bottom: 8px;
+        color: var(--purple);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12px;
+        font-weight: 600;
+      }
+
+      .pipeline-copy {
+        margin: 10px 0 0;
+        color: var(--text-muted);
+        font-size: 14px;
+      }
+
+      .glass-code {
+        margin: 18px 0 0;
+        padding: 12px 16px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: inset 3px 0 0 var(--purple);
+        color: var(--text);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12.5px;
+        line-height: 1.6;
+        max-width: 100%;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+      }
+
+      .ai-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+        margin-top: 16px;
+        padding: 0;
+      }
+
+      .ai-col {
+        padding: 22px 24px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+      }
+
+      .ai-col + .ai-col {
+        box-shadow: inset 1px 0 0 var(--glass-divider);
+      }
+
+      .ai-col p {
+        margin: 10px 0 0;
+        color: var(--text-muted);
+        font-size: 13.5px;
+      }
+
+      .weight-row {
+        margin-top: 16px;
+        padding-top: 14px;
+        box-shadow: inset 0 1px 0 var(--glass-divider);
+      }
+
+      .weight-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .weight-value-blue,
+      .weight-value-purple,
+      .weight-value-red {
+        flex-shrink: 0;
+        white-space: nowrap;
+        overflow-wrap: normal;
+      }
+
+      .weight-value-blue {
+        color: var(--blue);
+      }
+
+      .weight-value-purple {
+        color: var(--purple);
+      }
+
+      .weight-value-red {
+        color: var(--red);
+      }
+
+      .weight-note {
+        margin: 6px 0 0;
+        color: var(--text-muted);
+        font-size: 13px;
+      }
+
+      .documents-table {
+        overflow-x: auto;
+        padding: 4px 0;
+      }
+
+      .documents-table table {
+        width: 100%;
+        min-width: 680px;
+        border-collapse: collapse;
+        background: transparent;
+        text-align: left;
+        font-size: 13.5px;
+      }
+
+      .documents-table th,
+      .documents-table td {
+        padding: 13px 18px;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        vertical-align: top;
+      }
+
+      .documents-table thead tr,
+      .documents-table tbody tr:not(:last-child) {
+        box-shadow: inset 0 -1px 0 var(--glass-divider);
+      }
+
+      .documents-table th {
+        color: var(--text-muted);
+        font-size: 11.5px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        white-space: nowrap;
+      }
+
+      .documents-table td:first-child {
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: var(--blue);
+        white-space: nowrap;
+      }
+
+      .documents-table td:nth-child(2) {
+        color: var(--purple);
+        font-weight: 550;
+        white-space: nowrap;
+      }
+
+      .documents-table td:nth-child(3) {
+        color: var(--text-muted);
+      }
+
+      .setup-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+        margin-top: 22px;
+      }
+
+      .command-card {
+        display: grid;
+        gap: 10px;
+        align-content: start;
+      }
+
+      .command-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .command-title {
+        font-size: 13.5px;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      .copy-btn {
+        font-size: 12px;
+        padding: 0.3rem 0.75rem;
+        cursor: pointer;
+      }
+
+      .command-box {
+        padding: 14px 16px;
+      }
+
+      .command-box pre {
+        margin: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        color: var(--text);
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 12.5px;
+        line-height: 1.55;
+        max-width: 100%;
+        overflow-x: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+      }
+
+      .doc-footer {
+        margin-top: 64px;
+        padding-top: 22px;
+        box-shadow: inset 0 1px 0 var(--glass-divider);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 24px;
+        color: var(--text-muted);
+        font-size: 12.5px;
+      }
+
+      .footer-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 16px;
+      }
+
+      .footer-links a {
+        color: var(--blue);
+        text-decoration: none;
+        font-weight: 550;
+      }
+
+      .reveal-ready {
+        opacity: 0;
+        transform: translateY(10px);
+        transition:
+          opacity 240ms var(--ease-out),
+          transform 240ms var(--ease-out);
+      }
+
+      .reveal-ready.is-visible {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      .nav-item:active,
+      .glass-cta:active,
+      .glass-secondary:active,
+      .chip-button:active,
+      .pipeline-step-btn:active,
+      .lightbox-close:active {
+        transform: scale(0.97);
+      }
+
+      .nav-item:focus-visible,
+      .sidebar-lang select:focus-visible,
+      .glass-cta:focus-visible,
+      .glass-secondary:focus-visible,
+      .chip-button:focus-visible,
+      .pipeline-step-btn:focus-visible,
+      .screenshot-trigger:focus-visible,
+      .lightbox-close:focus-visible,
+      .footer-links a:focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+
+      @media (hover: hover) and (pointer: fine) {
+        .liquid-glass--hover:hover {
+          background: linear-gradient(180deg, var(--glass-tint-top-hover), var(--glass-tint-bottom-hover));
+          transform: translateY(-2px);
+        }
+
+        .nav-item:not([aria-current="true"]):hover {
+          color: var(--text);
+          background: linear-gradient(180deg, var(--glass-tint-top-hover), var(--glass-tint-bottom-hover));
+          transform: translateX(3px);
+        }
+
+        .pipeline-step-btn:not([aria-selected="true"]):hover {
+          color: var(--text);
+        }
+
+        .glass-cta:hover {
+          background: linear-gradient(155deg, rgb(110 168 254 / 48%), rgb(110 168 254 / 26%));
+        }
+
+        .glass-secondary:hover,
+        .chip-button:not([aria-selected="true"]):not([aria-pressed="true"]):hover {
+          background: linear-gradient(180deg, var(--glass-tint-top-hover), var(--glass-tint-bottom-hover));
+        }
+
+        .documents-table tbody tr:hover {
+          box-shadow:
+            inset 2px 0 0 rgb(110 168 254 / 65%),
+            inset 0 -1px 0 var(--glass-divider);
+        }
+
+        .documents-table tbody tr:last-child:hover {
+          box-shadow: inset 2px 0 0 rgb(110 168 254 / 65%);
+        }
+
+        .footer-links a:hover {
+          text-decoration: underline;
+          text-underline-offset: 4px;
+        }
+      }
+
+      @media (max-width: 1024px) {
+        .sidebar {
+          width: 230px;
+          margin: 12px 0 12px 12px;
+          top: 12px;
+          height: calc(100dvh - 24px);
+        }
+
+        .content {
+          padding: 28px 24px 56px;
+        }
+
+        .hero-grid,
+        .usage-grid,
+        .screen-viewer,
+        .pipeline-panel,
+        .ai-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .pipeline-detail {
+          box-shadow: inset 0 1px 0 var(--glass-divider);
+        }
+
+        .ai-col + .ai-col {
+          box-shadow: inset 0 1px 0 var(--glass-divider);
+        }
+      }
+
+      @media (max-width: 820px) {
+        .app {
+          flex-direction: column;
+        }
+
+        .sidebar {
+          position: static;
+          width: auto;
+          height: auto;
+          overflow-y: visible;
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) auto;
+          align-items: stretch;
+          gap: 10px 12px;
+          margin: 12px 12px 0;
+          padding: 0;
+        }
+
+        .brand {
+          padding: 12px 14px;
+        }
+
+        .brand-logo {
+          width: 40px;
+          height: 40px;
+        }
+
+        .sidebar-lang {
+          margin: 0;
+          min-width: 0;
+          padding: 10px 14px;
+        }
+
+        .sidebar nav {
+          grid-column: 1 / -1;
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+          margin-top: 0;
+        }
+
+        .nav-item {
+          flex: 1 1 auto;
+          width: auto;
+          justify-content: center;
+          padding: 8px 12px;
+          text-align: center;
+        }
+
+        .sidebar-meta {
+          display: none;
+        }
+
+        .content {
+          padding: 24px 16px 48px;
+        }
+
+        .facts-strip,
+        .screen-points {
+          grid-template-columns: minmax(0, 1fr);
+        }
+
+        .screen-points {
+          gap: 12px;
+        }
+
+        .screen-points li + li {
+          padding-top: 12px;
+          box-shadow: inset 0 1px 0 var(--glass-divider);
+        }
+
+        .fact-cell + .fact-cell {
+          box-shadow: inset 0 1px 0 var(--glass-divider);
+        }
+
+        .setup-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      @media (max-width: 680px) {
+        .documents-table {
+          overflow-x: visible;
+        }
+
+        .documents-table table,
+        .documents-table tbody {
+          display: block;
+          width: 100%;
+          min-width: 0;
+        }
+
+        .documents-table thead {
+          display: none;
+        }
+
+        .documents-table tr {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr);
+          gap: 8px;
+          padding: 14px 16px;
+        }
+
+        .documents-table td,
+        .documents-table td:first-child,
+        .documents-table td:nth-child(2) {
+          display: grid;
+          gap: 3px;
+          min-width: 0;
+          padding: 0;
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+
+        .documents-table td::before {
+          content: attr(data-label);
+          color: var(--text-muted);
+          font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+          font-size: 11px;
+          font-weight: 600;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
+        }
+      }
+
+      @media (max-width: 460px) {
+        .sidebar {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        html {
+          scroll-behavior: auto;
+        }
+
+        .brand,
+        .sidebar-lang,
+        .nav-item,
+        .sidebar-meta,
+        .hero-enter-1,
+        .hero-enter-2,
+        .hero-enter-3 {
+          animation: none;
+        }
+
+        .liquid-glass--hover,
+        .nav-item,
+        .glass-cta,
+        .glass-secondary,
+        .chip-button,
+        .pipeline-step-btn,
+        .lightbox-close,
+        .reveal-ready {
+          transition:
+            color 140ms ease,
+            background 140ms ease,
+            border-color 140ms ease,
+            box-shadow 140ms ease,
+            opacity 140ms ease;
+        }
+
+        .reveal-ready {
+          transform: none;
+        }
+
+        .liquid-glass--hover:hover,
+        .nav-item:not([aria-current="true"]):hover,
+        .nav-item:active,
+        .glass-cta:active,
+        .glass-secondary:active,
+        .chip-button:active,
+        .pipeline-step-btn:active,
+        .lightbox-close:active {
+          transform: none;
+        }
+      }
+    </style>
+  </head>
+
+  <body class="liquid-glass-backdrop">
+    <div class="app">
+      <aside class="sidebar">
+        <div class="brand liquid-glass" data-liquid-glass="">
+          <svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="46" height="46" aria-hidden="true">
+            <path fill="#282828" d="M 52 24 H 160 L 208 72 V 232 H 52 Z" />
+            <path fill="#f8f8f8" d="M 160 24 V 72 H 208 Z" />
+            <rect x="76" y="108" width="88" height="12" fill="#f8f8f8" />
+            <rect x="76" y="136" width="56" height="12" fill="#f8f8f8" />
+            <circle cx="172" cy="184" r="44" fill="#282828" />
+            <path fill="#bb9af7" d="M 138 180 A 34 34 0 0 1 206 180 Z" />
+            <path fill="#f8f8f8" d="M 138 188 A 34 34 0 0 0 206 188 Z" />
+            <circle cx="172" cy="184" r="15" fill="#282828" />
+            <circle cx="172" cy="184" r="9" fill="#f8f8f8" />
+          </svg>
+          <div>
+            <span>Certdex</span>
+            <span class="brand-sub" data-i18n="sidebar.subtitle"></span>
+          </div>
+        </div>
+
+        <label class="sidebar-lang liquid-glass" data-liquid-glass="">
+          <span data-i18n="sidebar.language"></span>
+          <select id="locale-select" data-i18n-aria="aria.language">
+            <option value="en">English</option>
+            <option value="pt-BR">Português (Brasil)</option>
+            <option value="es-UY">Español (Uruguay)</option>
+          </select>
+        </label>
+
+        <nav id="doc-nav" data-i18n-aria="aria.nav">
+          <a href="#overview" class="liquid-glass-chip nav-item" data-nav="overview" aria-current="true" data-i18n="nav.overview"></a>
+          <a href="#usage" class="liquid-glass-chip nav-item" data-nav="usage" data-i18n="nav.usage"></a>
+          <a href="#screens" class="liquid-glass-chip nav-item" data-nav="screens" data-i18n="nav.screens"></a>
+          <a href="#pipeline" class="liquid-glass-chip nav-item" data-nav="pipeline" data-i18n="nav.pipeline"></a>
+          <a href="#ai-search" class="liquid-glass-chip nav-item" data-nav="ai-search" data-i18n="nav.ai"></a>
+          <a href="#architecture" class="liquid-glass-chip nav-item" data-nav="architecture" data-i18n="nav.architecture"></a>
+          <a href="#setup" class="liquid-glass-chip nav-item" data-nav="setup" data-i18n="nav.setup"></a>
+        </nav>
+
+        <p class="sidebar-meta liquid-glass" data-liquid-glass="" data-i18n="sidebar.courseNote"></p>
+      </aside>
+
+      <main class="content">
+        <section id="overview" class="doc-section">
+          <div class="hero-grid">
+            <div class="hero-enter-1">
+              <p class="eyebrow" data-i18n="hero.eyebrow"></p>
+              <h1 data-i18n="hero.title"></h1>
+              <p class="lead" data-i18n="hero.lead"></p>
+
+              <div class="chip-row" data-i18n-aria="aria.stack">
+                <span class="liquid-glass-chip stack-chip">Tauri 2 (Rust)</span>
+                <span class="liquid-glass-chip stack-chip">React 19 + TypeScript</span>
+                <span class="liquid-glass-chip stack-chip">SQLite + FTS5</span>
+                <span class="liquid-glass-chip stack-chip">Ollama qwen3:1.7b</span>
+                <span class="liquid-glass-chip stack-chip">nomic-embed-text</span>
+              </div>
+
+              <div class="hero-actions">
+                <a class="liquid-glass-chip glass-cta" href="#screens" data-i18n="hero.ctaScreens"></a>
+                <a class="liquid-glass-chip glass-secondary" href="#setup" data-i18n="hero.ctaSetup"></a>
+              </div>
+            </div>
+
+            <figure class="liquid-glass liquid-glass--hover screenshot-frame hero-enter-2" data-liquid-glass="">
+              <button type="button" class="screenshot-trigger" data-lightbox="hero" data-i18n-aria="aria.zoomImage">
+                <img id="hero-shot" src="./screenshots/documents.png" alt="" />
+                <figcaption class="screenshot-caption">
+                  <span data-i18n="hero.shotCaption"></span>
+                  <span class="screenshot-zoom-hint" data-i18n="ui.zoom"></span>
+                </figcaption>
+              </button>
+            </figure>
+          </div>
+
+          <div class="liquid-glass facts-strip hero-enter-3" data-liquid-glass="">
+            <div class="fact-cell">
+              <p class="fact-label" data-i18n="facts.localTitle"></p>
+              <p class="fact-copy" data-i18n="facts.localBody"></p>
+            </div>
+            <div class="fact-cell">
+              <p class="fact-label" data-i18n="facts.typesTitle"></p>
+              <p class="fact-copy" data-i18n="facts.typesBody"></p>
+            </div>
+            <div class="fact-cell">
+              <p class="fact-label" data-i18n="facts.languagesTitle"></p>
+              <p class="fact-copy" data-i18n="facts.languagesBody"></p>
+            </div>
+          </div>
+        </section>
+
+        <section id="usage" class="doc-section">
+          <h2 class="reveal-target" data-i18n="usage.title"></h2>
+          <p class="section-intro reveal-target" data-i18n="usage.intro"></p>
+
+          <div class="toolbar-row reveal-target" role="tablist" data-i18n-aria="aria.usage">
+            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-usage="setup" aria-selected="true" data-i18n="usage.tabSetup"></button>
+            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-usage="register" aria-selected="false" data-i18n="usage.tabRegister"></button>
+            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-usage="search" aria-selected="false" data-i18n="usage.tabSearch"></button>
+            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-usage="report" aria-selected="false" data-i18n="usage.tabReport"></button>
+          </div>
+
+          <div class="liquid-glass usage-card reveal-target" data-liquid-glass="">
+            <div id="usage-detail" class="usage-grid">
+              <div>
+                <p id="usage-kicker" class="usage-kicker"></p>
+                <h3 id="usage-heading"></h3>
+                <p id="usage-summary" class="usage-summary"></p>
+                <p id="usage-note" class="usage-note"></p>
+              </div>
+              <ol id="usage-steps" class="usage-steps"></ol>
+            </div>
+          </div>
+        </section>
+
+        <section id="screens" class="doc-section">
+          <h2 class="reveal-target" data-i18n="screens.title"></h2>
+          <p class="section-intro reveal-target" data-i18n="screens.intro"></p>
+
+          <div class="toolbar-row reveal-target" role="tablist" data-i18n-aria="aria.screens">
+            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-screen="documents" aria-selected="true" data-i18n="screens.tabDocuments"></button>
+            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-screen="chat" aria-selected="false" data-i18n="screens.tabChat"></button>
+            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-screen="profile" aria-selected="false" data-i18n="screens.tabProfile"></button>
+          </div>
+
+          <div id="screen-viewer" class="screen-viewer reveal-target">
+            <figure class="liquid-glass liquid-glass--hover screenshot-frame" data-liquid-glass="">
+              <button type="button" class="screenshot-trigger" data-lightbox="screen" data-i18n-aria="aria.zoomImage">
+                <img id="screen-image" src="./screenshots/documents.png" alt="" />
+                <figcaption class="screenshot-caption">
+                  <span id="screen-caption"></span>
+                  <span class="screenshot-zoom-hint" data-i18n="ui.zoom"></span>
+                </figcaption>
+              </button>
+            </figure>
+
+            <article class="liquid-glass screen-details" data-liquid-glass="">
+              <div id="screen-details-inner">
+                <p id="screen-kicker" class="screen-kicker"></p>
+                <h3 id="screen-heading"></h3>
+                <p id="screen-summary" class="screen-summary"></p>
+                <ul id="screen-points" class="screen-points"></ul>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="pipeline" class="doc-section">
+          <h2 class="reveal-target" data-i18n="pipeline.title"></h2>
+          <p class="section-intro reveal-target" data-i18n="pipeline.intro"></p>
+
+          <div class="liquid-glass pipeline-panel reveal-target" data-liquid-glass="">
+            <div class="pipeline-steps" role="tablist" data-i18n-aria="aria.steps">
+              <button type="button" class="pipeline-step-btn" role="tab" data-step="0" aria-selected="true">
+                <span class="step-num">01</span>
+                <span data-i18n="pipeline.step0Label"></span>
+              </button>
+              <button type="button" class="pipeline-step-btn" role="tab" data-step="1" aria-selected="false">
+                <span class="step-num">02</span>
+                <span data-i18n="pipeline.step1Label"></span>
+              </button>
+              <button type="button" class="pipeline-step-btn" role="tab" data-step="2" aria-selected="false">
+                <span class="step-num">03</span>
+                <span data-i18n="pipeline.step2Label"></span>
+              </button>
+              <button type="button" class="pipeline-step-btn" role="tab" data-step="3" aria-selected="false">
+                <span class="step-num">04</span>
+                <span data-i18n="pipeline.step3Label"></span>
+              </button>
+              <button type="button" class="pipeline-step-btn" role="tab" data-step="4" aria-selected="false">
+                <span class="step-num">05</span>
+                <span data-i18n="pipeline.step4Label"></span>
+              </button>
+            </div>
+
+            <div id="pipeline-detail" class="pipeline-detail">
+              <span id="step-module" class="module-tag"></span>
+              <h3 id="step-heading"></h3>
+              <p id="step-body" class="pipeline-copy"></p>
+              <pre id="step-code" class="glass-code"></pre>
+            </div>
+          </div>
+        </section>
+
+        <section id="ai-search" class="doc-section">
+          <h2 class="reveal-target" data-i18n="ai.title"></h2>
+          <p class="section-intro reveal-target" data-i18n="ai.intro"></p>
+
+          <div class="toolbar-row reveal-target" role="tablist" data-i18n-aria="aria.aiMode">
+            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-mode="ollama-on" aria-selected="true" data-i18n="ai.modeOnline"></button>
+            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-mode="ollama-off" aria-selected="false" data-i18n="ai.modeOffline"></button>
+          </div>
+
+          <div id="ai-panel" class="liquid-glass ai-grid reveal-target" data-liquid-glass="">
+            <div class="ai-col" id="ai-col-left">
+              <h3 id="ai-left-title"></h3>
+              <p id="ai-left-body"></p>
+              <div class="weight-row">
+                <div class="weight-head">
+                  <span data-i18n="ai.guardTitle"></span>
+                  <span class="weight-value-purple" data-i18n="ai.guardBadge"></span>
+                </div>
+                <p class="weight-note" data-i18n="ai.guardBody"></p>
+              </div>
+            </div>
+
+            <div class="ai-col" id="ai-col-right">
+              <h3 id="ai-right-title"></h3>
+              <p id="ai-right-body"></p>
+              <div id="ai-weights"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="architecture" class="doc-section">
+          <h2 class="reveal-target" data-i18n="arch.title"></h2>
+          <p class="section-intro reveal-target" data-i18n="arch.intro"></p>
+
+          <div class="toolbar-row reveal-target" role="tablist" data-i18n-aria="aria.arch">
+            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-arch="schema" aria-selected="true" data-i18n="arch.tabSchema"></button>
+            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-arch="modules" aria-selected="false" data-i18n="arch.tabModules"></button>
+            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-arch="location" aria-selected="false" data-i18n="arch.tabLocation"></button>
+          </div>
+
+          <div id="arch-table-wrap" class="liquid-glass documents-table reveal-target" data-liquid-glass="">
+            <table>
+              <thead>
+                <tr>
+                  <th id="arch-col-1"></th>
+                  <th id="arch-col-2"></th>
+                  <th id="arch-col-3"></th>
+                </tr>
+              </thead>
+              <tbody id="arch-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section id="setup" class="doc-section">
+          <p class="eyebrow reveal-target" data-i18n="setup.eyebrow"></p>
+          <h2 class="reveal-target" data-i18n="setup.title"></h2>
+          <p class="section-intro reveal-target" data-i18n="setup.intro"></p>
+
+          <div class="setup-grid reveal-target">
+            <div class="command-card">
+              <div class="command-head">
+                <span class="command-title" data-i18n="setup.cmd1Title"></span>
+                <button type="button" class="liquid-glass-chip chip-button copy-btn" data-copy="sudo apt install poppler-utils tesseract-ocr tesseract-ocr-por tesseract-ocr-eng tesseract-ocr-spa" data-i18n="setup.copy"></button>
+              </div>
+              <div class="liquid-glass command-box" data-liquid-glass="">
+                <pre>sudo apt install poppler-utils tesseract-ocr tesseract-ocr-por tesseract-ocr-eng tesseract-ocr-spa</pre>
+              </div>
+            </div>
+
+            <div class="command-card">
+              <div class="command-head">
+                <span class="command-title" data-i18n="setup.cmd2Title"></span>
+                <button type="button" class="liquid-glass-chip chip-button copy-btn" data-copy="ollama pull qwen3:1.7b && ollama pull nomic-embed-text" data-i18n="setup.copy"></button>
+              </div>
+              <div class="liquid-glass command-box" data-liquid-glass="">
+                <pre>ollama pull qwen3:1.7b && ollama pull nomic-embed-text</pre>
+              </div>
+            </div>
+
+            <div class="command-card">
+              <div class="command-head">
+                <span class="command-title" data-i18n="setup.cmd3Title"></span>
+                <button type="button" class="liquid-glass-chip chip-button copy-btn" data-copy="npm install && npm run tauri dev" data-i18n="setup.copy"></button>
+              </div>
+              <div class="liquid-glass command-box" data-liquid-glass="">
+                <pre>npm install && npm run tauri dev</pre>
+              </div>
+            </div>
+
+            <div class="command-card">
+              <div class="command-head">
+                <span class="command-title" data-i18n="setup.cmd4Title"></span>
+                <button type="button" class="liquid-glass-chip chip-button copy-btn" data-copy="npm run build && node --test tests/*.test.mjs" data-i18n="setup.copy"></button>
+              </div>
+              <div class="liquid-glass command-box" data-liquid-glass="">
+                <pre>npm run build && node --test tests/*.test.mjs</pre>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <footer class="doc-footer">
+          <span data-i18n="footer.summary"></span>
+          <div class="footer-links">
+            <a href="../README.md">README.md</a>
+            <a href="../PALETTE.md">PALETTE.md</a>
+          </div>
+        </footer>
+      </main>
+    </div>
+
+    <div id="lightbox" class="liquid-glass-scrim" role="dialog" aria-modal="true" aria-labelledby="lightbox-caption" hidden>
+      <div id="lightbox-dialog" class="liquid-glass liquid-glass--modal" data-liquid-glass="">
+        <div class="lightbox-head">
+          <span id="lightbox-caption" class="lightbox-title"></span>
+          <button type="button" id="lightbox-close" class="lightbox-close" data-i18n="ui.close"></button>
+        </div>
+        <div class="lightbox-body">
+          <img id="lightbox-image" src="" alt="" />
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (() => {
+        const LOCALE_STORAGE_KEY = "certdex.locale";
+        const supportedLocales = ["en", "pt-BR", "es-UY"];
+        const activeAnimations = new WeakMap();
+
+        const copy = {
+          en: {
+            "meta.title": "Certdex Documentation",
+            "aria.language": "Documentation language",
+            "aria.nav": "Documentation sections",
+            "aria.stack": "Technology stack",
+            "aria.usage": "Usage workflows",
+            "aria.screens": "Application screens",
+            "aria.steps": "Extraction pipeline steps",
+            "aria.aiMode": "Ollama availability mode",
+            "aria.arch": "Architecture reference",
+            "aria.zoomImage": "Enlarge screenshot",
+            "ui.zoom": "Expand",
+            "ui.close": "Close",
+            "sidebar.subtitle": "Offline certificate catalog",
+            "sidebar.language": "Language",
+            "sidebar.courseNote": "Course project for Advanced Topics at IFSul (Analysis and Systems Development).",
+            "nav.overview": "Overview",
+            "nav.usage": "Usage guide",
+            "nav.screens": "Screens",
+            "nav.pipeline": "Extraction pipeline",
+            "nav.ai": "Search & local AI",
+            "nav.architecture": "Data & modules",
+            "nav.setup": "Setup & commands",
+            "hero.eyebrow": "Offline Desktop Guide",
+            "hero.title": "Your certificates, organized and searchable offline.",
+            "hero.lead": "Certdex reads PDF, PNG, and JPG certificates, extracts text with Poppler and Tesseract OCR, fills in metadata locally using regex and Ollama (qwen3:1.7b), and stores everything in SQLite.",
+            "hero.ctaScreens": "Explore screens",
+            "hero.ctaSetup": "Setup commands",
+            "hero.shotAlt": "Certdex Documents screen showing search filters, workload chip, and registered certificates",
+            "hero.shotCaption": "Documents catalog: text search, type/year/tag filters, workload sum, and PDF report export.",
+            "facts.localTitle": "Local files and database",
+            "facts.localBody": "Documents are hashed, copied into your configured folder (~/Certdex by default), and indexed in SQLite app.db.",
+            "facts.typesTitle": "11 document types",
+            "facts.typesBody": "Certificate, course, article, proceedings, presentation, event, award, project, internship, monitoring, and other.",
+            "facts.languagesTitle": "3 built-in languages",
+            "facts.languagesBody": "English, Brazilian Portuguese, and Uruguayan Spanish across interface labels, chat answers, and PDF reports.",
+            "usage.title": "Usage guide",
+            "usage.intro": "Follow the day-to-day workflows from initial profile setup to catalog search, chat lookup, and PDF report generation.",
+            "usage.tabSetup": "Profile & residence",
+            "usage.tabRegister": "Register & edit",
+            "usage.tabSearch": "Search & Chat",
+            "usage.tabReport": "PDF reports",
+            "screens.title": "Inside the app",
+            "screens.intro": "Certdex has three views in the main sidebar. Switch tabs below to see each screen and what it handles.",
+            "screens.tabDocuments": "Documents",
+            "screens.tabChat": "Chat",
+            "screens.tabProfile": "Profile",
+            "pipeline.title": "How files get read",
+            "pipeline.intro": "When you pick a file, Certdex splits the job: regular expressions handle deterministic patterns like dates and URLs, and Ollama handles open text like titles and institutions.",
+            "pipeline.step0Label": "SHA-256 & duplicate check",
+            "pipeline.step1Label": "PDF text & Tesseract OCR",
+            "pipeline.step2Label": "Regex field autofill",
+            "pipeline.step3Label": "Ollama qwen3:1.7b metadata",
+            "pipeline.step4Label": "SQLite FTS5 & vector index",
+            "ai.title": "Search and local AI",
+            "ai.intro": "Certdex runs two Ollama models on http://localhost:11434 so certificates never leave your computer, and falls back to keyword search when Ollama is off.",
+            "ai.modeOnline": "Ollama running",
+            "ai.modeOffline": "Ollama stopped",
+            "ai.guardTitle": "ID grounding check",
+            "ai.guardBadge": "chat.rs",
+            "ai.guardBody": "After receiving a reply from qwen3:1.7b, Certdex validates returned document IDs against the exact records passed to the prompt so the chat cannot cite missing files.",
+            "arch.title": "Database and codebase",
+            "arch.intro": "SQLite stores normalized records in app.db, React talks to Rust handlers through Tauri invoke commands, and residence catalogs ship offline.",
+            "arch.tabSchema": "SQLite tables",
+            "arch.tabModules": "Source files",
+            "arch.tabLocation": "Residence & postal data",
+            "setup.eyebrow": "Local Setup",
+            "setup.title": "Setup and commands",
+            "setup.intro": "Install Node.js, Rust (with Tauri 2 system dependencies), Poppler, Tesseract language packs (por, eng, spa), and the two Ollama models before launching the app.",
+            "setup.cmd1Title": "PDF and OCR tools (Debian / Ubuntu)",
+            "setup.cmd2Title": "Local Ollama models",
+            "setup.cmd3Title": "Install dependencies and run dev app",
+            "setup.cmd4Title": "Build frontend and run tests",
+            "setup.copy": "Copy",
+            "setup.copied": "Copied",
+            "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5, and local Ollama."
+          },
+          "pt-BR": {
+            "meta.title": "Documentação do Certdex",
+            "aria.language": "Idioma da documentação",
+            "aria.nav": "Seções da documentação",
+            "aria.stack": "Tecnologias usadas",
+            "aria.usage": "Fluxos de uso",
+            "aria.screens": "Telas do aplicativo",
+            "aria.steps": "Etapas de leitura de arquivos",
+            "aria.aiMode": "Disponibilidade do Ollama",
+            "aria.arch": "Referência de arquitetura",
+            "aria.zoomImage": "Ampliar captura de tela",
+            "ui.zoom": "Ampliar",
+            "ui.close": "Fechar",
+            "sidebar.subtitle": "Catálogo offline de certificados",
+            "sidebar.language": "Idioma",
+            "sidebar.courseNote": "Projeto da disciplina de Tópicos Avançados no IFSul (Análise e Desenvolvimento de Sistemas).",
+            "nav.overview": "Visão geral",
+            "nav.usage": "Guia de uso",
+            "nav.screens": "Telas",
+            "nav.pipeline": "Fluxo de leitura",
+            "nav.ai": "Busca e IA local",
+            "nav.architecture": "Dados e módulos",
+            "nav.setup": "Instalação e comandos",
+            "hero.eyebrow": "Guia Offline",
+            "hero.title": "Seus certificados organizados e pesquisáveis offline.",
+            "hero.lead": "O Certdex lê certificados em PDF, PNG e JPG, extrai texto com Poppler e Tesseract OCR, preenche metadados localmente com regex e Ollama (qwen3:1.7b) e salva tudo no SQLite.",
+            "hero.ctaScreens": "Ver telas",
+            "hero.ctaSetup": "Comandos de instalação",
+            "hero.shotAlt": "Tela de Documentos do Certdex mostrando filtros, carga horária total e tabela de registros",
+            "hero.shotCaption": "Catálogo de Documentos: busca textual, filtros por tipo/ano/tag, soma de carga horária e relatório em PDF.",
+            "facts.localTitle": "Arquivos e banco locais",
+            "facts.localBody": "Cada arquivo recebe hash SHA-256, vai para a pasta configurada (~/Certdex por padrão) e fica indexado no SQLite app.db.",
+            "facts.typesTitle": "11 tipos de documento",
+            "facts.typesBody": "Certificado, curso, artigo, anais, apresentação, evento, prêmio, projeto, estágio, monitoria e outro.",
+            "facts.languagesTitle": "3 idiomas integrados",
+            "facts.languagesBody": "Português do Brasil, Inglês e Espanhol do Uruguai na interface, nas respostas do chat e nos relatórios em PDF.",
+            "usage.title": "Guia de uso",
+            "usage.intro": "Veja passo a passo como configurar seu perfil inicial, cadastrar certificados, pesquisar no catálogo ou no Chat e exportar relatórios em PDF.",
+            "usage.tabSetup": "Perfil e residência",
+            "usage.tabRegister": "Cadastro e edição",
+            "usage.tabSearch": "Busca e Chat",
+            "usage.tabReport": "Relatórios PDF",
+            "screens.title": "Por dentro do aplicativo",
+            "screens.intro": "O Certdex divide a navegação lateral em três telas. Troque de aba abaixo para ver cada tela e o que ela faz.",
+            "screens.tabDocuments": "Documentos",
+            "screens.tabChat": "Chat",
+            "screens.tabProfile": "Perfil",
+            "pipeline.title": "Como os arquivos são lidos",
+            "pipeline.intro": "Ao selecionar um arquivo, o Certdex separa o trabalho: expressões regulares cuidam de campos fixos como datas e URLs, enquanto o Ollama interpreta texto livre como título e instituição.",
+            "pipeline.step0Label": "Hash SHA-256 e duplicidade",
+            "pipeline.step1Label": "Texto PDF e Tesseract OCR",
+            "pipeline.step2Label": "Preenchimento com regex",
+            "pipeline.step3Label": "Metadados com qwen3:1.7b",
+            "pipeline.step4Label": "Índice SQLite FTS5 e vetores",
+            "ai.title": "Busca híbrida e IA local",
+            "ai.intro": "O Certdex usa dois modelos locais do Ollama em http://localhost:11434 para manter seus certificados na máquina, e volta para busca por palavras-chave se o Ollama estiver fechado.",
+            "ai.modeOnline": "Ollama ativo",
+            "ai.modeOffline": "Ollama desligado",
+            "ai.guardTitle": "Validação de IDs citados",
+            "ai.guardBadge": "chat.rs",
+            "ai.guardBody": "Depois da resposta do modelo qwen3:1.7b, o backend valida cada ID retornado contra a lista exata enviada ao prompt para evitar citações inventadas.",
+            "arch.title": "Banco de dados e estrutura",
+            "arch.intro": "O SQLite guarda os dados normalizados em app.db, os componentes React chamam o backend em Rust via comandos Tauri e as listas de localidades rodam offline.",
+            "arch.tabSchema": "Tabelas SQLite",
+            "arch.tabModules": "Arquivos do código",
+            "arch.tabLocation": "Localidades e CEP",
+            "setup.eyebrow": "Ambiente Local",
+            "setup.title": "Instalação e comandos",
+            "setup.intro": "Instale Node.js, Rust (com dependências do Tauri 2), Poppler, pacotes de idioma do Tesseract (por, eng, spa) e os dois modelos no Ollama antes de abrir o aplicativo.",
+            "setup.cmd1Title": "Ferramentas de PDF e OCR (Debian / Ubuntu)",
+            "setup.cmd2Title": "Modelos locais no Ollama",
+            "setup.cmd3Title": "Instalar dependências e rodar em dev",
+            "setup.cmd4Title": "Gerar build e rodar testes",
+            "setup.copy": "Copiar",
+            "setup.copied": "Copiado",
+            "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5 e Ollama local."
+          },
+          "es-UY": {
+            "meta.title": "Documentación de Certdex",
+            "aria.language": "Idioma de la documentación",
+            "aria.nav": "Secciones de la documentación",
+            "aria.stack": "Tecnologías usadas",
+            "aria.usage": "Flujos de uso",
+            "aria.screens": "Pantallas de la aplicación",
+            "aria.steps": "Etapas de lectura de archivos",
+            "aria.aiMode": "Disponibilidad de Ollama",
+            "aria.arch": "Referencia de arquitectura",
+            "aria.zoomImage": "Ampliar captura de pantalla",
+            "ui.zoom": "Ampliar",
+            "ui.close": "Cerrar",
+            "sidebar.subtitle": "Catálogo offline de certificados",
+            "sidebar.language": "Idioma",
+            "sidebar.courseNote": "Proyecto de la materia Tópicos Avanzados en IFSul (Análisis y Desarrollo de Sistemas).",
+            "nav.overview": "Resumen",
+            "nav.usage": "Guía de uso",
+            "nav.screens": "Pantallas",
+            "nav.pipeline": "Flujo de lectura",
+            "nav.ai": "Búsqueda e IA local",
+            "nav.architecture": "Datos y módulos",
+            "nav.setup": "Instalación y comandos",
+            "hero.eyebrow": "Guía Offline",
+            "hero.title": "Tus certificados ordenados y buscables sin conexión.",
+            "hero.lead": "Certdex lee certificados en PDF, PNG y JPG, extrae el texto con Poppler y Tesseract OCR, completa metadatos localmente con regex y Ollama (qwen3:1.7b) y guarda todo en SQLite.",
+            "hero.ctaScreens": "Ver pantallas",
+            "hero.ctaSetup": "Comandos de instalación",
+            "hero.shotAlt": "Pantalla Documentos de Certdex mostrando filtros, carga horaria total y registros",
+            "hero.shotCaption": "Catálogo de Documentos: búsqueda de texto, filtros por tipo/año/etiqueta, suma de horas y reporte en PDF.",
+            "facts.localTitle": "Archivos y base locales",
+            "facts.localBody": "Cada archivo obtiene su hash SHA-256, se copia a tu carpeta configurada (~/Certdex por defecto) y se indexa en SQLite app.db.",
+            "facts.typesTitle": "11 tipos de documento",
+            "facts.typesBody": "Certificado, curso, artículo, actas, presentación, evento, premio, proyecto, pasantía, tutoría y otro.",
+            "facts.languagesTitle": "3 idiomas integrados",
+            "facts.languagesBody": "Español de Uruguay, Inglés y Portugués de Brasil en la interfaz, las respuestas del chat y los informes en PDF.",
+            "usage.title": "Guía de uso",
+            "usage.intro": "Repasá paso a paso cómo configurar tu perfil inicial, registrar certificados, buscar en la lista o en el Chat y exportar informes PDF.",
+            "usage.tabSetup": "Perfil y residencia",
+            "usage.tabRegister": "Registro y edición",
+            "usage.tabSearch": "Búsqueda y Chat",
+            "usage.tabReport": "Informes PDF",
+            "screens.title": "Por dentro de la aplicación",
+            "screens.intro": "Certdex organiza la barra lateral en tres vistas. Cambiá de pestaña abajo para ver cada pantalla y lo que hace.",
+            "screens.tabDocuments": "Documentos",
+            "screens.tabChat": "Chat",
+            "screens.tabProfile": "Perfil",
+            "pipeline.title": "Cómo se leen los archivos",
+            "pipeline.intro": "Al elegir un archivo, Certdex divide el trabajo: las expresiones regulares detectan datos fijos como fechas y URLs, y Ollama interpreta texto abierto como títulos e instituciones.",
+            "pipeline.step0Label": "Hash SHA-256 y duplicados",
+            "pipeline.step1Label": "Texto PDF y Tesseract OCR",
+            "pipeline.step2Label": "Autocompletado con regex",
+            "pipeline.step3Label": "Metadatos con qwen3:1.7b",
+            "pipeline.step4Label": "Índice SQLite FTS5 y vectores",
+            "ai.title": "Búsqueda híbrida e IA local",
+            "ai.intro": "Certdex ejecuta dos modelos locales en http://localhost:11434 para que tus documentos no salgan de la máquina, y vuelve a búsqueda por palabras clave cuando Ollama está apagado.",
+            "ai.modeOnline": "Ollama activo",
+            "ai.modeOffline": "Ollama apagado",
+            "ai.guardTitle": "Control de IDs citados",
+            "ai.guardBadge": "chat.rs",
+            "ai.guardBody": "Después de recibir la respuesta de qwen3:1.7b, el backend verifica los IDs devueltos contra los registros enviados al prompt para evitar citas inexistentes.",
+            "arch.title": "Base de datos y estructura",
+            "arch.intro": "SQLite guarda los registros normalizados en app.db, los componentes React llaman al backend en Rust mediante comandos Tauri y el catálogo de localidades funciona offline.",
+            "arch.tabSchema": "Tablas SQLite",
+            "arch.tabModules": "Archivos del código",
+            "arch.tabLocation": "Localidades y código postal",
+            "setup.eyebrow": "Entorno Local",
+            "setup.title": "Instalación y comandos",
+            "setup.intro": "Instalá Node.js, Rust (con dependencias de Tauri 2), Poppler, los paquetes de idioma de Tesseract (por, eng, spa) y los dos modelos de Ollama antes de iniciar la aplicación.",
+            "setup.cmd1Title": "Herramientas PDF y OCR (Debian / Ubuntu)",
+            "setup.cmd2Title": "Modelos locales en Ollama",
+            "setup.cmd3Title": "Instalar dependencias y correr en dev",
+            "setup.cmd4Title": "Compilar frontend y correr tests",
+            "setup.copy": "Copiar",
+            "setup.copied": "Copiado",
+            "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5 y Ollama local."
+          }
+        };
+
+        const usageData = {
+          setup: {
+            en: {
+              kicker: "First launch & settings",
+              heading: "Initial profile setup and residence",
+              summary: "On first launch, Certdex asks you to complete your profile before opening the main workspace. After saving, you can switch between Documents, Chat, and Profile from the sidebar.",
+              note: "Profile photo accepts PNG, JPEG, GIF, or WebP. You can update contact info, documents folder, language, or photo at any time.",
+              steps: [
+                ["Complete required fields", "Fill in your contact details and location, then save to unlock Documents and Chat."],
+                ["Select residence offline", "Pick a country, then a state or department, then a city from the bundled offline catalogs."],
+                ["Look up postal code", "Enter a postal code and click Look up postal code. Brazilian CEP resolves before selecting a country; ZIP and shared formats need a country selection first."],
+                ["Offline vs online postal lookup", "Uruguay lookup runs offline. Online lookups send only the country and postal code to the postal service."]
+              ]
+            },
+            "pt-BR": {
+              kicker: "Primeiro acesso e ajustes",
+              heading: "Configuração inicial do perfil e residência",
+              summary: "Na primeira abertura, o Certdex pede os dados obrigatórios do perfil antes de liberar a área principal. Depois de salvar, você alterna entre Documentos, Chat e Perfil pela barra lateral.",
+              note: "A foto de perfil aceita PNG, JPEG, GIF ou WebP. Você pode atualizar contato, pasta de documentos, idioma ou foto quando quiser.",
+              steps: [
+                ["Preencha os campos obrigatórios", "Informe seus dados de contato e localização e salve para liberar Documentos e Chat."],
+                ["Escolha a residência offline", "Selecione país, depois estado ou departamento e depois cidade a partir dos catálogos locais."],
+                ["Consulte o código postal", "Digite o CEP ou código postal e clique em Consultar código postal. Um CEP brasileiro pode ser consultado antes de escolher o país; formatos compartilhados como ZIP exigem escolher o país antes."],
+                ["Consulta offline ou online", "O código postal do Uruguai resolve offline. Consultas online enviam apenas país e código postal ao serviço."]
+              ]
+            },
+            "es-UY": {
+              kicker: "Primer inicio y ajustes",
+              heading: "Configuración inicial del perfil y residencia",
+              summary: "Al abrir la aplicación por primera vez, Certdex pide completar el perfil antes de habilitar el espacio principal. Luego podés cambiar entre Documentos, Chat y Perfil desde la barra lateral.",
+              note: "La foto de perfil acepta PNG, JPEG, GIF o WebP. Podés editar datos de contacto, carpeta de documentos, idioma o foto en cualquier momento.",
+              steps: [
+                ["Completá los campos obligatorios", "Ingresá tus datos de contacto y ubicación y guardá para habilitar Documentos y Chat."],
+                ["Elegí tu residencia offline", "Seleccioná país, luego departamento o estado y después ciudad desde los catálogos locales."],
+                ["Consultá el código postal", "Ingresá el código postal y presioná Consultar código postal. Un CEP brasileño se resuelve antes de elegir el país; los códigos ZIP u otros formatos compartidos requieren elegir país antes."],
+                ["Consulta offline u online", "Uruguay se resuelve sin conexión. Las consultas en línea envían solo país y código postal al servicio."]
+              ]
+            }
+          },
+          register: {
+            en: {
+              kicker: "Catalog workflow",
+              heading: "Registering, editing, and deleting documents",
+              summary: "Open Documents and use the Register a document form to import certificates, extract fields, and organize managed copies on disk.",
+              note: "You can edit or delete any saved record later from the Documents list without losing files you do not replace.",
+              steps: [
+                ["Select a PDF, PNG, or JPG file", "Certdex hashes the bytes (SHA-256) immediately to block duplicate files."],
+                ["Extract text and prefill", "Extracts text (running OCR when needed), fills dates, workload hours, validation code, and URL via regex, and queries Ollama qwen3:1.7b when running."],
+                ["Review extracted metadata", "Verify document type, title, role, dates, workload hours, city, country, validation code, and validation URL."],
+                ["Add associations and save", "Fill in organization, event, people (with roles), and comma-separated tags, then click Register document to save the record and copy the file."]
+              ]
+            },
+            "pt-BR": {
+              kicker: "Fluxo de cadastro",
+              heading: "Registrar, editar e excluir documentos",
+              summary: "Abra a página Documentos e use o formulário Registrar documento para importar certificados, preencher campos e organizar cópias gerenciadas em disco.",
+              note: "Qualquer documento salvo pode ser editado ou excluído depois pela lista principal com confirmação em dois cliques.",
+              steps: [
+                ["Selecione um arquivo PDF, PNG ou JPG", "O Certdex calcula o hash SHA-256 na hora para impedir arquivos duplicados."],
+                ["Extraia o texto e preencha campos", "Lê o texto (usando OCR quando necessário), preenche datas, carga horária, código e URL por regex e consulta o modelo qwen3:1.7b se o Ollama estiver ativo."],
+                ["Revise os metadados sugeridos", "Confira tipo, título, papel, datas, carga horária, cidade, país, código de validação e URL de validação."],
+                ["Adicione associações e salve", "Informe organização, evento, pessoas (com papel) e tags separadas por vírgula, e clique em Registrar documento para salvar no banco e copiar o arquivo."]
+              ]
+            },
+            "es-UY": {
+              kicker: "Flujo de registro",
+              heading: "Registrar, editar y eliminar documentos",
+              summary: "Abrí Documentos y usá el formulario Registrar documento para importar certificados, extraer campos y guardar copias administradas en tu carpeta.",
+              note: "Podés editar o borrar cualquier registro guardado después desde la lista con confirmación de dos pasos.",
+              steps: [
+                ["Elegí un archivo PDF, PNG o JPG", "Certdex calcula el hash SHA-256 de inmediato para evitar archivos duplicados."],
+                ["Extraé el texto y completá campos", "Extrae el texto (usando OCR cuando hace falta), completa fechas, carga horaria, código y URL con regex y consulta a qwen3:1.7b cuando Ollama está activo."],
+                ["Revisá los campos detectados", "Controlá tipo, título, rol, fechas, carga horaria, ciudad, país, código de validación y URL de validación."],
+                ["Sumá vínculos y guardá", "Agregá organización, evento, personas (con su rol) y etiquetas separadas por coma, y presioná Registrar documento para guardar registro y archivo."]
+              ]
+            }
+          },
+          search: {
+            en: {
+              kicker: "Finding records",
+              heading: "Filtering the list and asking Chat",
+              summary: "Narrow down your catalog with live text and dropdown filters on Documents, or ask natural-language questions on Chat.",
+              note: "Type filter covers all 11 types: certificate, course, article, proceedings, presentation, event, award, project, internship, monitoring, and other.",
+              steps: [
+                ["Search across all fields", "The Search documents box matches text across title, role, city, country, organization, event, people, and tags."],
+                ["Combine dropdown filters", "Narrow the table by document type, year, and assigned tag at the same time."],
+                ["Ask Chat or follow up", "Chat searches the catalog, lets Ollama answer in your selected language, and keeps context for follow-ups on recent results."],
+                ["Open files from results", "Matched cards include Open and Show in folder controls. Keyword search keeps working when Ollama is offline."]
+              ]
+            },
+            "pt-BR": {
+              kicker: "Localizar registros",
+              heading: "Filtrar a lista e perguntar no Chat",
+              summary: "Encontre registros combinando busca textual e filtros na tela Documentos, ou faça perguntas diretas no Chat.",
+              note: "O filtro de tipo cobre os 11 tipos: certificado, curso, artigo, anais, apresentação, evento, prêmio, projeto, estágio, monitoria e outro.",
+              steps: [
+                ["Busque por texto em múltiplos campos", "O campo Buscar documentos pesquisa em título, papel, cidade, país, organização, evento, pessoas e tags."],
+                ["Combine filtros nos seletores", "Refine a lista por tipo de documento, ano da data e tag vinculada ao mesmo tempo."],
+                ["Pergunte e continue no Chat", "O Chat consulta o catálogo, responde no idioma escolhido usando Ollama e aproveita resultados recentes nas próximas perguntas."],
+                ["Abra arquivos pelos cartões", "Cada cartão de resultado traz botões Abrir e Mostrar na pasta. A busca por palavras-chave continua funcionando sem o Ollama."]
+              ]
+            },
+            "es-UY": {
+              kicker: "Encontrar registros",
+              heading: "Filtrar la lista y consultar en Chat",
+              summary: "Reducí la lista con el buscador y los filtros desplegables en Documentos, o hacé consultas en lenguaje natural desde Chat.",
+              note: "El filtro de tipo abarca los 11 tipos: certificado, curso, artículo, actas, presentación, evento, premio, proyecto, pasantía, tutoría y otro.",
+              steps: [
+                ["Buscá en todos los campos", "Buscar documentos busca texto en título, rol, ciudad, país, organización, evento, personas y etiquetas."],
+                ["Combiná los tres filtros", "Podés filtrar al mismo tiempo por tipo de documento, año y etiqueta asignada."],
+                ["Preguntá y seguí el hilo en Chat", "Chat consulta tu catálogo, responde en el idioma elegido con Ollama y mantiene contexto sobre resultados recientes."],
+                ["Abrí archivos desde las tarjetas", "Las tarjetas devueltas traen botones Abrir y Mostrar en carpeta. La búsqueda por palabras clave sigue activa sin Ollama."]
+              ]
+            }
+          },
+          report: {
+            en: {
+              kicker: "Export & summary",
+              heading: "Generating a filtered PDF report",
+              summary: "Export a clean summary PDF directly from whatever subset of documents is currently visible on the Documents page.",
+              note: "The report button disables automatically when no documents match the active filters so empty reports are avoided.",
+              steps: [
+                ["Filter what belongs in the PDF", "Apply any combination of text search, type, year, or tag filters on the Documents page."],
+                ["Click Generate PDF report", "Certdex reads your saved profile details and formats a multi-page report using jsPDF."],
+                ["Included profile and filter header", "Prints your contact details, links, summaries, and a list of the active filters used to build the export."],
+                ["Document table and workload sum", "Lists title, institution, date, and workload hours for every visible row and totals the workload hours."]
+              ]
+            },
+            "pt-BR": {
+              kicker: "Exportação e resumo",
+              heading: "Gerar relatório em PDF filtrado",
+              summary: "Exporte um PDF organizado exatamente com os documentos que estão visíveis na lista de Documentos após aplicar seus filtros.",
+              note: "O botão fica desabilitado quando nenhum documento corresponde aos filtros ativos para evitar relatórios vazios.",
+              steps: [
+                ["Filtre o que deve entrar no PDF", "Aplique qualquer combinação de busca textual, tipo, ano ou tag na página Documentos."],
+                ["Clique em Gerar relatório em PDF", "O Certdex lê seus dados do perfil salvo e monta o PDF multipágina com jsPDF."],
+                ["Cabeçalho com perfil e filtros", "Inclui nome, contato, localização, links, resumos e a lista de filtros ativos aplicados na exportação."],
+                ["Tabela e carga horária total", "Lista título, instituição, data e horas de cada documento visível e calcula a soma total da carga horária."]
+              ]
+            },
+            "es-UY": {
+              kicker: "Exportación y resumen",
+              heading: "Generar un informe PDF filtrado",
+              summary: "Exportá un PDF ordenado exactamente con los documentos visibles en la página Documentos luego de aplicar tus filtros.",
+              note: "El botón se deshabilita cuando ningún documento coincide con los filtros activos para evitar informes vacíos.",
+              steps: [
+                ["Filtrá lo que querés exportar", "Aplicá búsqueda por texto, tipo, año o etiqueta en la pantalla Documentos."],
+                ["Hacé clic en Generar informe en PDF", "Certdex toma los datos guardados en tu perfil y arma el PDF multipágina con jsPDF."],
+                ["Encabezado de perfil y filtros", "Incluye contacto, ubicación, enlaces, resúmenes y el detalle de filtros activos usados para el informe."],
+                ["Tabla y carga horaria total", "Lista título, institución, fecha y horas de cada fila visible y calcula la suma total de carga horaria."]
+              ]
+            }
+          }
+        };
+
+        const screenData = {
+          documents: {
+            src: "./screenshots/documents.png",
+            en: {
+              kicker: "Main workspace",
+              heading: "Documents catalog, filters, and PDF export",
+              caption: "Desktop view of Documents: search bar, type/year/tag filters, workload badge, and action table.",
+              alt: "Certdex Documents screen showing 5 cataloged documents and filters",
+              summary: "Browse all saved certificates, narrow down by type, year, or tag, and register new files without losing edits you already typed.",
+              points: [
+                ["Live filtering and workload sum", "Totals recalculate automatically across visible rows, and tables collapse into labeled cards below 680 px."],
+                ["Safe registration and editing", "Duplicate hashes block accidental double imports, and edited form fields stay locked against late AI overwrites."],
+                ["Filtered PDF reports", "Generates certdex-report-YYYY-MM-DD.pdf via jsPDF using your profile details, active filters, and hour total."]
+              ]
+            },
+            "pt-BR": {
+              kicker: "Área principal",
+              heading: "Catálogo de documentos, filtros e exportação em PDF",
+              caption: "Visão de Documentos: barra de busca, filtros por tipo/ano/tag, carga horária total e tabela de ações.",
+              alt: "Tela Documentos do Certdex com cinco registros listados e barra de filtros",
+              summary: "Consulte todos os certificados salvos, filtre por tipo, ano ou tag e registre novos arquivos sem perder o que você já digitou.",
+              points: [
+                ["Filtros rápidos e soma de horas", "O total de horas acompanha os resultados visíveis, e a tabela vira cartões com rótulos abaixo de 680 px."],
+                ["Cadastro e edição protegidos", "O hash SHA-256 evita duplicados, e campos alterados manualmente não são sobrescritos pela IA."],
+                ["Relatórios em PDF filtrados", "Gera certdex-report-YYYY-MM-DD.pdf via jsPDF com seus dados do perfil, filtros ativos e soma das horas."]
+              ]
+            },
+            "es-UY": {
+              kicker: "Vista principal",
+              heading: "Catálogo de documentos, filtros y exportación a PDF",
+              caption: "Vista de Documentos: buscador, filtros por tipo/año/etiqueta, total de horas y tabla de acciones.",
+              alt: "Pantalla Documentos de Certdex con cinco certificados catalogados y filtros",
+              summary: "Recorré todos los certificados guardados, filtrá por tipo, año o etiqueta y registrá archivos nuevos sin pisar tus ediciones.",
+              points: [
+                ["Filtros en vivo y suma horaria", "El total de horas se actualiza según los registros visibles y la tabla pasa a tarjetas debajo de 680 px."],
+                ["Registro y edición cuidados", "El hash SHA-256 frena archivos repetidos y los campos que editaste manualmente no se sobrescriben."],
+                ["Informes PDF filtrados", "Genera certdex-report-YYYY-MM-DD.pdf con jsPDF usando tu perfil, los filtros activos y el total de horas."]
+              ]
+            }
+          },
+          chat: {
+            src: "./screenshots/chat.png",
+            en: {
+              kicker: "Catalog assistant",
+              heading: "Conversational search grounded in your catalog",
+              caption: "Chat view showing a question, an assistant answer, and direct file cards with Open and Show in folder.",
+              alt: "Certdex Chat screen showing user question, assistant reply, and two certificate cards",
+              summary: "Ask questions about your courses, institutions, or hours in natural language, or follow up on the last three turns.",
+              points: [
+                ["Hybrid vector and keyword ranking", "Merges nomic-embed-text cosine similarity with SQLite FTS5 BM25 scores before building the prompt."],
+                ["Direct file actions", "Every attached result card prints the managed file path and offers Open and Show in folder buttons."],
+                ["Works without Ollama", "If the local assistant is unavailable, Certdex informs you and still returns matching keyword results."]
+              ]
+            },
+            "pt-BR": {
+              kicker: "Assistente do catálogo",
+              heading: "Busca conversacional apoiada nos seus arquivos",
+              caption: "Tela Chat mostrando pergunta, resposta do assistente e cartões com Abrir e Mostrar na pasta.",
+              alt: "Tela Chat do Certdex mostrando pergunta, resposta e cartões de certificados encontrados",
+              summary: "Pergunte sobre cursos, instituições ou horas em linguagem natural e faça perguntas de acompanhamento usando os últimos 3 turnos.",
+              points: [
+                ["Ranking híbrido vetorial e textual", "Combina similaridade de cosseno do nomic-embed-text com pontuação BM25 do SQLite FTS5."],
+                ["Acesso rápido aos arquivos", "Cada cartão mostra o caminho gerenciado no disco com botões para abrir o PDF ou revelar a pasta."],
+                ["Continua útil sem o Ollama", "Se o assistente local estiver fechado, o aplicativo avisa e entrega os registros encontrados por palavras-chave."]
+              ]
+            },
+            "es-UY": {
+              kicker: "Asistente del catálogo",
+              heading: "Búsqueda conversacional apoyada en tu catálogo",
+              caption: "Pantalla Chat con consulta, respuesta del asistente y tarjetas con botones Abrir y Mostrar en carpeta.",
+              alt: "Pantalla Chat de Certdex mostrando pregunta, respuesta y dos tarjetas de certificados",
+              summary: "Consultá por cursos, instituciones u horas en lenguaje natural y seguí el hilo de los últimos 3 turnos.",
+              points: [
+                ["Ranking híbrido vectorial y textual", "Combina similitud coseno de nomic-embed-text con el puntaje BM25 de SQLite FTS5."],
+                ["Acciones directas sobre cada archivo", "Cada tarjeta muestra la ruta guardada y botones para abrir el documento o ir a la carpeta."],
+                ["Funciona sin Ollama", "Si el asistente local no responde, la vista avisa y muestra igual las coincidencias por palabras clave."]
+              ]
+            }
+          },
+          profile: {
+            src: "./screenshots/profile.png",
+            en: {
+              kicker: "Identity & preferences",
+              heading: "Profile, documents folder, and offline residence catalog",
+              caption: "Profile view showing language selector, contact fields, and country/state/city lookup.",
+              alt: "Certdex Profile screen showing language selector, contact info, and Brazil residence fields",
+              summary: "First-time setup blocks the workspace until required contact and residence fields are saved. All fields stay editable later.",
+              points: [
+                ["Offline location catalogs", "Country, state/department, and city lists load from bundled JSON assets in public/locations without network access."],
+                ["Postal code lookup", "Uruguay postal codes resolve offline. Brazil uses ViaCEP and other covered countries use Zippopotam.us when online."],
+                ["Automatic file organization", "Changing Documents folder or switching languages in Profile updates the workspace and report formatting immediately."]
+              ]
+            },
+            "pt-BR": {
+              kicker: "Identidade e preferências",
+              heading: "Perfil, pasta de documentos e catálogo de residência",
+              caption: "Tela Perfil mostrando seletor de idioma, contato e consulta de país, estado e cidade.",
+              alt: "Tela Perfil do Certdex exibindo idioma, dados de contato e endereço em Pelotas, Brasil",
+              summary: "No primeiro acesso, o aplicativo pede os campos obrigatórios antes de liberar o restante do sistema. Tudo pode ser editado depois.",
+              points: [
+                ["Listas de localidades offline", "Países, estados ou departamentos e cidades vêm dos arquivos locais em public/locations, sem exigir internet."],
+                ["Consulta opcional de CEP", "Códigos postais do Uruguai funcionam offline; no Brasil a consulta usa ViaCEP e nos demais países cobertos usa Zippopotam.us."],
+                ["Pasta e idioma imediatos", "Trocar a pasta de documentos organiza os arquivos salvos, e mudar o idioma atualiza interface, chat e PDF na hora."]
+              ]
+            },
+            "es-UY": {
+              kicker: "Identidad y preferencias",
+              heading: "Perfil, carpeta de documentos y catálogo de residencia",
+              caption: "Pantalla Perfil con selector de idioma, datos de contacto y búsqueda de país, departamento y ciudad.",
+              alt: "Pantalla Perfil de Certdex mostrando selector de idioma, contacto y residencia en Brasil",
+              summary: "En el primer inicio pide los campos obligatorios antes de abrir el espacio principal. Después podés editar todo en cualquier momento.",
+              points: [
+                ["Catálogos de localidades offline", "Países, departamentos o estados y ciudades cargan desde archivos JSON locales en public/locations."],
+                ["Consulta de código postal", "Uruguay resuelve códigos postales sin conexión; Brasil usa ViaCEP y otros países cubiertos usan Zippopotam.us cuando hay red."],
+                ["Carpeta e idioma al instante", "Cambiar la carpeta reorganiza los archivos guardados y elegir idioma actualiza interfaz, chat y reportes PDF."]
+              ]
+            }
+          }
+        };
+
+        const pipelineData = [
+          {
+            module: "src-tauri/src/document.rs",
+            code: "hash_document(data) -> SHA-256 hex\ndocument_hash_exists(hash, exclude_id) -> bool",
+            en: {
+              heading: "Validate extension and compute SHA-256",
+              body: "When you choose a PDF, PNG, or JPG file, the backend computes its SHA-256 hash and checks the documents table before running OCR or AI. Duplicate files stop early with a clear notice."
+            },
+            "pt-BR": {
+              heading: "Validar extensão e calcular SHA-256",
+              body: "Ao escolher um arquivo PDF, PNG ou JPG, o backend calcula o hash SHA-256 e consulta a tabela documents antes de rodar OCR ou IA. Arquivos repetidos param logo nessa etapa."
+            },
+            "es-UY": {
+              heading: "Validar extensión y calcular SHA-256",
+              body: "Al elegir un PDF, PNG o JPG, el backend calcula el hash SHA-256 y consulta la tabla documents antes de correr OCR o IA. Los archivos repetidos se frenan acá mismo."
+            }
+          },
+          {
+            module: "src-tauri/src/pdf.rs",
+            code: "pdftotext -enc UTF-8 <file> -\npdftoppm -png -> tesseract <page> stdout -l por+eng+spa --psm 1",
+            en: {
+              heading: "Extract PDF text or fall back to Tesseract OCR",
+              body: "PDF files try pdftotext first. If fewer than 20 non-whitespace characters are returned or pdftotext warns, Certdex renders pages with pdftoppm and runs Tesseract across Portuguese, English, and Spanish. Images normalize EXIF orientation first."
+            },
+            "pt-BR": {
+              heading: "Extrair texto do PDF ou usar Tesseract OCR",
+              body: "Arquivos PDF tentam o pdftotext primeiro. Se vierem menos de 20 caracteres úteis ou algum aviso, o Certdex renderiza as páginas com pdftoppm e roda o Tesseract em português, inglês e espanhol. Imagens corrigem a orientação EXIF antes do OCR."
+            },
+            "es-UY": {
+              heading: "Extraer texto del PDF o pasar a Tesseract OCR",
+              body: "Los PDF prueban primero con pdftotext. Si hay menos de 20 caracteres útiles o una advertencia, Certdex renderiza páginas con pdftoppm y corre Tesseract en portugués, inglés y español. Las imágenes corrigen orientación EXIF antes."
+            }
+          },
+          {
+            module: "src-tauri/src/regex_extraction.rs",
+            code: "Regex fields: issue_date, start_date, end_date,\nworkload_hours, validation_code, validation_url",
+            en: {
+              heading: "Prefill structured patterns immediately",
+              body: "Regular expressions extract dates (YYYY-MM-DD), workload hours, verification codes, and URLs right after text extraction, even when Ollama is offline. Only untouched form fields are updated."
+            },
+            "pt-BR": {
+              heading: "Preencher padrões determinísticos na hora",
+              body: "Expressões regulares extraem datas (YYYY-MM-DD), carga horária, código de validação e URL logo após a leitura do texto, mesmo com o Ollama desligado. Só campos ainda não editados são preenchidos."
+            },
+            "es-UY": {
+              heading: "Completar patrones fijos al instante",
+              body: "Las expresiones regulares extraen fechas (YYYY-MM-DD), carga horaria, código de validación y URL apenas sale el texto, incluso sin Ollama. Solo se completan campos que todavía no editaste."
+            }
+          },
+          {
+            module: "src-tauri/src/ollama.rs + document_analysis.rs",
+            code: "POST http://localhost:11434/api/chat\nmodel: qwen3:1.7b | temperature: 0 | format: JSON schema",
+            en: {
+              heading: "Infer open text fields with qwen3:1.7b",
+              body: "Certificates phrase titles and institutions in different ways across schools and events. When qwen3:1.7b is available, Certdex requests JSON matching document_analysis.schema.json for type, title, role, organization, and event, then merges via combine_analysis."
+            },
+            "pt-BR": {
+              heading: "Interpretar texto aberto com qwen3:1.7b",
+              body: "Cada instituição escreve títulos e eventos de um jeito. Quando o modelo qwen3:1.7b está disponível, o Certdex pede um JSON no formato de document_analysis.schema.json para type, title, role, organization e event, e junta com o regex em combine_analysis."
+            },
+            "es-UY": {
+              heading: "Interpretar texto abierto con qwen3:1.7b",
+              body: "Cada institución redacta títulos y eventos de forma distinta. Si qwen3:1.7b está disponible, Certdex pide JSON según document_analysis.schema.json para type, title, role, organization y event, y lo combina con regex mediante combine_analysis."
+            }
+          },
+          {
+            module: "src-tauri/src/search.rs + managed_file.rs",
+            code: "INSERT INTO documents_fts ... (unicode61 remove_diacritics 2)\nPOST http://localhost:11434/api/embed -> model: nomic-embed-text",
+            en: {
+              heading: "Save managed file and index for search",
+              body: "On save, Certdex writes a uniquely named copy into your documents folder, normalizes organization/event/people/tag rows, updates the FTS5 index, and stores a nomic-embed-text vector when Ollama is running."
+            },
+            "pt-BR": {
+              heading: "Salvar arquivo gerenciado e indexar busca",
+              body: "Ao salvar, o Certdex grava uma cópia com nome único na sua pasta de documentos, normaliza organização/evento/pessoas/tags, atualiza o índice FTS5 e salva o vetor do nomic-embed-text quando o Ollama está ativo."
+            },
+            "es-UY": {
+              heading: "Guardar archivo administrado e indexar búsqueda",
+              body: "Al guardar, Certdex copia el archivo con nombre único en tu carpeta de documentos, normaliza organización/evento/personas/etiquetas, actualiza FTS5 y guarda el vector de nomic-embed-text si Ollama está activo."
+            }
+          }
+        ];
+
+        const aiModeData = {
+          "ollama-on": {
+            en: {
+              leftTitle: "Two specialized local models",
+              leftBody: "qwen3:1.7b handles schema-constrained extraction and chat routing using up to 3 recent turns, while nomic-embed-text converts document text and questions into dense vectors. Both unload from memory when the app closes.",
+              rightTitle: "Hybrid scoring formula",
+              rightBody: "Each Chat query merges semantic similarity with SQLite keyword relevance across accent-folded text.",
+              weights: [
+                { label: "Cosine similarity (nomic-embed-text)", value: "0.55", cls: "weight-value-blue", note: "Captures synonyms and phrasing like 'systems course' matching 'Rust workshop'." },
+                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "0.45", cls: "weight-value-purple", note: "Matches exact titles, codes, cities, people, tags, and accent-stripped terms." }
+              ]
+            },
+            "pt-BR": {
+              leftTitle: "Dois modelos locais dedicados",
+              leftBody: "O qwen3:1.7b faz extração estruturada e conduz o chat com até 3 turnos recentes, enquanto o nomic-embed-text gera vetores para documentos e perguntas. Os dois são descarregados da memória ao fechar o app.",
+              rightTitle: "Combinação da busca híbrida",
+              rightBody: "Cada pergunta no Chat combina proximidade semântica com relevância exata no índice textual do SQLite.",
+              weights: [
+                { label: "Similaridade de cosseno (nomic-embed-text)", value: "0.55", cls: "weight-value-blue", note: "Encontra sinônimos e perguntas abertas mesmo sem repetir as palavras do certificado." },
+                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "0.45", cls: "weight-value-purple", note: "Garante precisão em títulos, códigos, cidades, pessoas, tags e busca sem acentos." }
+              ]
+            },
+            "es-UY": {
+              leftTitle: "Dos modelos locales dedicados",
+              leftBody: "qwen3:1.7b resuelve la extracción con esquema JSON y responde en Chat usando hasta 3 turnos recientes, mientras nomic-embed-text genera vectores para documentos y consultas. Ambos se descargan de memoria al cerrar.",
+              rightTitle: "Fórmula de ranking híbrido",
+              rightBody: "Cada consulta en Chat combina cercanía semántica con coincidencia exacta sobre texto normalizado sin tildes.",
+              weights: [
+                { label: "Similitud coseno (nomic-embed-text)", value: "0.55", cls: "weight-value-blue", note: "Conecta preguntas abiertas con el tema de un certificado aunque cambien las palabras." },
+                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "0.45", cls: "weight-value-purple", note: "Asegura coincidencia exacta en títulos, códigos, ciudades, personas y etiquetas." }
+              ]
+            }
+          },
+          "ollama-off": {
+            en: {
+              leftTitle: "Everything that works without Ollama",
+              leftBody: "Document registration, PDF text extraction, Tesseract OCR, deterministic regex autofill (dates, hours, codes, URLs), editing, deletion, catalog filters, and PDF report generation run 100% locally without Ollama.",
+              rightTitle: "Fallback behavior in Chat",
+              rightBody: "When localhost:11434 is unreachable or a document lacks a stored embedding, Certdex drops smoothly to FTS5 keyword ranking.",
+              weights: [
+                { label: "SQLite FTS5 BM25 fallback", value: "1.00", cls: "weight-value-blue", note: "Matches terms across title, organization, event, people, tags, and extracted OCR text." },
+                { label: "LLM reply generation", value: "Unavailable notice", cls: "weight-value-red", note: "Shows a quiet status line and displays matching document cards with Open / Show in folder buttons." }
+              ]
+            },
+            "pt-BR": {
+              leftTitle: "Tudo que funciona sem o Ollama",
+              leftBody: "Cadastro de arquivos, leitura de PDF, Tesseract OCR, preenchimento via regex (datas, horas, códigos e URLs), edição, exclusão, filtros e geração de relatório em PDF rodam sem depender do Ollama.",
+              rightTitle: "Comportamento de fallback no Chat",
+              rightBody: "Se http://localhost:11434 não estiver acessível ou um registro ainda não tiver embedding salvo, o Chat usa somente o índice FTS5.",
+              weights: [
+                { label: "Fallback SQLite FTS5 BM25", value: "1.00", cls: "weight-value-blue", note: "Busca termos em título, organização, evento, pessoas, tags e texto extraído." },
+                { label: "Resposta generativa", value: "Aviso discreto", cls: "weight-value-red", note: "Exibe uma linha informando que a IA está offline e entrega os cartões dos documentos encontrados." }
+              ]
+            },
+            "es-UY": {
+              leftTitle: "Todo lo que funciona sin Ollama",
+              leftBody: "Registro de archivos, lectura de PDF, Tesseract OCR, autocompletado con regex (fechas, horas, códigos y URLs), edición, borrado, filtros e informes PDF funcionan por completo sin Ollama.",
+              rightTitle: "Respaldo automático en Chat",
+              rightBody: "Cuando http://localhost:11434 no responde o falta un embedding, Chat pasa de inmediato a búsqueda por palabras clave con FTS5.",
+              weights: [
+                { label: "Respaldo SQLite FTS5 BM25", value: "1.00", cls: "weight-value-blue", note: "Busca coincidencias en título, organización, evento, personas, etiquetas y texto OCR." },
+                { label: "Redacción con modelo", value: "Aviso claro", cls: "weight-value-red", note: "Muestra un aviso breve y lista las tarjetas de documentos con sus botones para abrir." }
+              ]
+            }
+          }
+        };
+
+        const archData = {
+          schema: {
+            en: {
+              cols: ["Table", "Role", "Key details"],
+              rows: [
+                ["profile", "User identity", "Single row (id = 1) for name, email, phone, residence, postal_code, links, photo_path, and documents_dir."],
+                ["documents", "Core catalog", "Stores type (11 CHECK values), dates, workload_hours, validation fields, file_hash, file_path, and extracted_text."],
+                ["organizations", "Normalized issuers", "Deduplicated by normalized_name (accent-stripped lowercase) and referenced via organization_id."],
+                ["events", "Normalized events", "Deduplicated by normalized_name and linked to documents via event_id."],
+                ["people", "Linked people", "Joined through document_people with a required per-document role column and ON DELETE CASCADE."],
+                ["tags", "Keywords", "Joined through document_tags for filtering on the Documents screen and FTS5 indexing."],
+                ["documents_fts", "Full-text index", "SQLite FTS5 virtual table using unicode61 remove_diacritics 2 across metadata and OCR text."],
+                ["document_embeddings", "Vector store", "Stores the model name (nomic-embed-text) and raw float BLOB per document_id."]
+              ]
+            },
+            "pt-BR": {
+              cols: ["Tabela", "Função", "Detalhes principais"],
+              rows: [
+                ["profile", "Identidade", "Linha única (id = 1) com nome, e-mail, telefone, residência, postal_code, links, photo_path e documents_dir."],
+                ["documents", "Catálogo central", "Guarda type (11 valores no CHECK), datas, workload_hours, validação, file_hash, file_path e extracted_text."],
+                ["organizations", "Emissores únicos", "Evita duplicação com normalized_name (minúsculas sem acento) via organization_id."],
+                ["events", "Eventos únicos", "Deduplicados por normalized_name e ligados ao documento via event_id."],
+                ["people", "Pessoas ligadas", "Relacionadas por document_people com coluna role por documento e ON DELETE CASCADE."],
+                ["tags", "Marcadores", "Relacionados via document_tags para filtragem na tela Documentos e indexação no FTS5."],
+                ["documents_fts", "Índice textual", "Tabela virtual FTS5 com unicode61 remove_diacritics 2 cobrindo metadados e texto OCR."],
+                ["document_embeddings", "Vetores", "Armazena o nome do modelo (nomic-embed-text) e o BLOB de floats por document_id."]
+              ]
+            },
+            "es-UY": {
+              cols: ["Tabla", "Rol", "Detalles clave"],
+              rows: [
+                ["profile", "Identidad", "Fila única (id = 1) para nombre, correo, teléfono, residencia, postal_code, enlaces, photo_path y documents_dir."],
+                ["documents", "Catálogo central", "Guarda type (11 valores en CHECK), fechas, workload_hours, validación, file_hash, file_path y extracted_text."],
+                ["organizations", "Emisores", "Deduplicados por normalized_name (minúsculas sin tildes) y referenciados con organization_id."],
+                ["events", "Eventos", "Deduplicados por normalized_name y vinculados mediante event_id."],
+                ["people", "Personas", "Vinculadas en document_people con columna role por documento y ON DELETE CASCADE."],
+                ["tags", "Etiquetas", "Vinculadas mediante document_tags para filtrar en Documentos e indexar en FTS5."],
+                ["documents_fts", "Índice textual", "Tabla virtual FTS5 con unicode61 remove_diacritics 2 sobre metadatos y texto OCR."],
+                ["document_embeddings", "Vectores", "Guarda el nombre del modelo (nomic-embed-text) y el BLOB de floats por document_id."]
+              ]
+            }
+          },
+          modules: {
+            en: {
+              cols: ["Path", "Layer", "Responsibility"],
+              rows: [
+                ["src/App.tsx", "Frontend shell", "Profile completion gate, sticky sidebar navigation, and active view switching."],
+                ["src/liquidGlass.ts & .css", "UI material", "Chromium-gated SVG displacement refraction observer and CSS glass tiers."],
+                ["src/pages/Documents.tsx", "Documents view", "Search, multi-filter bar, CRUD form, duplicate SHA-256 check, and report trigger."],
+                ["src/pages/Chat.tsx", "Chat view", "3-turn history payload, assistant/fallback rendering, and file action cards."],
+                ["src/pages/Profile.tsx", "Profile view", "Required setup form, photo upload, language switcher, and location selector."],
+                ["src/i18n.ts & src/i18n/*", "Localization", "System locale detection, certdex.locale storage, Intl formatting, and en/pt-BR/es-UY keys."],
+                ["src/report.ts", "PDF reports", "Formats profile header, active filter summary, document table, and hour sum via jsPDF."],
+                ["src-tauri/src/lib.rs & database.rs", "Tauri core", "Command registration, app.db migrations, startup file reorganization, and model unload."],
+                ["src-tauri/src/pdf.rs & regex_extraction.rs", "Extraction", "pdftotext, pdftoppm + Tesseract OCR, EXIF fix, and deterministic regex parsing."],
+                ["src-tauri/src/ollama.rs & document_analysis.rs", "Local LLM", "Structured qwen3:1.7b extraction and merge helper for DocumentAnalysis."],
+                ["src-tauri/src/search.rs & chat.rs", "Hybrid search", "FTS5 + cosine ranking, ID grounding validation, and conversational routing."]
+              ]
+            },
+            "pt-BR": {
+              cols: ["Caminho", "Camada", "Responsabilidade"],
+              rows: [
+                ["src/App.tsx", "Shell React", "Bloqueio inicial do perfil, barra lateral fixa e troca entre telas."],
+                ["src/liquidGlass.ts e .css", "Visual Liquid Glass", "Refração SVG via canvas em navegadores Chromium e classes base de vidro."],
+                ["src/pages/Documents.tsx", "Tela Documentos", "Busca, filtros combinados, formulário com validação, checagem de hash e exportação PDF."],
+                ["src/pages/Chat.tsx", "Tela Chat", "Histórico de até 3 turnos, renderização de respostas e botões de ação nos cartões."],
+                ["src/pages/Profile.tsx", "Tela Perfil", "Cadastro obrigatório, foto de perfil, troca de idioma e seleção de residência."],
+                ["src/i18n.ts e src/i18n/*", "Localização", "Detecção automática, persistência em certdex.locale, Intl e dicionários en/pt-BR/es-UY."],
+                ["src/report.ts", "Relatórios PDF", "Monta cabeçalho do perfil, filtros ativos, tabela e carga horária total com jsPDF."],
+                ["src-tauri/src/lib.rs e database.rs", "Núcleo Tauri", "Registro de comandos, criação das tabelas em app.db e descarga de modelos ao sair."],
+                ["src-tauri/src/pdf.rs e regex_extraction.rs", "Extração", "pdftotext, pdftoppm + Tesseract OCR, rotação EXIF e regex para datas e códigos."],
+                ["src-tauri/src/ollama.rs e document_analysis.rs", "LLM local", "Extração em JSON com qwen3:1.7b e mescla com os campos de regex."],
+                ["src-tauri/src/search.rs e chat.rs", "Busca híbrida", "Pontuação FTS5 + cosseno, checagem de IDs citados e roteamento de mensagens."]
+              ]
+            },
+            "es-UY": {
+              cols: ["Ruta", "Capa", "Responsabilidad"],
+              rows: [
+                ["src/App.tsx", "Shell React", "Puerta de configuración inicial, barra lateral fija y cambio entre vistas."],
+                ["src/liquidGlass.ts y .css", "Estilo Liquid Glass", "Refracción SVG con canvas en Chromium y clases CSS de superficie translúcida."],
+                ["src/pages/Documents.tsx", "Vista Documentos", "Buscador, filtros múltiples, formulario validado, chequeo de hash y reporte PDF."],
+                ["src/pages/Chat.tsx", "Vista Chat", "Historial de hasta 3 turnos, respuestas con respaldo y tarjetas con botones de archivo."],
+                ["src/pages/Profile.tsx", "Vista Perfil", "Formulario inicial, foto de perfil, selector de idioma y residencia offline."],
+                ["src/i18n.ts y src/i18n/*", "Localización", "Detección de idioma, guardado en certdex.locale, formato Intl y diccionarios en/pt-BR/es-UY."],
+                ["src/report.ts", "Informes PDF", "Arma encabezado de perfil, filtros activos, tabla de documentos y total horario con jsPDF."],
+                ["src-tauri/src/lib.rs y database.rs", "Núcleo Tauri", "Registro de comandos, esquema en app.db, reorganización de carpeta y descarga de modelos."],
+                ["src-tauri/src/pdf.rs y regex_extraction.rs", "Extracción", "pdftotext, pdftoppm + Tesseract OCR, corrección EXIF y patrones regex."],
+                ["src-tauri/src/ollama.rs y document_analysis.rs", "LLM local", "Extracción JSON con qwen3:1.7b y fusión con los campos determinísticos."],
+                ["src-tauri/src/search.rs y chat.rs", "Búsqueda híbrida", "Cálculo FTS5 + coseno, validación de IDs devueltos y respuestas del asistente."]
+              ]
+            }
+          },
+          location: {
+            en: {
+              cols: ["Asset or command", "Scope", "Behavior"],
+              rows: [
+                ["public/locations/countries.json & countries/", "Offline catalog", "Country, administrative division, and settlement catalog bundled inside the app (see NOTICE.txt and ODbL.txt)."],
+                ["public/locations/uruguay-postal.json", "Offline postal index", "Resolves Uruguayan postal codes offline in src/profileLocation.ts without calling an external service."],
+                ["lookup_postal_code (src-tauri/src/postal.rs)", "Online lookup", "Queries ViaCEP for Brazil (even before choosing a country) and Zippopotam.us for other covered countries, sending only country and code."],
+                ["node scripts/build-location-data.mjs", "Asset refresh script", "Rebuilds the location assets from the upstream combined catalog, city export, extracted UY.txt, and catalog license."]
+              ]
+            },
+            "pt-BR": {
+              cols: ["Arquivo ou comando", "Escopo", "Comportamento"],
+              rows: [
+                ["public/locations/countries.json e countries/", "Catálogo offline", "Lista de países, estados/departamentos e cidades empacotada no aplicativo (licença e créditos em NOTICE.txt e ODbL.txt)."],
+                ["public/locations/uruguay-postal.json", "Índice postal offline", "Resolve códigos postais do Uruguai localmente em src/profileLocation.ts sem acesso à rede."],
+                ["lookup_postal_code (src-tauri/src/postal.rs)", "Consulta online", "Consulta o ViaCEP para o Brasil (mesmo antes de escolher país) e o Zippopotam.us para demais países cobertos, enviando só país e código."],
+                ["node scripts/build-location-data.mjs", "Atualização de dados", "Regera os arquivos de localidade a partir do catálogo combinado, exportação de cidades, UY.txt extraído e licença."]
+              ]
+            },
+            "es-UY": {
+              cols: ["Archivo o comando", "Alcance", "Comportamiento"],
+              rows: [
+                ["public/locations/countries.json y countries/", "Catálogo offline", "Listado de países, departamentos o estados y ciudades incluido en la app (créditos y licencia en NOTICE.txt y ODbL.txt)."],
+                ["public/locations/uruguay-postal.json", "Índice postal offline", "Resuelve códigos postales de Uruguay sin conexión desde src/profileLocation.ts."],
+                ["lookup_postal_code (src-tauri/src/postal.rs)", "Consulta online", "Consulta ViaCEP para Brasil (incluso antes de elegir país) y Zippopotam.us para otros países cubiertos, enviando solo país y código."],
+                ["node scripts/build-location-data.mjs", "Script de actualización", "Regenera los archivos desde el catálogo combinado, exportación de ciudades, UY.txt extraído y licencia."]
+              ]
+            }
+          }
+        };
+
+        let activeLocale = "en";
+        let activeUsage = "setup";
+        let activeScreen = "documents";
+        let activeStep = 0;
+        let activeMode = "ollama-on";
+        let activeArch = "schema";
+
+        const reduceMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        function runAnimation(element, keyframes, options) {
+          if (!element || typeof element.animate !== "function") return;
+          const previous = activeAnimations.get(element);
+          if (previous) previous.cancel();
+          const anim = element.animate(keyframes, options);
+          activeAnimations.set(element, anim);
+          anim.onfinish = () => {
+            if (activeAnimations.get(element) === anim) activeAnimations.delete(element);
+          };
+          anim.oncancel = () => {
+            if (activeAnimations.get(element) === anim) activeAnimations.delete(element);
+          };
+        }
+
+        function animateSwap(element, itemSelector) {
+          if (!element) return;
+          if (reduceMotion()) {
+            runAnimation(element, [{ opacity: 0.55 }, { opacity: 1 }], { duration: 140, easing: "ease" });
+            return;
+          }
+          runAnimation(
+            element,
+            [
+              { opacity: 0, transform: "translateY(6px) scale(0.992)", filter: "blur(2px)" },
+              { opacity: 1, transform: "translateY(0) scale(1)", filter: "blur(0px)" }
+            ],
+            { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
+          );
+          if (itemSelector) {
+            const children = [...element.querySelectorAll(itemSelector)].slice(0, 6);
+            children.forEach((child, index) => {
+              runAnimation(
+                child,
+                [
+                  { opacity: 0, transform: "translateY(5px)" },
+                  { opacity: 1, transform: "translateY(0)" }
+                ],
+                {
+                  duration: 180,
+                  delay: index * 28,
+                  fill: "backwards",
+                  easing: "cubic-bezier(0.23, 1, 0.32, 1)"
+                }
+              );
+            });
+          }
+        }
+
+        function resolveSystemLocale() {
+          const candidates = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+          for (const raw of candidates) {
+            if (!raw) continue;
+            const normalized = raw.trim().toLowerCase();
+            if (normalized === "pt-br" || normalized === "pt" || normalized.startsWith("pt-")) return "pt-BR";
+            if (normalized === "es-uy" || normalized === "es" || normalized.startsWith("es-")) return "es-UY";
+            if (normalized === "en" || normalized.startsWith("en-")) return "en";
+          }
+          return "en";
+        }
+
+        function getInitialLocale() {
+          try {
+            const stored = localStorage.getItem(LOCALE_STORAGE_KEY);
+            if (stored && supportedLocales.includes(stored)) return stored;
+          } catch {
+          }
+          return resolveSystemLocale();
+        }
+
+        function t(key) {
+          return copy[activeLocale][key] || copy.en[key] || key;
+        }
+
+        function renderUsage(animate) {
+          const item = usageData[activeUsage][activeLocale];
+          const detail = document.getElementById("usage-detail");
+          const list = document.getElementById("usage-steps");
+
+          document.getElementById("usage-kicker").textContent = item.kicker;
+          document.getElementById("usage-heading").textContent = item.heading;
+          document.getElementById("usage-summary").textContent = item.summary;
+          document.getElementById("usage-note").textContent = item.note;
+
+          list.replaceChildren(
+            ...item.steps.map(([title, body], idx) => {
+              const li = document.createElement("li");
+              const num = document.createElement("span");
+              num.className = "usage-step-num";
+              num.textContent = String(idx + 1).padStart(2, "0");
+              const textWrap = document.createElement("div");
+              textWrap.className = "usage-step-text";
+              const strong = document.createElement("strong");
+              const span = document.createElement("span");
+              strong.textContent = title;
+              span.textContent = body;
+              textWrap.append(strong, span);
+              li.append(num, textWrap);
+              return li;
+            })
+          );
+
+          document.querySelectorAll("[data-usage]").forEach((btn) => {
+            btn.setAttribute("aria-selected", btn.dataset.usage === activeUsage ? "true" : "false");
+          });
+
+          if (animate) animateSwap(detail, ".usage-steps li");
+        }
+
+        function renderScreen(animate) {
+          const item = screenData[activeScreen];
+          const text = item[activeLocale];
+          const img = document.getElementById("screen-image");
+          const caption = document.getElementById("screen-caption");
+          const kicker = document.getElementById("screen-kicker");
+          const heading = document.getElementById("screen-heading");
+          const summary = document.getElementById("screen-summary");
+          const points = document.getElementById("screen-points");
+          const detailsInner = document.getElementById("screen-details-inner");
+
+          img.src = item.src;
+          img.alt = text.alt;
+          caption.textContent = text.caption;
+          kicker.textContent = text.kicker;
+          heading.textContent = text.heading;
+          summary.textContent = text.summary;
+          points.replaceChildren(
+            ...text.points.map(([title, body]) => {
+              const li = document.createElement("li");
+              const strong = document.createElement("strong");
+              const span = document.createElement("span");
+              strong.textContent = title;
+              span.textContent = body;
+              li.append(strong, span);
+              return li;
+            })
+          );
+
+          document.querySelectorAll("[data-screen]").forEach((btn) => {
+            btn.setAttribute("aria-selected", btn.dataset.screen === activeScreen ? "true" : "false");
+          });
+
+          if (animate) {
+            animateSwap(img);
+            animateSwap(caption);
+            animateSwap(detailsInner, ".screen-points li");
+          }
+        }
+
+        function renderStep(animate) {
+          const step = pipelineData[activeStep];
+          const text = step[activeLocale];
+          const detail = document.getElementById("pipeline-detail");
+
+          document.getElementById("step-module").textContent = step.module;
+          document.getElementById("step-heading").textContent = text.heading;
+          document.getElementById("step-body").textContent = text.body;
+          document.getElementById("step-code").textContent = step.code;
+
+          document.querySelectorAll("[data-step]").forEach((btn) => {
+            btn.setAttribute("aria-selected", Number(btn.dataset.step) === activeStep ? "true" : "false");
+          });
+
+          if (animate) animateSwap(detail);
+        }
+
+        function renderAiMode(animate) {
+          const text = aiModeData[activeMode][activeLocale];
+          const colLeft = document.getElementById("ai-col-left");
+          const colRight = document.getElementById("ai-col-right");
+          const weights = document.getElementById("ai-weights");
+
+          document.getElementById("ai-left-title").textContent = text.leftTitle;
+          document.getElementById("ai-left-body").textContent = text.leftBody;
+          document.getElementById("ai-right-title").textContent = text.rightTitle;
+          document.getElementById("ai-right-body").textContent = text.rightBody;
+
+          weights.replaceChildren(
+            ...text.weights.map((entry) => {
+              const block = document.createElement("div");
+              block.className = "weight-row";
+              const head = document.createElement("div");
+              head.className = "weight-head";
+              const label = document.createElement("span");
+              label.textContent = entry.label;
+              const val = document.createElement("span");
+              val.className = entry.cls;
+              val.textContent = entry.value;
+              const note = document.createElement("p");
+              note.className = "weight-note";
+              note.textContent = entry.note;
+              head.append(label, val);
+              block.append(head, note);
+              return block;
+            })
+          );
+
+          document.querySelectorAll("[data-mode]").forEach((btn) => {
+            btn.setAttribute("aria-selected", btn.dataset.mode === activeMode ? "true" : "false");
+          });
+
+          if (animate) {
+            animateSwap(colLeft);
+            animateSwap(colRight, ".weight-row");
+          }
+        }
+
+        function renderArch(animate) {
+          const data = archData[activeArch][activeLocale];
+          const tbody = document.getElementById("arch-tbody");
+
+          document.getElementById("arch-col-1").textContent = data.cols[0];
+          document.getElementById("arch-col-2").textContent = data.cols[1];
+          document.getElementById("arch-col-3").textContent = data.cols[2];
+
+          tbody.replaceChildren(
+            ...data.rows.map((row) => {
+              const tr = document.createElement("tr");
+              row.forEach((cellText, idx) => {
+                const td = document.createElement("td");
+                td.setAttribute("data-label", data.cols[idx]);
+                td.textContent = cellText;
+                tr.appendChild(td);
+              });
+              return tr;
+            })
+          );
+
+          document.querySelectorAll("[data-arch]").forEach((btn) => {
+            btn.setAttribute("aria-selected", btn.dataset.arch === activeArch ? "true" : "false");
+          });
+
+          if (animate) animateSwap(tbody, "tr");
+        }
+
+        function applyLocale(nextLocale, animate) {
+          activeLocale = supportedLocales.includes(nextLocale) ? nextLocale : "en";
+          document.documentElement.lang = activeLocale;
+          document.title = t("meta.title");
+          document.getElementById("locale-select").value = activeLocale;
+          document.getElementById("hero-shot").alt = t("hero.shotAlt");
+
+          document.querySelectorAll("[data-i18n]").forEach((el) => {
+            el.textContent = t(el.dataset.i18n);
+          });
+
+          document.querySelectorAll("[data-i18n-aria]").forEach((el) => {
+            el.setAttribute("aria-label", t(el.dataset.i18nAria));
+          });
+
+          renderUsage(animate);
+          renderScreen(animate);
+          renderStep(animate);
+          renderAiMode(animate);
+          renderArch(animate);
+
+          if (animate) {
+            document.querySelectorAll(".doc-section > h2, .section-intro, .hero-enter-1").forEach((el) => {
+              runAnimation(el, [{ opacity: 0.65 }, { opacity: 1 }], { duration: 160, easing: "ease" });
+            });
+          }
+
+          try {
+            localStorage.setItem(LOCALE_STORAGE_KEY, activeLocale);
+          } catch {
+          }
+        }
+
+        document.getElementById("locale-select").addEventListener("change", (event) => {
+          applyLocale(event.target.value, true);
+        });
+
+        document.querySelectorAll("[data-usage]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (activeUsage === btn.dataset.usage) return;
+            activeUsage = btn.dataset.usage;
+            renderUsage(true);
+          });
+        });
+
+        document.querySelectorAll("[data-screen]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (activeScreen === btn.dataset.screen) return;
+            activeScreen = btn.dataset.screen;
+            renderScreen(true);
+          });
+        });
+
+        document.querySelectorAll("[data-step]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const next = Number(btn.dataset.step);
+            if (activeStep === next) return;
+            activeStep = next;
+            renderStep(true);
+          });
+        });
+
+        document.querySelectorAll("[data-mode]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (activeMode === btn.dataset.mode) return;
+            activeMode = btn.dataset.mode;
+            renderAiMode(true);
+          });
+        });
+
+        document.querySelectorAll("[data-arch]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            if (activeArch === btn.dataset.arch) return;
+            activeArch = btn.dataset.arch;
+            renderArch(true);
+          });
+        });
+
+        const lightbox = document.getElementById("lightbox");
+        const lightboxDialog = document.getElementById("lightbox-dialog");
+        const lightboxImage = document.getElementById("lightbox-image");
+        const lightboxCaption = document.getElementById("lightbox-caption");
+        const lightboxClose = document.getElementById("lightbox-close");
+        let lastTrigger = null;
+
+        function openLightbox(trigger) {
+          const kind = trigger.dataset.lightbox;
+          const sourceImg = document.getElementById(kind === "hero" ? "hero-shot" : "screen-image");
+          const captionText = kind === "hero"
+            ? t("hero.shotCaption")
+            : document.getElementById("screen-caption").textContent;
+          lastTrigger = trigger;
+          lightboxImage.src = sourceImg.src;
+          lightboxImage.alt = sourceImg.alt;
+          lightboxCaption.textContent = captionText;
+          lightbox.hidden = false;
+          if (reduceMotion()) {
+            runAnimation(lightbox, [{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: "ease" });
+          } else {
+            runAnimation(lightbox, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
+            runAnimation(
+              lightboxDialog,
+              [
+                { opacity: 0, transform: "scale(0.96)" },
+                { opacity: 1, transform: "scale(1)" }
+              ],
+              { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
+            );
+          }
+          lightboxClose.focus();
+        }
+
+        function closeLightbox() {
+          if (lightbox.hidden) return;
+          lightbox.hidden = true;
+          if (lastTrigger && typeof lastTrigger.focus === "function") {
+            lastTrigger.focus();
+          }
+          lastTrigger = null;
+        }
+
+        document.querySelectorAll("[data-lightbox]").forEach((btn) => {
+          btn.addEventListener("click", () => openLightbox(btn));
+        });
+
+        lightboxClose.addEventListener("click", closeLightbox);
+        lightbox.addEventListener("click", (event) => {
+          if (event.target === lightbox) closeLightbox();
+        });
+        document.addEventListener("keydown", (event) => {
+          if (event.key === "Escape" && !lightbox.hidden) closeLightbox();
+        });
+
+        document.querySelectorAll(".copy-btn").forEach((btn) => {
+          let resetTimer = null;
+          btn.addEventListener("click", async () => {
+            const command = btn.dataset.copy || "";
+            try {
+              if (navigator.clipboard && navigator.clipboard.writeText) {
+                await navigator.clipboard.writeText(command);
+              }
+              btn.textContent = t("setup.copied");
+              btn.setAttribute("aria-pressed", "true");
+              clearTimeout(resetTimer);
+              resetTimer = setTimeout(() => {
+                btn.textContent = t("setup.copy");
+                btn.removeAttribute("aria-pressed");
+              }, 1600);
+            } catch {
+            }
+          });
+        });
+
+        const sections = [...document.querySelectorAll(".doc-section")];
+        const navLinks = [...document.querySelectorAll("#doc-nav a")];
+
+        function setCurrentNav(id) {
+          navLinks.forEach((link) => {
+            if (link.dataset.nav === id) link.setAttribute("aria-current", "true");
+            else link.removeAttribute("aria-current");
+          });
+        }
+
+        if ("IntersectionObserver" in window) {
+          const navObserver = new IntersectionObserver(
+            (entries) => {
+              const visible = entries
+                .filter((entry) => entry.isIntersecting)
+                .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+              if (visible) setCurrentNav(visible.target.id);
+            },
+            { rootMargin: "-15% 0px -65% 0px", threshold: [0.1, 0.4] }
+          );
+          sections.forEach((section) => navObserver.observe(section));
+
+          if (!reduceMotion()) {
+            const revealSections = sections.slice(1);
+            const revealObserver = new IntersectionObserver(
+              (entries) => {
+                entries.forEach((entry) => {
+                  if (!entry.isIntersecting) return;
+                  const targets = [...entry.target.querySelectorAll(".reveal-ready")];
+                  targets.forEach((target, idx) => {
+                    target.style.transitionDelay = `${Math.min(idx * 45, 180)}ms`;
+                    target.classList.add("is-visible");
+                    setTimeout(() => {
+                      target.classList.remove("reveal-ready", "is-visible");
+                      target.style.transitionDelay = "";
+                    }, 320 + idx * 45);
+                  });
+                  revealObserver.unobserve(entry.target);
+                });
+              },
+              { rootMargin: "0px 0px -8% 0px", threshold: 0.05 }
+            );
+            revealSections.forEach((section) => {
+              const rect = section.getBoundingClientRect();
+              if (rect.top > window.innerHeight * 0.92) {
+                section.querySelectorAll(".reveal-target").forEach((target) => {
+                  target.classList.add("reveal-ready");
+                });
+                revealObserver.observe(section);
+              }
+            });
+          }
+        }
+
+        const GLASS_PRESET = {
+          edgeIntensity: 0.015,
+          rimIntensity: 0.028,
+          baseIntensity: 0.05,
+          edgeDistance: 0.5,
+          rimDistance: 1.7,
+          baseDistance: 0.2,
+          cornerBoost: 0.06,
+          rippleEffect: 0.26,
+          blurRadius: 2,
+          warp: false
+        };
+        const SUPERSAMPLE = 2;
+        const MAX_MAP_EDGE = 1400;
+        const BLUR_STD_PER_RADIUS = 0.35;
+        const RESIZE_DEBOUNCE_MS = 180;
+        const SVG_NS = "http://www.w3.org/2000/svg";
+        const filters = new Map();
+        let defsSvg = null;
+        let nextFilterId = 0;
+
+        function isLiquidGlassSupported() {
+          if (typeof navigator === "undefined") return false;
+          const brands = navigator.userAgentData && navigator.userAgentData.brands;
+          if (brands) {
+            return brands.some((entry) => /Chromium|Google Chrome|Microsoft Edge/i.test(entry.brand));
+          }
+          return (navigator.userAgent || "").includes("Chrome/");
+        }
+
+        function resolveBorderRadius(computed, width, height) {
+          const minSide = Math.min(width, height);
+          if (minSide <= 0) return 0;
+          const parsed = Number.parseFloat(computed) || 0;
+          const px = computed.trim().endsWith("%") ? (parsed / 100) * minSide : parsed;
+          return Math.max(0, Math.min(px, minSide / 2));
+        }
+
+        function computeFilterMargin(scale, blurRadius) {
+          return scale / 2 + 3 * blurRadius * BLUR_STD_PER_RADIUS;
+        }
+
+        function encodeDisplacement(offset, scale) {
+          const safeScale = Math.max(scale, 1e-4);
+          const bias = safeScale * (128 / 255 - 0.5);
+          return Math.max(0, Math.min(255, Math.round(255 * (0.5 + (offset - bias) / safeScale))));
+        }
+
+        function ensureDefs() {
+          if (!defsSvg || !defsSvg.isConnected) {
+            const svg = document.createElementNS(SVG_NS, "svg");
+            svg.setAttribute("width", "0");
+            svg.setAttribute("height", "0");
+            svg.style.position = "fixed";
+            svg.setAttribute("aria-hidden", "true");
+            svg.appendChild(document.createElementNS(SVG_NS, "defs"));
+            document.body.appendChild(svg);
+            defsSvg = svg;
+          }
+          return defsSvg;
+        }
+
+        function buildDisplacementMap(w, h, radius, pageW, pageH, cfg) {
+          const ss = Math.max(0.25, Math.min(SUPERSAMPLE, MAX_MAP_EDGE / Math.max(w, h)));
+          const bw = Math.max(1, Math.round(w * ss));
+          const bh = Math.max(1, Math.round(h * ss));
+          const r = radius * ss;
+          const minDim = Math.min(w, h);
+          const dx = new Float32Array(bw * bh);
+          const dy = new Float32Array(bw * bh);
+          let maxAbs = 0;
+
+          for (let py = 0; py < bh; py++) {
+            for (let px = 0; px < bw; px++) {
+              const cx = (px + 0.5) / bw;
+              const cy = (py + 0.5) / bh;
+              const tx = Math.abs(px + 0.5 - bw / 2) - (bw / 2 - r);
+              const ty = Math.abs(py + 0.5 - bh / 2) - (bh / 2 - r);
+              const outside = Math.hypot(Math.max(tx, 0), Math.max(ty, 0));
+              const inside = Math.min(Math.max(tx, ty), 0);
+              const distPx = Math.max(-(outside + inside - r), 0) / ss;
+              const edgeFall = Math.exp(-distPx * cfg.edgeDistance);
+              const rimFall = Math.exp(-distPx * cfg.rimDistance);
+              const baseFall = 1 - Math.exp(-distPx * cfg.baseDistance);
+              const baseComponent = cfg.warp ? baseFall * cfg.baseIntensity : 0;
+              const total = baseComponent + edgeFall * cfg.edgeIntensity + rimFall * cfg.rimIntensity;
+
+              let nx = cx - 0.5;
+              let ny = cy - 0.5;
+              const len = Math.hypot(nx, ny);
+              if (len > 0) {
+                nx /= len;
+                ny /= len;
+              }
+
+              const cornerNorm = Math.max(Math.min(cx, 1 - cx), Math.min(cy, 1 - cy)) * minDim;
+              const corner = Math.exp(-cornerNorm * 0.3) * cfg.cornerBoost;
+              const ripple = Math.sin((distPx / minDim) * 25) * cfg.rippleEffect * rimFall;
+              const fx = (nx * (total + corner) - ny * ripple) * pageW;
+              const fy = (ny * (total + corner) + nx * ripple) * pageH;
+              const index = py * bw + px;
+              dx[index] = fx;
+              dy[index] = fy;
+              maxAbs = Math.max(maxAbs, Math.abs(fx), Math.abs(fy));
+            }
+          }
+
+          const scale = Math.max(maxAbs * 2, 1e-4);
+          const canvas = document.createElement("canvas");
+          canvas.width = bw;
+          canvas.height = bh;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) return { mapUrl: "", scale };
+          const image = ctx.createImageData(bw, bh);
+          const data = image.data;
+          for (let i = 0; i < bw * bh; i++) {
+            data[i * 4] = encodeDisplacement(dx[i], scale);
+            data[i * 4 + 1] = encodeDisplacement(dy[i], scale);
+            data[i * 4 + 2] = 128;
+            data[i * 4 + 3] = 255;
+          }
+          ctx.putImageData(image, 0, 0);
+          return { mapUrl: canvas.toDataURL("image/png"), scale };
+        }
+
+        function acquireFilter(key, w, h, radius, pageW, pageH, cfg) {
+          let entry = filters.get(key);
+          if (entry && entry.node.isConnected) {
+            entry.refs++;
+            return entry;
+          }
+          if (entry) filters.delete(key);
+          const { mapUrl, scale } = buildDisplacementMap(w, h, radius, pageW, pageH, cfg);
+          if (!mapUrl) return null;
+
+          const id = `liquid-glass-${nextFilterId++}`;
+          const filter = document.createElementNS(SVG_NS, "filter");
+          filter.setAttribute("id", id);
+          const marginPx = computeFilterMargin(scale, cfg.blurRadius);
+          const mx = (marginPx / w) * 100;
+          const my = (marginPx / h) * 100;
+          filter.setAttribute("x", `${-mx}%`);
+          filter.setAttribute("y", `${-my}%`);
+          filter.setAttribute("width", `${100 + 2 * mx}%`);
+          filter.setAttribute("height", `${100 + 2 * my}%`);
+          filter.setAttribute("color-interpolation-filters", "sRGB");
+
+          const feImage = document.createElementNS(SVG_NS, "feImage");
+          feImage.setAttribute("href", mapUrl);
+          feImage.setAttribute("x", "0");
+          feImage.setAttribute("y", "0");
+          feImage.setAttribute("width", String(w));
+          feImage.setAttribute("height", String(h));
+          feImage.setAttribute("preserveAspectRatio", "none");
+          feImage.setAttribute("result", "map");
+
+          const feDisplacement = document.createElementNS(SVG_NS, "feDisplacementMap");
+          feDisplacement.setAttribute("in", "SourceGraphic");
+          feDisplacement.setAttribute("in2", "map");
+          feDisplacement.setAttribute("scale", String(scale));
+          feDisplacement.setAttribute("xChannelSelector", "R");
+          feDisplacement.setAttribute("yChannelSelector", "G");
+          feDisplacement.setAttribute("result", "displaced");
+
+          const feBlur = document.createElementNS(SVG_NS, "feGaussianBlur");
+          feBlur.setAttribute("in", "displaced");
+          feBlur.setAttribute("stdDeviation", String(cfg.blurRadius * BLUR_STD_PER_RADIUS));
+
+          filter.append(feImage, feDisplacement, feBlur);
+          ensureDefs().querySelector("defs").appendChild(filter);
+          entry = { id, node: filter, refs: 1 };
+          filters.set(key, entry);
+          return entry;
+        }
+
+        function releaseFilter(key) {
+          if (!key) return;
+          const entry = filters.get(key);
+          if (entry && --entry.refs <= 0) {
+            filters.delete(key);
+            entry.node.remove();
+          }
+        }
+
+        function observeLiquidGlass(root) {
+          if (!isLiquidGlassSupported()) return;
+          const bindings = new Map();
+          let resizeTimer;
+
+          const rebuildElement = (element) => {
+            const binding = bindings.get(element);
+            if (!binding) return;
+            const w = Math.round(element.offsetWidth);
+            const h = Math.round(element.offsetHeight);
+            if (w < 2 || h < 2) return;
+            const radius = resolveBorderRadius(getComputedStyle(element).borderTopLeftRadius, w, h);
+            const pageW = window.innerWidth;
+            const pageH = window.innerHeight;
+            const key = [w, h, radius, pageW, pageH].join("|");
+            if (key === binding.currentKey) return;
+
+            releaseFilter(binding.currentKey);
+            binding.currentKey = null;
+            const entry = acquireFilter(key, w, h, radius, pageW, pageH, GLASS_PRESET);
+            if (!entry) return;
+            binding.currentKey = key;
+            element.style.backdropFilter = `url(#${entry.id})`;
+          };
+
+          const scheduleRebuild = (element) => {
+            const binding = bindings.get(element);
+            if (!binding) return;
+            cancelAnimationFrame(binding.frameHandle);
+            binding.frameHandle = requestAnimationFrame(() => rebuildElement(element));
+          };
+
+          const resizeObserver = new ResizeObserver((entries) => {
+            for (const entry of entries) {
+              if (entry.target instanceof HTMLElement) scheduleRebuild(entry.target);
+            }
+          });
+
+          for (const element of root.querySelectorAll("[data-liquid-glass]")) {
+            if (element instanceof HTMLElement && !bindings.has(element)) {
+              bindings.set(element, { currentKey: null, frameHandle: 0 });
+              resizeObserver.observe(element);
+              scheduleRebuild(element);
+            }
+          }
+
+          window.addEventListener(
+            "resize",
+            () => {
+              clearTimeout(resizeTimer);
+              resizeTimer = setTimeout(() => {
+                for (const element of bindings.keys()) scheduleRebuild(element);
+              }, RESIZE_DEBOUNCE_MS);
+            },
+            { passive: true }
+          );
+        }
+
+        applyLocale(getInitialLocale(), false);
+        observeLiquidGlass(document.body);
+      })();
+    </script>
+  </body>
+</html>
