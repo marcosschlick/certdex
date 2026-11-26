@@ -41,8 +41,8 @@ function App() {
       <main className="content">
         <div className="setup-shell">
           {setup === "required" ? <Profile setup onComplete={() => setSetup("complete")} /> :
-            setup === "error" ? <div className="profile-actions"><p role="alert" className="liquid-glass-menu">{t("app.loadProfileError")}</p><button type="button" className="liquid-glass-chip glass-cta" onClick={() => { setSetup("loading"); setAttempt((value) => value + 1); }}>{t("app.tryAgain")}</button></div> :
-            <p role="status" className="liquid-glass-menu">{t("app.loadingProfile")}</p>}
+            setup === "error" ? <div className="profile-actions"><p role="alert" className="surface-notice">{t("app.loadProfileError")}</p><button type="button" className="liquid-glass-chip glass-cta" onClick={() => { setSetup("loading"); setAttempt((value) => value + 1); }}>{t("app.tryAgain")}</button></div> :
+            <p role="status" className="surface-notice">{t("app.loadingProfile")}</p>}
         </div>
       </main>
     );
@@ -50,17 +50,23 @@ function App() {
 
   return (
     <div className={page === "chat" ? "app app-chat" : "app"}>
-      <aside className="sidebar liquid-glass" data-liquid-glass="">
+      <aside className="sidebar liquid-glass">
         <div className="brand">
           <img src="/certdex-logo.svg" alt="" className="brand-logo" />
           <span>Certdex</span>
         </div>
         <div className="sidebar-photo">
-          {photoUrl ? <img src={photoUrl} alt={t("app.profileAlt")} /> : <span role="img" aria-label={t("app.noProfilePhoto")}>👤</span>}
+          {photoUrl ? <img src={photoUrl} alt={t("app.profileAlt")} /> : (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" role="img" aria-label={t("app.noProfilePhoto")}>
+              <circle cx="12" cy="8" r="3.25" />
+              <path d="M5.5 19a6.5 6.5 0 0 1 13 0" />
+            </svg>
+          )}
         </div>
         <nav aria-label={t("app.mainNavigation")}>
           <button
             type="button"
+            className="glass-option"
             aria-current={page === "documents" ? "page" : undefined}
             onClick={() => setPage("documents")}
           >
@@ -68,6 +74,7 @@ function App() {
           </button>
           <button
             type="button"
+            className="glass-option"
             aria-current={page === "chat" ? "page" : undefined}
             onClick={() => setPage("chat")}
           >
@@ -75,6 +82,7 @@ function App() {
           </button>
           <button
             type="button"
+            className="glass-option"
             aria-current={page === "profile" ? "page" : undefined}
             onClick={() => setPage("profile")}
           >

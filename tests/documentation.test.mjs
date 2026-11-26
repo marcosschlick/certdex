@@ -8,6 +8,8 @@ const rootDir = path.resolve(import.meta.dirname, "..");
 const htmlPath = path.join(rootDir, "docs", "index.html");
 const readmePath = path.join(rootDir, "README.md");
 const html = fs.readFileSync(htmlPath, "utf8");
+const themePath = path.join(rootDir, "src", "liquidGlass.css");
+const theme = fs.readFileSync(themePath, "utf8");
 
 function extractLiteral(source, declaration, openChar, closeChar) {
   const start = source.indexOf(declaration);
@@ -103,34 +105,79 @@ test("documentation files, screenshots, and removed markdown guides match layout
   }
 });
 
-test("sidebar items are individual liquid-glass surfaces without glass-in-glass nesting", () => {
-  assert.ok(html.includes('<aside class="sidebar">'));
-  assert.ok(html.includes('<div class="brand liquid-glass" data-liquid-glass="">'));
-  assert.ok(html.includes('<label class="sidebar-lang liquid-glass" data-liquid-glass="">'));
-  assert.ok(html.includes('class="liquid-glass-chip nav-item"'));
-  assert.ok(html.includes('<p class="sidebar-meta liquid-glass" data-liquid-glass=""'));
+test("the app and offline documentation use the same CSS theme", () => {
+  const [, href] = html.match(/<link rel="stylesheet" href="([^"]+)"/) ?? [];
+  assert.ok(href, "Missing shared stylesheet link");
+  assert.equal(path.resolve(path.dirname(htmlPath), href), themePath);
+  assert.ok(fs.readFileSync(path.join(rootDir, "src", "main.tsx"), "utf8").includes('import "./liquidGlass.css"'));
+  assert.match(theme, /backdrop-filter:\s*blur\(/);
+  assert.ok(theme.includes("prefers-reduced-transparency: reduce"));
 });
 
 test("documentation HTML follows PALETTE.md, liquid glass, motion, and zero-comment rules", () => {
-  assert.ok(html.includes('<html lang="en" data-theme="dark">'));
+  assert.ok(html.includes('<html lang="en">'));
   assert.ok(html.includes('<body class="liquid-glass-backdrop">'));
-  assert.ok(html.includes("data-liquid-glass"));
-
   for (const hex of ["#282828", "#f8f8f8", "#6ea8fe", "#f27474", "#bb9af7"]) {
-    assert.ok(html.includes(hex), `Missing palette color ${hex}`);
+    assert.ok(theme.includes(hex), `Missing palette color ${hex}`);
   }
 
-  assert.ok(html.includes("@media (prefers-reduced-motion: reduce)"));
+  assert.ok(html.includes("(prefers-reduced-motion: no-preference)"));
   assert.ok(html.includes("@media (hover: hover) and (pointer: fine)"));
-  assert.equal(/transition:\s*all\b/i.test(html), false);
+  assert.equal(/transition:\s*all\b/i.test(html + theme), false);
   assert.equal(/<!--/.test(html), false);
   const styleMatch = /<style>([\s\S]*?)<\/style>/.exec(html);
   assert.ok(styleMatch);
-  assert.equal(/\/\*/.test(styleMatch[1]), false);
+  assert.equal(/\/\*/.test(styleMatch[1] + theme), false);
   const scriptMatch = /<script>([\s\S]*?)<\/script>/.exec(html);
   assert.ok(scriptMatch);
   assert.equal(hasScriptComment(scriptMatch[1]), false);
   assert.equal(/[—–]/.test(html), false);
+});
+
+test("sidebar follows anchors and selects the last section at the end of the page", () => {
+  const navigation = html.match(/const sections = \[\.\.\.document\.querySelectorAll\("\.doc-section"\)\];[\s\S]*?(?=applyLocale\(getInitialLocale\(\)\))/)?.[0];
+  assert.ok(navigation, "Missing sidebar navigation script");
+
+  const scrollingElement = { scrollTop: 0, clientHeight: 1400, scrollHeight: 4800 };
+  const sectionPositions = { overview: 36, architecture: 3550, setup: 4290 };
+  const sections = Object.entries(sectionPositions).map(([id, top]) => ({
+    id,
+    getBoundingClientRect: () => ({ top: top - scrollingElement.scrollTop }),
+  }));
+  const activeIds = new Set(["overview"]);
+  const links = sections.map(({ id }) => ({
+    dataset: { nav: id },
+    hash: `#${id}`,
+    setAttribute: () => activeIds.add(id),
+    removeAttribute: () => activeIds.delete(id),
+    addEventListener() {},
+  }));
+  const events = new Map();
+  const location = { hash: "" };
+  vm.runInNewContext(navigation, {
+    document: { scrollingElement, querySelectorAll: (selector) => selector === ".doc-section" ? sections : links },
+    window: { location, addEventListener: (event, callback) => events.set(event, callback) },
+  });
+
+  const current = () => [...activeIds];
+  const scrollTo = (top) => {
+    scrollingElement.scrollTop = top;
+    events.get("scroll")();
+  };
+
+  scrollTo(3400);
+  assert.deepEqual(current(), ["setup"]);
+  location.hash = "#architecture";
+  events.get("hashchange")();
+  scrollTo(3400);
+  assert.deepEqual(current(), ["architecture"]);
+  location.hash = "#setup";
+  events.get("hashchange")();
+  assert.deepEqual(current(), ["setup"]);
+  scrollTo(3300);
+  assert.deepEqual(current(), ["architecture"]);
+  scrollTo(0);
+  assert.deepEqual(current(), ["overview"]);
 });
 
 test("documentation includes complete trilingual content across all interactive datasets", () => {

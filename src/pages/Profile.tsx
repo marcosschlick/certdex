@@ -142,12 +142,12 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
           const key = invalidFieldMessage(event);
           if (key) setMessage({ key });
         }}>
-          {!setup && <div className="photo-field liquid-glass" data-liquid-glass="">
+          {!setup && <div className="photo-field surface-panel">
             <FilePicker label={t("profile.photoLabel")} accept="image/png,image/jpeg,image/gif,image/webp"
               fileName={photoName} disabled={saving} onSelect={handlePhotoChange} />
             <span className="photo-hint">{t("profile.photoHint")}</span>
           </div>}
-          <fieldset disabled={saving} className="profile-fields liquid-glass" data-liquid-glass="">
+          <fieldset disabled={saving} className="profile-fields surface-panel">
             <label>
               <span>{t("profile.language")}</span>
               <select
@@ -178,10 +178,10 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
           </fieldset>
           <div className="profile-actions">
             <button type="submit" className="liquid-glass-chip glass-cta" disabled={saving || lookingUp}>{saving ? t("profile.saving") : setup ? t("profile.saveAndContinue") : t("profile.saveChanges")}</button>
-            <p role="status" className="liquid-glass-menu">{renderedMessage}</p>
+            <p role="status" className="surface-notice">{renderedMessage}</p>
           </div>
         </form>
-      ) : <p role="status" className="liquid-glass-menu">{renderedMessage || t("profile.loading")}</p>}
+      ) : <p role="status" className="surface-notice">{renderedMessage || t("profile.loading")}</p>}
     </section>
   );
 }

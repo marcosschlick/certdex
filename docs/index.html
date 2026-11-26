@@ -1,205 +1,43 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" type="image/svg+xml" href="../public/certdex-logo.svg" />
+    <link rel="stylesheet" href="../src/liquidGlass.css" />
     <title>Certdex Documentation</title>
     <style>
       :root {
         font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         font-size: 14px;
         line-height: 1.6;
-        color: #f8f8f8;
-        background: #282828;
-        color-scheme: dark;
         font-synthesis: none;
         text-rendering: optimizeLegibility;
         -webkit-font-smoothing: antialiased;
-        --bg: #282828;
-        --text: #f8f8f8;
-        --text-muted: rgb(248 248 248 / 74%);
-        --blue: #6ea8fe;
-        --red: #f27474;
-        --purple: #bb9af7;
-        --border: rgb(248 248 248 / 14%);
-        --border-strong: rgb(248 248 248 / 28%);
-        --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-        --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-        --glass-radius: 14px;
-        --glass-radius-lg: 20px;
-        --glass-radius-full: 9999px;
-        --glass-duration: 180ms;
-        --glass-ease: var(--ease-out);
-      }
-
-      :root,
-      html[data-theme="dark"] {
-        color-scheme: dark;
-        --glass-tint-top: rgb(255 255 255 / 6%);
-        --glass-tint-bottom: rgb(179 179 179 / 6%);
-        --glass-tint-top-hover: rgb(255 255 255 / 11%);
-        --glass-tint-bottom-hover: rgb(179 179 179 / 11%);
-        --glass-rim-top: rgb(255 255 255 / 46%);
-        --glass-rim-hairline: rgb(255 255 255 / 10%);
-        --glass-rim-bottom: rgb(255 255 255 / 6%);
-        --glass-border: rgb(248 248 248 / 10%);
-        --glass-divider: rgb(248 248 248 / 10%);
-        --glass-shadow: 0 18px 40px rgb(0 0 0 / 34%);
-        --glass-menu-surface: #282828;
-        --glass-menu-shadow: 0 16px 36px rgb(0 0 0 / 48%), 0 4px 12px rgb(0 0 0 / 30%);
-        --glass-modal-tint: rgb(18 18 18 / 38%);
-        --glass-scrim: rgb(12 12 12 / 58%);
-        --glass-page-bg: #282828;
-        --glass-page-fg: #f8f8f8;
-        --glass-mesh-blue: rgb(110 168 254 / 16%);
-        --glass-mesh-purple: rgb(187 154 247 / 14%);
-        --glass-mesh-red: rgb(242 116 116 / 9%);
-        --glass-mesh-corner-top: rgb(110 168 254 / 10%);
-        --glass-mesh-corner-bottom: rgb(187 154 247 / 14%);
       }
 
       * {
         box-sizing: border-box;
       }
 
-      html {
-        scroll-behavior: smooth;
-      }
-
       body {
         margin: 0;
         overflow-x: clip;
-        color: var(--text);
-        background: var(--bg);
-      }
-
-      @keyframes itemEnter {
-        from {
-          opacity: 0;
-          transform: translateY(8px) scale(0.985);
-        }
-        to {
-          opacity: 1;
-          transform: translateY(0) scale(1);
-        }
-      }
-
-      .liquid-glass-backdrop {
-        position: relative;
-        isolation: isolate;
-        min-height: 100vh;
-        min-height: 100dvh;
-        background: var(--glass-page-bg);
-        color: var(--glass-page-fg);
-      }
-
-      .liquid-glass-backdrop::before {
-        content: "";
-        position: fixed;
-        inset: 0;
-        z-index: -1;
-        pointer-events: none;
-        background:
-          radial-gradient(40rem 32rem at 38% 34%, var(--glass-mesh-blue), transparent 60%),
-          radial-gradient(36rem 30rem at 64% 48%, var(--glass-mesh-purple), transparent 62%),
-          radial-gradient(32rem 28rem at 48% 70%, var(--glass-mesh-red), transparent 64%),
-          radial-gradient(56rem 38rem at 10% -8%, var(--glass-mesh-corner-top), transparent 60%),
-          radial-gradient(50rem 36rem at 94% 108%, var(--glass-mesh-corner-bottom), transparent 60%);
-      }
-
-      .liquid-glass {
-        position: relative;
-        border: 1px solid var(--glass-border);
-        border-radius: var(--glass-radius);
-        background: linear-gradient(180deg, var(--glass-tint-top), var(--glass-tint-bottom));
-        box-shadow:
-          var(--glass-shadow),
-          inset 0 1px 0 var(--glass-rim-top),
-          inset 0 0 0 1px var(--glass-rim-hairline),
-          inset 0 -1px 0 var(--glass-rim-bottom);
-        backdrop-filter: blur(3px) saturate(125%);
-        -webkit-backdrop-filter: blur(3px) saturate(125%);
-      }
-
-      .liquid-glass--hover {
-        transition:
-          transform var(--glass-duration) var(--glass-ease),
-          box-shadow var(--glass-duration) var(--glass-ease),
-          background var(--glass-duration) var(--glass-ease);
-      }
-
-      .liquid-glass-chip {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        gap: 0.4rem;
-        padding: 0.42rem 0.9rem;
-        border: 1px solid var(--glass-border);
-        border-radius: var(--glass-radius-full);
-        background: linear-gradient(180deg, var(--glass-tint-top), var(--glass-tint-bottom));
-        box-shadow:
-          inset 0 1px 0 var(--glass-rim-top),
-          inset 0 0 0 1px var(--glass-rim-hairline);
-        backdrop-filter: blur(6px) saturate(125%);
-        -webkit-backdrop-filter: blur(6px) saturate(125%);
-        color: var(--text);
-        font: inherit;
-        font-size: 13px;
-        font-weight: 500;
-        text-decoration: none;
       }
 
       .glass-cta,
       .glass-secondary {
         padding: 9px 18px;
         font-size: 14px;
-        cursor: pointer;
-        white-space: nowrap;
-        transition:
-          transform 140ms var(--ease-out),
-          background 140ms ease,
-          border-color 140ms ease,
-          box-shadow 140ms ease,
-          opacity 140ms ease;
-      }
-
-      .glass-cta {
-        border-color: rgb(110 168 254 / 52%);
-        background: linear-gradient(155deg, rgb(110 168 254 / 36%), rgb(110 168 254 / 18%));
-        box-shadow:
-          0 10px 24px rgb(110 168 254 / 18%),
-          inset 0 1px 0 var(--glass-rim-top),
-          inset 0 0 0 1px var(--glass-rim-hairline);
         font-weight: 600;
-      }
-
-      .glass-secondary {
-        font-weight: 550;
       }
 
       .chip-button {
+        padding: 8px 14px;
+        color: var(--text-muted);
+        font: inherit;
+        font-weight: 500;
         cursor: pointer;
-        white-space: nowrap;
-        transition:
-          transform 140ms var(--ease-out),
-          background 140ms ease,
-          border-color 140ms ease,
-          box-shadow 140ms ease,
-          color 140ms ease;
-      }
-
-      .chip-button[aria-selected="true"],
-      .chip-button[aria-pressed="true"],
-      .nav-item[aria-current="true"] {
-        border-color: rgb(110 168 254 / 52%);
-        background: linear-gradient(155deg, rgb(110 168 254 / 36%), rgb(110 168 254 / 18%));
-        box-shadow:
-          0 8px 20px rgb(110 168 254 / 16%),
-          inset 0 1px 0 var(--glass-rim-top),
-          inset 0 0 0 1px var(--glass-rim-hairline);
-        color: var(--text);
-        font-weight: 600;
       }
 
       .app {
@@ -219,22 +57,17 @@
         height: calc(100dvh - 32px);
         overflow-y: auto;
         margin: 16px 0 16px 16px;
-        padding: 4px;
-        border: 0;
-        background: transparent;
-        box-shadow: none;
+        padding: 16px;
       }
 
       .brand {
         display: flex;
         align-items: center;
         gap: 10px;
-        padding: 14px 16px;
+        padding: 2px 2px 6px;
         font-size: 20px;
         font-weight: 650;
         letter-spacing: -0.01em;
-        animation: itemEnter 260ms var(--ease-out) backwards;
-        animation-delay: 0ms;
       }
 
       .brand-logo {
@@ -256,34 +89,28 @@
         display: grid;
         gap: 6px;
         margin: 0;
-        padding: 12px 16px;
+        padding: 0 2px;
         font-size: 12px;
         font-weight: 600;
         color: var(--text-muted);
-        animation: itemEnter 260ms var(--ease-out) backwards;
-        animation-delay: 35ms;
       }
 
       .sidebar-lang select {
         width: 100%;
-        padding: 7px 2px;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
-        box-shadow: inset 0 -1px 0 var(--border-strong);
+        padding: 8px 10px;
+        border: 1px solid var(--glass-edge);
+        border-radius: var(--radius-sm);
+        background: var(--field-fill);
         color: var(--text);
-        color-scheme: dark;
         accent-color: var(--blue);
         font: inherit;
         font-size: 13px;
         font-weight: 500;
         cursor: pointer;
-        transition: box-shadow 140ms ease, color 140ms ease;
       }
 
       .sidebar-lang select:focus {
-        outline: none;
-        box-shadow: inset 0 -2px 0 var(--blue);
+        border-color: var(--blue);
       }
 
       .sidebar-lang select option {
@@ -298,38 +125,24 @@
       }
 
       .nav-item {
+        display: flex;
+        align-items: center;
+        text-decoration: none;
         justify-content: flex-start;
         width: 100%;
-        padding: 9px 14px;
+        padding: 8px 12px;
         color: var(--text-muted);
         font-size: 13.5px;
         font-weight: 500;
         text-align: left;
-        animation: itemEnter 260ms var(--ease-out) backwards;
-        transition:
-          transform 160ms var(--ease-out),
-          color 140ms ease,
-          background 140ms ease,
-          border-color 140ms ease,
-          box-shadow 140ms ease;
       }
-
-      .nav-item:nth-child(1) { animation-delay: 70ms; }
-      .nav-item:nth-child(2) { animation-delay: 105ms; }
-      .nav-item:nth-child(3) { animation-delay: 140ms; }
-      .nav-item:nth-child(4) { animation-delay: 175ms; }
-      .nav-item:nth-child(5) { animation-delay: 210ms; }
-      .nav-item:nth-child(6) { animation-delay: 245ms; }
-      .nav-item:nth-child(7) { animation-delay: 280ms; }
 
       .sidebar-meta {
         margin: auto 0 0;
-        padding: 14px 16px;
+        padding: 8px 2px 0;
         color: var(--text-muted);
         font-size: 12px;
         line-height: 1.5;
-        animation: itemEnter 260ms var(--ease-out) backwards;
-        animation-delay: 240ms;
       }
 
       .content {
@@ -404,21 +217,6 @@
         align-items: center;
       }
 
-      .hero-enter-1 {
-        animation: itemEnter 260ms var(--ease-out) backwards;
-        animation-delay: 20ms;
-      }
-
-      .hero-enter-2 {
-        animation: itemEnter 260ms var(--ease-out) backwards;
-        animation-delay: 65ms;
-      }
-
-      .hero-enter-3 {
-        animation: itemEnter 260ms var(--ease-out) backwards;
-        animation-delay: 110ms;
-      }
-
       .hero-grid > *,
       .facts-strip > *,
       .screen-viewer > *,
@@ -437,6 +235,9 @@
       }
 
       .stack-chip {
+        padding: 3px 9px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-full);
         font-size: 12px;
         color: var(--text-muted);
       }
@@ -450,7 +251,7 @@
 
       .screenshot-frame {
         overflow: hidden;
-        padding: 0;
+        margin: 0;
       }
 
       .screenshot-trigger {
@@ -458,7 +259,7 @@
         width: 100%;
         padding: 0;
         border: 0;
-        border-radius: 0;
+        border-radius: inherit;
         background: transparent;
         cursor: zoom-in;
         text-align: left;
@@ -468,9 +269,6 @@
         display: block;
         width: 100%;
         height: auto;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
       }
 
       .screenshot-caption {
@@ -480,9 +278,6 @@
         gap: 12px;
         margin: 0;
         padding: 12px 16px;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
         box-shadow: inset 0 1px 0 var(--glass-divider);
         color: var(--text-muted);
         font-size: 12.5px;
@@ -495,33 +290,46 @@
         flex-shrink: 0;
       }
 
-      .liquid-glass-scrim[hidden] {
-        display: none;
-      }
-
-      .liquid-glass-scrim {
+      .lightbox {
         position: fixed;
         inset: 0;
-        z-index: 60;
-        display: flex;
-        align-items: center;
-        justify-content: center;
+        width: 100%;
+        height: 100%;
+        max-width: none;
+        max-height: none;
+        margin: 0;
         padding: 20px;
-        background: var(--glass-scrim);
-        backdrop-filter: blur(2px);
-        -webkit-backdrop-filter: blur(2px);
+        border: 0;
+        background: transparent;
+        color: var(--text);
       }
 
-      .liquid-glass--modal {
-        width: min(1160px, 100%);
-        max-height: 92dvh;
-        overflow: hidden;
+      .lightbox[open] {
+        display: grid;
+        place-items: center;
+      }
+
+      .lightbox::backdrop {
+        background: rgb(12 12 12 / 62%);
+      }
+
+      .lightbox-panel {
         display: grid;
         grid-template-rows: auto minmax(0, 1fr);
-        border-radius: var(--glass-radius-lg);
-        background:
-          linear-gradient(180deg, var(--glass-modal-tint), var(--glass-modal-tint)),
-          linear-gradient(180deg, var(--glass-tint-top), var(--glass-tint-bottom));
+        width: min(1160px, 100%);
+        max-height: 100%;
+        overflow: hidden;
+        background-color: color-mix(in srgb, var(--glass-fill), var(--bg) 40%);
+      }
+
+      .lightbox[data-pointer] .lightbox-panel {
+        transition: opacity 220ms var(--ease-out);
+      }
+
+      @starting-style {
+        .lightbox[open][data-pointer] .lightbox-panel {
+          opacity: 0;
+        }
       }
 
       .lightbox-head {
@@ -530,9 +338,6 @@
         justify-content: space-between;
         gap: 16px;
         padding: 14px 18px;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
         box-shadow: inset 0 -1px 0 var(--glass-divider);
       }
 
@@ -541,40 +346,29 @@
         font-weight: 550;
         color: var(--text);
         min-width: 0;
+        overflow-wrap: anywhere;
       }
 
       .lightbox-close {
-        padding: 6px 10px;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
-        color: var(--blue);
-        font: inherit;
+        padding: 6px 12px;
+        color: var(--text);
         font-size: 13.5px;
         font-weight: 600;
         cursor: pointer;
         white-space: nowrap;
         flex-shrink: 0;
-        transition:
-          transform 140ms var(--ease-out),
-          color 140ms ease;
       }
 
       .lightbox-body {
         overflow: auto;
-        padding: 0;
-        background: transparent;
       }
 
       .lightbox-body img {
         display: block;
         width: 100%;
         height: auto;
-        max-height: 82dvh;
+        max-height: calc(100dvh - 112px);
         object-fit: contain;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
       }
 
       .facts-strip {
@@ -586,9 +380,6 @@
 
       .fact-cell {
         padding: 18px 20px;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
       }
 
       .fact-cell + .fact-cell {
@@ -613,8 +404,11 @@
         display: flex;
         flex-wrap: wrap;
         align-items: center;
-        gap: 10px;
+        gap: 4px;
+        width: fit-content;
+        max-width: 100%;
         margin: 20px 0 16px;
+        padding: 5px;
       }
 
       .usage-card {
@@ -646,9 +440,6 @@
       .usage-note {
         margin: 16px 0 0;
         padding: 12px 0 0;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
         box-shadow: inset 0 1px 0 var(--glass-divider);
         color: var(--text-muted);
         font-size: 13px;
@@ -666,9 +457,6 @@
         gap: 6px 12px;
         align-items: baseline;
         padding: 12px 0;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
       }
 
       .usage-steps li:first-child {
@@ -744,9 +532,6 @@
         min-width: 0;
         padding: 0;
         margin: 0;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
         font-size: 13.5px;
         color: var(--text);
       }
@@ -771,7 +556,8 @@
 
       .pipeline-steps {
         display: grid;
-        padding: 10px 0;
+        gap: 4px;
+        padding: 12px;
       }
 
       .pipeline-step-btn {
@@ -779,35 +565,18 @@
         align-items: baseline;
         gap: 12px;
         width: 100%;
-        padding: 14px 20px;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
-        box-shadow: inset 3px 0 0 transparent;
+        padding: 10px 14px;
         color: var(--text-muted);
         font: inherit;
-        font-size: 14px;
         font-weight: 500;
         text-align: left;
         cursor: pointer;
-        transition:
-          color 140ms ease,
-          box-shadow 140ms ease,
-          transform 140ms var(--ease-out);
       }
 
-      .pipeline-step-btn + .pipeline-step-btn {
-        box-shadow: inset 0 1px 0 var(--glass-divider), inset 3px 0 0 transparent;
-      }
-
-      .pipeline-step-btn[aria-selected="true"] {
-        color: var(--text);
-        font-weight: 600;
-        box-shadow: inset 3px 0 0 var(--blue);
-      }
-
-      .pipeline-step-btn + .pipeline-step-btn[aria-selected="true"] {
-        box-shadow: inset 0 1px 0 var(--glass-divider), inset 3px 0 0 var(--blue);
+      .pipeline-step-btn[aria-selected="true"],
+      .chip-button[aria-selected="true"],
+      .nav-item[aria-current="location"] {
+        font-weight: 650;
       }
 
       .step-num {
@@ -820,9 +589,6 @@
 
       .pipeline-detail {
         padding: 24px;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
         box-shadow: inset 1px 0 0 var(--glass-divider);
       }
 
@@ -841,13 +607,12 @@
         font-size: 14px;
       }
 
-      .glass-code {
+      .code-example {
         margin: 18px 0 0;
         padding: 12px 16px;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
-        box-shadow: inset 3px 0 0 var(--purple);
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background: var(--field-fill);
         color: var(--text);
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: 12.5px;
@@ -868,9 +633,6 @@
 
       .ai-col {
         padding: 22px 24px;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
       }
 
       .ai-col + .ai-col {
@@ -925,7 +687,6 @@
 
       .documents-table {
         overflow-x: auto;
-        padding: 4px 0;
       }
 
       .documents-table table {
@@ -940,18 +701,16 @@
       .documents-table th,
       .documents-table td {
         padding: 13px 18px;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
         vertical-align: top;
       }
 
       .documents-table thead tr,
       .documents-table tbody tr:not(:last-child) {
-        box-shadow: inset 0 -1px 0 var(--glass-divider);
+        border-bottom: 1px solid var(--glass-divider);
       }
 
       .documents-table th {
+        background: var(--glass-control);
         color: var(--text-muted);
         font-size: 11.5px;
         font-weight: 600;
@@ -1012,13 +771,11 @@
 
       .command-box {
         padding: 14px 16px;
+        border-radius: var(--radius-md);
       }
 
       .command-box pre {
         margin: 0;
-        border: 0;
-        border-radius: 0;
-        background: transparent;
         color: var(--text);
         font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
         font-size: 12.5px;
@@ -1055,26 +812,14 @@
         font-weight: 550;
       }
 
-      .reveal-ready {
-        opacity: 0;
-        transform: translateY(10px);
-        transition:
-          opacity 240ms var(--ease-out),
-          transform 240ms var(--ease-out);
-      }
+      @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+        :is(.nav-item, .glass-cta, .glass-secondary, .chip-button, .pipeline-step-btn, .lightbox-close) {
+          transition: transform 140ms var(--ease-out);
+        }
 
-      .reveal-ready.is-visible {
-        opacity: 1;
-        transform: translateY(0);
-      }
-
-      .nav-item:active,
-      .glass-cta:active,
-      .glass-secondary:active,
-      .chip-button:active,
-      .pipeline-step-btn:active,
-      .lightbox-close:active {
-        transform: scale(0.97);
+        :is(.nav-item, .glass-cta, .glass-secondary, .chip-button, .pipeline-step-btn, .lightbox-close):active:not(:focus-visible) {
+          transform: scale(0.97);
+        }
       }
 
       .nav-item:focus-visible,
@@ -1090,39 +835,23 @@
         outline-offset: 2px;
       }
 
+      .screenshot-trigger:focus-visible {
+        outline-offset: -3px;
+      }
+
       @media (hover: hover) and (pointer: fine) {
-        .liquid-glass--hover:hover {
-          background: linear-gradient(180deg, var(--glass-tint-top-hover), var(--glass-tint-bottom-hover));
-          transform: translateY(-2px);
-        }
-
-        .nav-item:not([aria-current="true"]):hover {
-          color: var(--text);
-          background: linear-gradient(180deg, var(--glass-tint-top-hover), var(--glass-tint-bottom-hover));
-          transform: translateX(3px);
-        }
-
-        .pipeline-step-btn:not([aria-selected="true"]):hover {
+        .nav-item:hover,
+        .chip-button:hover,
+        .pipeline-step-btn:hover {
           color: var(--text);
         }
 
-        .glass-cta:hover {
-          background: linear-gradient(155deg, rgb(110 168 254 / 48%), rgb(110 168 254 / 26%));
-        }
-
-        .glass-secondary:hover,
-        .chip-button:not([aria-selected="true"]):not([aria-pressed="true"]):hover {
-          background: linear-gradient(180deg, var(--glass-tint-top-hover), var(--glass-tint-bottom-hover));
+        .sidebar-lang select:hover {
+          background-color: var(--field-fill-hover);
         }
 
         .documents-table tbody tr:hover {
-          box-shadow:
-            inset 2px 0 0 rgb(110 168 254 / 65%),
-            inset 0 -1px 0 var(--glass-divider);
-        }
-
-        .documents-table tbody tr:last-child:hover {
-          box-shadow: inset 2px 0 0 rgb(110 168 254 / 65%);
+          background-color: var(--glass-control);
         }
 
         .footer-links a:hover {
@@ -1175,11 +904,11 @@
           align-items: stretch;
           gap: 10px 12px;
           margin: 12px 12px 0;
-          padding: 0;
+          padding: 14px;
         }
 
         .brand {
-          padding: 12px 14px;
+          padding: 0;
         }
 
         .brand-logo {
@@ -1190,7 +919,7 @@
         .sidebar-lang {
           margin: 0;
           min-width: 0;
-          padding: 10px 14px;
+          padding: 0;
         }
 
         .sidebar nav {
@@ -1291,59 +1020,13 @@
         }
       }
 
-      @media (prefers-reduced-motion: reduce) {
-        html {
-          scroll-behavior: auto;
-        }
-
-        .brand,
-        .sidebar-lang,
-        .nav-item,
-        .sidebar-meta,
-        .hero-enter-1,
-        .hero-enter-2,
-        .hero-enter-3 {
-          animation: none;
-        }
-
-        .liquid-glass--hover,
-        .nav-item,
-        .glass-cta,
-        .glass-secondary,
-        .chip-button,
-        .pipeline-step-btn,
-        .lightbox-close,
-        .reveal-ready {
-          transition:
-            color 140ms ease,
-            background 140ms ease,
-            border-color 140ms ease,
-            box-shadow 140ms ease,
-            opacity 140ms ease;
-        }
-
-        .reveal-ready {
-          transform: none;
-        }
-
-        .liquid-glass--hover:hover,
-        .nav-item:not([aria-current="true"]):hover,
-        .nav-item:active,
-        .glass-cta:active,
-        .glass-secondary:active,
-        .chip-button:active,
-        .pipeline-step-btn:active,
-        .lightbox-close:active {
-          transform: none;
-        }
-      }
     </style>
   </head>
 
   <body class="liquid-glass-backdrop">
     <div class="app">
-      <aside class="sidebar">
-        <div class="brand liquid-glass" data-liquid-glass="">
+      <aside class="sidebar liquid-glass">
+        <div class="brand">
           <svg class="brand-logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="46" height="46" aria-hidden="true">
             <path fill="#282828" d="M 52 24 H 160 L 208 72 V 232 H 52 Z" />
             <path fill="#f8f8f8" d="M 160 24 V 72 H 208 Z" />
@@ -1361,7 +1044,7 @@
           </div>
         </div>
 
-        <label class="sidebar-lang liquid-glass" data-liquid-glass="">
+        <label class="sidebar-lang">
           <span data-i18n="sidebar.language"></span>
           <select id="locale-select" data-i18n-aria="aria.language">
             <option value="en">English</option>
@@ -1371,32 +1054,32 @@
         </label>
 
         <nav id="doc-nav" data-i18n-aria="aria.nav">
-          <a href="#overview" class="liquid-glass-chip nav-item" data-nav="overview" aria-current="true" data-i18n="nav.overview"></a>
-          <a href="#usage" class="liquid-glass-chip nav-item" data-nav="usage" data-i18n="nav.usage"></a>
-          <a href="#screens" class="liquid-glass-chip nav-item" data-nav="screens" data-i18n="nav.screens"></a>
-          <a href="#pipeline" class="liquid-glass-chip nav-item" data-nav="pipeline" data-i18n="nav.pipeline"></a>
-          <a href="#ai-search" class="liquid-glass-chip nav-item" data-nav="ai-search" data-i18n="nav.ai"></a>
-          <a href="#architecture" class="liquid-glass-chip nav-item" data-nav="architecture" data-i18n="nav.architecture"></a>
-          <a href="#setup" class="liquid-glass-chip nav-item" data-nav="setup" data-i18n="nav.setup"></a>
+          <a href="#overview" class="glass-option nav-item" data-nav="overview" aria-current="location" data-i18n="nav.overview"></a>
+          <a href="#usage" class="glass-option nav-item" data-nav="usage" data-i18n="nav.usage"></a>
+          <a href="#screens" class="glass-option nav-item" data-nav="screens" data-i18n="nav.screens"></a>
+          <a href="#pipeline" class="glass-option nav-item" data-nav="pipeline" data-i18n="nav.pipeline"></a>
+          <a href="#ai-search" class="glass-option nav-item" data-nav="ai-search" data-i18n="nav.ai"></a>
+          <a href="#architecture" class="glass-option nav-item" data-nav="architecture" data-i18n="nav.architecture"></a>
+          <a href="#setup" class="glass-option nav-item" data-nav="setup" data-i18n="nav.setup"></a>
         </nav>
 
-        <p class="sidebar-meta liquid-glass" data-liquid-glass="" data-i18n="sidebar.courseNote"></p>
+        <p class="sidebar-meta" data-i18n="sidebar.courseNote"></p>
       </aside>
 
       <main class="content">
         <section id="overview" class="doc-section">
           <div class="hero-grid">
-            <div class="hero-enter-1">
+            <div>
               <p class="eyebrow" data-i18n="hero.eyebrow"></p>
               <h1 data-i18n="hero.title"></h1>
               <p class="lead" data-i18n="hero.lead"></p>
 
               <div class="chip-row" data-i18n-aria="aria.stack">
-                <span class="liquid-glass-chip stack-chip">Tauri 2 (Rust)</span>
-                <span class="liquid-glass-chip stack-chip">React 19 + TypeScript</span>
-                <span class="liquid-glass-chip stack-chip">SQLite + FTS5</span>
-                <span class="liquid-glass-chip stack-chip">Ollama qwen3:1.7b</span>
-                <span class="liquid-glass-chip stack-chip">nomic-embed-text</span>
+                <span class="stack-chip">Tauri 2 (Rust)</span>
+                <span class="stack-chip">React 19 + TypeScript</span>
+                <span class="stack-chip">SQLite + FTS5</span>
+                <span class="stack-chip">Ollama qwen3:1.7b</span>
+                <span class="stack-chip">nomic-embed-text</span>
               </div>
 
               <div class="hero-actions">
@@ -1405,18 +1088,18 @@
               </div>
             </div>
 
-            <figure class="liquid-glass liquid-glass--hover screenshot-frame hero-enter-2" data-liquid-glass="">
-              <button type="button" class="screenshot-trigger" data-lightbox="hero" data-i18n-aria="aria.zoomImage">
+            <figure class="surface-panel screenshot-frame">
+              <button type="button" class="screenshot-trigger" data-lightbox data-i18n-aria="aria.zoomImage">
                 <img id="hero-shot" src="./screenshots/documents.png" alt="" />
-                <figcaption class="screenshot-caption">
+                <span class="screenshot-caption">
                   <span data-i18n="hero.shotCaption"></span>
                   <span class="screenshot-zoom-hint" data-i18n="ui.zoom"></span>
-                </figcaption>
+                </span>
               </button>
             </figure>
           </div>
 
-          <div class="liquid-glass facts-strip hero-enter-3" data-liquid-glass="">
+          <div class="surface-panel facts-strip">
             <div class="fact-cell">
               <p class="fact-label" data-i18n="facts.localTitle"></p>
               <p class="fact-copy" data-i18n="facts.localBody"></p>
@@ -1433,18 +1116,18 @@
         </section>
 
         <section id="usage" class="doc-section">
-          <h2 class="reveal-target" data-i18n="usage.title"></h2>
-          <p class="section-intro reveal-target" data-i18n="usage.intro"></p>
+          <h2 data-i18n="usage.title"></h2>
+          <p class="section-intro" data-i18n="usage.intro"></p>
 
-          <div class="toolbar-row reveal-target" role="tablist" data-i18n-aria="aria.usage">
-            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-usage="setup" aria-selected="true" data-i18n="usage.tabSetup"></button>
-            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-usage="register" aria-selected="false" data-i18n="usage.tabRegister"></button>
-            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-usage="search" aria-selected="false" data-i18n="usage.tabSearch"></button>
-            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-usage="report" aria-selected="false" data-i18n="usage.tabReport"></button>
+          <div class="toolbar-row liquid-glass" role="tablist" data-i18n-aria="aria.usage">
+            <button type="button" class="glass-option chip-button" role="tab" data-usage="setup" aria-selected="true" data-i18n="usage.tabSetup"></button>
+            <button type="button" class="glass-option chip-button" role="tab" data-usage="register" aria-selected="false" data-i18n="usage.tabRegister"></button>
+            <button type="button" class="glass-option chip-button" role="tab" data-usage="search" aria-selected="false" data-i18n="usage.tabSearch"></button>
+            <button type="button" class="glass-option chip-button" role="tab" data-usage="report" aria-selected="false" data-i18n="usage.tabReport"></button>
           </div>
 
-          <div class="liquid-glass usage-card reveal-target" data-liquid-glass="">
-            <div id="usage-detail" class="usage-grid">
+          <div class="surface-panel usage-card">
+            <div class="usage-grid">
               <div>
                 <p id="usage-kicker" class="usage-kicker"></p>
                 <h3 id="usage-heading"></h3>
@@ -1457,28 +1140,28 @@
         </section>
 
         <section id="screens" class="doc-section">
-          <h2 class="reveal-target" data-i18n="screens.title"></h2>
-          <p class="section-intro reveal-target" data-i18n="screens.intro"></p>
+          <h2 data-i18n="screens.title"></h2>
+          <p class="section-intro" data-i18n="screens.intro"></p>
 
-          <div class="toolbar-row reveal-target" role="tablist" data-i18n-aria="aria.screens">
-            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-screen="documents" aria-selected="true" data-i18n="screens.tabDocuments"></button>
-            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-screen="chat" aria-selected="false" data-i18n="screens.tabChat"></button>
-            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-screen="profile" aria-selected="false" data-i18n="screens.tabProfile"></button>
+          <div class="toolbar-row liquid-glass" role="tablist" data-i18n-aria="aria.screens">
+            <button type="button" class="glass-option chip-button" role="tab" data-screen="documents" aria-selected="true" data-i18n="screens.tabDocuments"></button>
+            <button type="button" class="glass-option chip-button" role="tab" data-screen="chat" aria-selected="false" data-i18n="screens.tabChat"></button>
+            <button type="button" class="glass-option chip-button" role="tab" data-screen="profile" aria-selected="false" data-i18n="screens.tabProfile"></button>
           </div>
 
-          <div id="screen-viewer" class="screen-viewer reveal-target">
-            <figure class="liquid-glass liquid-glass--hover screenshot-frame" data-liquid-glass="">
-              <button type="button" class="screenshot-trigger" data-lightbox="screen" data-i18n-aria="aria.zoomImage">
+          <div class="screen-viewer">
+            <figure class="surface-panel screenshot-frame">
+              <button type="button" class="screenshot-trigger" data-lightbox data-i18n-aria="aria.zoomImage">
                 <img id="screen-image" src="./screenshots/documents.png" alt="" />
-                <figcaption class="screenshot-caption">
+                <span class="screenshot-caption">
                   <span id="screen-caption"></span>
                   <span class="screenshot-zoom-hint" data-i18n="ui.zoom"></span>
-                </figcaption>
+                </span>
               </button>
             </figure>
 
-            <article class="liquid-glass screen-details" data-liquid-glass="">
-              <div id="screen-details-inner">
+            <article class="surface-panel screen-details">
+              <div>
                 <p id="screen-kicker" class="screen-kicker"></p>
                 <h3 id="screen-heading"></h3>
                 <p id="screen-summary" class="screen-summary"></p>
@@ -1489,53 +1172,53 @@
         </section>
 
         <section id="pipeline" class="doc-section">
-          <h2 class="reveal-target" data-i18n="pipeline.title"></h2>
-          <p class="section-intro reveal-target" data-i18n="pipeline.intro"></p>
+          <h2 data-i18n="pipeline.title"></h2>
+          <p class="section-intro" data-i18n="pipeline.intro"></p>
 
-          <div class="liquid-glass pipeline-panel reveal-target" data-liquid-glass="">
+          <div class="surface-panel pipeline-panel">
             <div class="pipeline-steps" role="tablist" data-i18n-aria="aria.steps">
-              <button type="button" class="pipeline-step-btn" role="tab" data-step="0" aria-selected="true">
+              <button type="button" class="glass-option pipeline-step-btn" role="tab" data-step="0" aria-selected="true">
                 <span class="step-num">01</span>
                 <span data-i18n="pipeline.step0Label"></span>
               </button>
-              <button type="button" class="pipeline-step-btn" role="tab" data-step="1" aria-selected="false">
+              <button type="button" class="glass-option pipeline-step-btn" role="tab" data-step="1" aria-selected="false">
                 <span class="step-num">02</span>
                 <span data-i18n="pipeline.step1Label"></span>
               </button>
-              <button type="button" class="pipeline-step-btn" role="tab" data-step="2" aria-selected="false">
+              <button type="button" class="glass-option pipeline-step-btn" role="tab" data-step="2" aria-selected="false">
                 <span class="step-num">03</span>
                 <span data-i18n="pipeline.step2Label"></span>
               </button>
-              <button type="button" class="pipeline-step-btn" role="tab" data-step="3" aria-selected="false">
+              <button type="button" class="glass-option pipeline-step-btn" role="tab" data-step="3" aria-selected="false">
                 <span class="step-num">04</span>
                 <span data-i18n="pipeline.step3Label"></span>
               </button>
-              <button type="button" class="pipeline-step-btn" role="tab" data-step="4" aria-selected="false">
+              <button type="button" class="glass-option pipeline-step-btn" role="tab" data-step="4" aria-selected="false">
                 <span class="step-num">05</span>
                 <span data-i18n="pipeline.step4Label"></span>
               </button>
             </div>
 
-            <div id="pipeline-detail" class="pipeline-detail">
+            <div class="pipeline-detail">
               <span id="step-module" class="module-tag"></span>
               <h3 id="step-heading"></h3>
               <p id="step-body" class="pipeline-copy"></p>
-              <pre id="step-code" class="glass-code"></pre>
+              <pre id="step-code" class="code-example"></pre>
             </div>
           </div>
         </section>
 
         <section id="ai-search" class="doc-section">
-          <h2 class="reveal-target" data-i18n="ai.title"></h2>
-          <p class="section-intro reveal-target" data-i18n="ai.intro"></p>
+          <h2 data-i18n="ai.title"></h2>
+          <p class="section-intro" data-i18n="ai.intro"></p>
 
-          <div class="toolbar-row reveal-target" role="tablist" data-i18n-aria="aria.aiMode">
-            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-mode="ollama-on" aria-selected="true" data-i18n="ai.modeOnline"></button>
-            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-mode="ollama-off" aria-selected="false" data-i18n="ai.modeOffline"></button>
+          <div class="toolbar-row liquid-glass" role="tablist" data-i18n-aria="aria.aiMode">
+            <button type="button" class="glass-option chip-button" role="tab" data-mode="ollama-on" aria-selected="true" data-i18n="ai.modeOnline"></button>
+            <button type="button" class="glass-option chip-button" role="tab" data-mode="ollama-off" aria-selected="false" data-i18n="ai.modeOffline"></button>
           </div>
 
-          <div id="ai-panel" class="liquid-glass ai-grid reveal-target" data-liquid-glass="">
-            <div class="ai-col" id="ai-col-left">
+          <div class="surface-panel ai-grid">
+            <div class="ai-col">
               <h3 id="ai-left-title"></h3>
               <p id="ai-left-body"></p>
               <div class="weight-row">
@@ -1547,7 +1230,7 @@
               </div>
             </div>
 
-            <div class="ai-col" id="ai-col-right">
+            <div class="ai-col">
               <h3 id="ai-right-title"></h3>
               <p id="ai-right-body"></p>
               <div id="ai-weights"></div>
@@ -1556,16 +1239,16 @@
         </section>
 
         <section id="architecture" class="doc-section">
-          <h2 class="reveal-target" data-i18n="arch.title"></h2>
-          <p class="section-intro reveal-target" data-i18n="arch.intro"></p>
+          <h2 data-i18n="arch.title"></h2>
+          <p class="section-intro" data-i18n="arch.intro"></p>
 
-          <div class="toolbar-row reveal-target" role="tablist" data-i18n-aria="aria.arch">
-            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-arch="schema" aria-selected="true" data-i18n="arch.tabSchema"></button>
-            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-arch="modules" aria-selected="false" data-i18n="arch.tabModules"></button>
-            <button type="button" class="liquid-glass-chip chip-button" role="tab" data-arch="location" aria-selected="false" data-i18n="arch.tabLocation"></button>
+          <div class="toolbar-row liquid-glass" role="tablist" data-i18n-aria="aria.arch">
+            <button type="button" class="glass-option chip-button" role="tab" data-arch="schema" aria-selected="true" data-i18n="arch.tabSchema"></button>
+            <button type="button" class="glass-option chip-button" role="tab" data-arch="modules" aria-selected="false" data-i18n="arch.tabModules"></button>
+            <button type="button" class="glass-option chip-button" role="tab" data-arch="location" aria-selected="false" data-i18n="arch.tabLocation"></button>
           </div>
 
-          <div id="arch-table-wrap" class="liquid-glass documents-table reveal-target" data-liquid-glass="">
+          <div class="surface-panel documents-table">
             <table>
               <thead>
                 <tr>
@@ -1580,17 +1263,17 @@
         </section>
 
         <section id="setup" class="doc-section">
-          <p class="eyebrow reveal-target" data-i18n="setup.eyebrow"></p>
-          <h2 class="reveal-target" data-i18n="setup.title"></h2>
-          <p class="section-intro reveal-target" data-i18n="setup.intro"></p>
+          <p class="eyebrow" data-i18n="setup.eyebrow"></p>
+          <h2 data-i18n="setup.title"></h2>
+          <p class="section-intro" data-i18n="setup.intro"></p>
 
-          <div class="setup-grid reveal-target">
+          <div class="setup-grid">
             <div class="command-card">
               <div class="command-head">
                 <span class="command-title" data-i18n="setup.cmd1Title"></span>
-                <button type="button" class="liquid-glass-chip chip-button copy-btn" data-copy="sudo apt install poppler-utils tesseract-ocr tesseract-ocr-por tesseract-ocr-eng tesseract-ocr-spa" data-i18n="setup.copy"></button>
+                <button type="button" class="glass-option liquid-glass-chip chip-button copy-btn" data-copy="sudo apt install poppler-utils tesseract-ocr tesseract-ocr-por tesseract-ocr-eng tesseract-ocr-spa" data-i18n="setup.copy"></button>
               </div>
-              <div class="liquid-glass command-box" data-liquid-glass="">
+              <div class="surface-panel command-box">
                 <pre>sudo apt install poppler-utils tesseract-ocr tesseract-ocr-por tesseract-ocr-eng tesseract-ocr-spa</pre>
               </div>
             </div>
@@ -1598,9 +1281,9 @@
             <div class="command-card">
               <div class="command-head">
                 <span class="command-title" data-i18n="setup.cmd2Title"></span>
-                <button type="button" class="liquid-glass-chip chip-button copy-btn" data-copy="ollama pull qwen3:1.7b && ollama pull nomic-embed-text" data-i18n="setup.copy"></button>
+                <button type="button" class="glass-option liquid-glass-chip chip-button copy-btn" data-copy="ollama pull qwen3:1.7b && ollama pull nomic-embed-text" data-i18n="setup.copy"></button>
               </div>
-              <div class="liquid-glass command-box" data-liquid-glass="">
+              <div class="surface-panel command-box">
                 <pre>ollama pull qwen3:1.7b && ollama pull nomic-embed-text</pre>
               </div>
             </div>
@@ -1608,9 +1291,9 @@
             <div class="command-card">
               <div class="command-head">
                 <span class="command-title" data-i18n="setup.cmd3Title"></span>
-                <button type="button" class="liquid-glass-chip chip-button copy-btn" data-copy="npm install && npm run tauri dev" data-i18n="setup.copy"></button>
+                <button type="button" class="glass-option liquid-glass-chip chip-button copy-btn" data-copy="npm install && npm run tauri dev" data-i18n="setup.copy"></button>
               </div>
-              <div class="liquid-glass command-box" data-liquid-glass="">
+              <div class="surface-panel command-box">
                 <pre>npm install && npm run tauri dev</pre>
               </div>
             </div>
@@ -1618,9 +1301,9 @@
             <div class="command-card">
               <div class="command-head">
                 <span class="command-title" data-i18n="setup.cmd4Title"></span>
-                <button type="button" class="liquid-glass-chip chip-button copy-btn" data-copy="npm run build && node --test tests/*.test.mjs" data-i18n="setup.copy"></button>
+                <button type="button" class="glass-option liquid-glass-chip chip-button copy-btn" data-copy="npm run build && node --test tests/*.test.mjs" data-i18n="setup.copy"></button>
               </div>
-              <div class="liquid-glass command-box" data-liquid-glass="">
+              <div class="surface-panel command-box">
                 <pre>npm run build && node --test tests/*.test.mjs</pre>
               </div>
             </div>
@@ -1637,23 +1320,22 @@
       </main>
     </div>
 
-    <div id="lightbox" class="liquid-glass-scrim" role="dialog" aria-modal="true" aria-labelledby="lightbox-caption" hidden>
-      <div id="lightbox-dialog" class="liquid-glass liquid-glass--modal" data-liquid-glass="">
+    <dialog id="lightbox" class="lightbox" aria-labelledby="lightbox-caption">
+      <div class="liquid-glass lightbox-panel">
         <div class="lightbox-head">
           <span id="lightbox-caption" class="lightbox-title"></span>
-          <button type="button" id="lightbox-close" class="lightbox-close" data-i18n="ui.close"></button>
+          <button type="button" id="lightbox-close" class="liquid-glass-chip glass-secondary lightbox-close" autofocus data-i18n="ui.close"></button>
         </div>
         <div class="lightbox-body">
-          <img id="lightbox-image" src="" alt="" />
+          <img id="lightbox-image" alt="" />
         </div>
       </div>
-    </div>
+    </dialog>
 
     <script>
       (() => {
         const LOCALE_STORAGE_KEY = "certdex.locale";
         const supportedLocales = ["en", "pt-BR", "es-UY"];
-        const activeAnimations = new WeakMap();
 
         const copy = {
           en: {
@@ -2361,7 +2043,7 @@
               cols: ["Path", "Layer", "Responsibility"],
               rows: [
                 ["src/App.tsx", "Frontend shell", "Profile completion gate, sticky sidebar navigation, and active view switching."],
-                ["src/liquidGlass.ts & .css", "UI material", "Chromium-gated SVG displacement refraction observer and CSS glass tiers."],
+                ["src/liquidGlass.css", "UI material", "Shared palette, translucent navigation, and legible content surfaces in the app and documentation."],
                 ["src/pages/Documents.tsx", "Documents view", "Search, multi-filter bar, CRUD form, duplicate SHA-256 check, and report trigger."],
                 ["src/pages/Chat.tsx", "Chat view", "3-turn history payload, assistant/fallback rendering, and file action cards."],
                 ["src/pages/Profile.tsx", "Profile view", "Required setup form, photo upload, language switcher, and location selector."],
@@ -2377,7 +2059,7 @@
               cols: ["Caminho", "Camada", "Responsabilidade"],
               rows: [
                 ["src/App.tsx", "Shell React", "Bloqueio inicial do perfil, barra lateral fixa e troca entre telas."],
-                ["src/liquidGlass.ts e .css", "Visual Liquid Glass", "Refração SVG via canvas em navegadores Chromium e classes base de vidro."],
+                ["src/liquidGlass.css", "Visual Liquid Glass", "Paleta compartilhada, navegação translúcida e superfícies de leitura no app e na documentação."],
                 ["src/pages/Documents.tsx", "Tela Documentos", "Busca, filtros combinados, formulário com validação, checagem de hash e exportação PDF."],
                 ["src/pages/Chat.tsx", "Tela Chat", "Histórico de até 3 turnos, renderização de respostas e botões de ação nos cartões."],
                 ["src/pages/Profile.tsx", "Tela Perfil", "Cadastro obrigatório, foto de perfil, troca de idioma e seleção de residência."],
@@ -2393,7 +2075,7 @@
               cols: ["Ruta", "Capa", "Responsabilidad"],
               rows: [
                 ["src/App.tsx", "Shell React", "Puerta de configuración inicial, barra lateral fija y cambio entre vistas."],
-                ["src/liquidGlass.ts y .css", "Estilo Liquid Glass", "Refracción SVG con canvas en Chromium y clases CSS de superficie translúcida."],
+                ["src/liquidGlass.css", "Estilo Liquid Glass", "Paleta compartida, navegación translúcida y superficies de lectura en la app y en la documentación."],
                 ["src/pages/Documents.tsx", "Vista Documentos", "Buscador, filtros múltiples, formulario validado, chequeo de hash y reporte PDF."],
                 ["src/pages/Chat.tsx", "Vista Chat", "Historial de hasta 3 turnos, respuestas con respaldo y tarjetas con botones de archivo."],
                 ["src/pages/Profile.tsx", "Vista Perfil", "Formulario inicial, foto de perfil, selector de idioma y residencia offline."],
@@ -2444,56 +2126,6 @@
         let activeMode = "ollama-on";
         let activeArch = "schema";
 
-        const reduceMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-        function runAnimation(element, keyframes, options) {
-          if (!element || typeof element.animate !== "function") return;
-          const previous = activeAnimations.get(element);
-          if (previous) previous.cancel();
-          const anim = element.animate(keyframes, options);
-          activeAnimations.set(element, anim);
-          anim.onfinish = () => {
-            if (activeAnimations.get(element) === anim) activeAnimations.delete(element);
-          };
-          anim.oncancel = () => {
-            if (activeAnimations.get(element) === anim) activeAnimations.delete(element);
-          };
-        }
-
-        function animateSwap(element, itemSelector) {
-          if (!element) return;
-          if (reduceMotion()) {
-            runAnimation(element, [{ opacity: 0.55 }, { opacity: 1 }], { duration: 140, easing: "ease" });
-            return;
-          }
-          runAnimation(
-            element,
-            [
-              { opacity: 0, transform: "translateY(6px) scale(0.992)", filter: "blur(2px)" },
-              { opacity: 1, transform: "translateY(0) scale(1)", filter: "blur(0px)" }
-            ],
-            { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
-          );
-          if (itemSelector) {
-            const children = [...element.querySelectorAll(itemSelector)].slice(0, 6);
-            children.forEach((child, index) => {
-              runAnimation(
-                child,
-                [
-                  { opacity: 0, transform: "translateY(5px)" },
-                  { opacity: 1, transform: "translateY(0)" }
-                ],
-                {
-                  duration: 180,
-                  delay: index * 28,
-                  fill: "backwards",
-                  easing: "cubic-bezier(0.23, 1, 0.32, 1)"
-                }
-              );
-            });
-          }
-        }
-
         function resolveSystemLocale() {
           const candidates = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
           for (const raw of candidates) {
@@ -2519,9 +2151,8 @@
           return copy[activeLocale][key] || copy.en[key] || key;
         }
 
-        function renderUsage(animate) {
+        function renderUsage() {
           const item = usageData[activeUsage][activeLocale];
-          const detail = document.getElementById("usage-detail");
           const list = document.getElementById("usage-steps");
 
           document.getElementById("usage-kicker").textContent = item.kicker;
@@ -2550,11 +2181,9 @@
           document.querySelectorAll("[data-usage]").forEach((btn) => {
             btn.setAttribute("aria-selected", btn.dataset.usage === activeUsage ? "true" : "false");
           });
-
-          if (animate) animateSwap(detail, ".usage-steps li");
         }
 
-        function renderScreen(animate) {
+        function renderScreen() {
           const item = screenData[activeScreen];
           const text = item[activeLocale];
           const img = document.getElementById("screen-image");
@@ -2563,7 +2192,6 @@
           const heading = document.getElementById("screen-heading");
           const summary = document.getElementById("screen-summary");
           const points = document.getElementById("screen-points");
-          const detailsInner = document.getElementById("screen-details-inner");
 
           img.src = item.src;
           img.alt = text.alt;
@@ -2586,18 +2214,11 @@
           document.querySelectorAll("[data-screen]").forEach((btn) => {
             btn.setAttribute("aria-selected", btn.dataset.screen === activeScreen ? "true" : "false");
           });
-
-          if (animate) {
-            animateSwap(img);
-            animateSwap(caption);
-            animateSwap(detailsInner, ".screen-points li");
-          }
         }
 
-        function renderStep(animate) {
+        function renderStep() {
           const step = pipelineData[activeStep];
           const text = step[activeLocale];
-          const detail = document.getElementById("pipeline-detail");
 
           document.getElementById("step-module").textContent = step.module;
           document.getElementById("step-heading").textContent = text.heading;
@@ -2607,14 +2228,10 @@
           document.querySelectorAll("[data-step]").forEach((btn) => {
             btn.setAttribute("aria-selected", Number(btn.dataset.step) === activeStep ? "true" : "false");
           });
-
-          if (animate) animateSwap(detail);
         }
 
-        function renderAiMode(animate) {
+        function renderAiMode() {
           const text = aiModeData[activeMode][activeLocale];
-          const colLeft = document.getElementById("ai-col-left");
-          const colRight = document.getElementById("ai-col-right");
           const weights = document.getElementById("ai-weights");
 
           document.getElementById("ai-left-title").textContent = text.leftTitle;
@@ -2645,14 +2262,9 @@
           document.querySelectorAll("[data-mode]").forEach((btn) => {
             btn.setAttribute("aria-selected", btn.dataset.mode === activeMode ? "true" : "false");
           });
-
-          if (animate) {
-            animateSwap(colLeft);
-            animateSwap(colRight, ".weight-row");
-          }
         }
 
-        function renderArch(animate) {
+        function renderArch() {
           const data = archData[activeArch][activeLocale];
           const tbody = document.getElementById("arch-tbody");
 
@@ -2676,11 +2288,9 @@
           document.querySelectorAll("[data-arch]").forEach((btn) => {
             btn.setAttribute("aria-selected", btn.dataset.arch === activeArch ? "true" : "false");
           });
-
-          if (animate) animateSwap(tbody, "tr");
         }
 
-        function applyLocale(nextLocale, animate) {
+        function applyLocale(nextLocale) {
           activeLocale = supportedLocales.includes(nextLocale) ? nextLocale : "en";
           document.documentElement.lang = activeLocale;
           document.title = t("meta.title");
@@ -2695,17 +2305,11 @@
             el.setAttribute("aria-label", t(el.dataset.i18nAria));
           });
 
-          renderUsage(animate);
-          renderScreen(animate);
-          renderStep(animate);
-          renderAiMode(animate);
-          renderArch(animate);
-
-          if (animate) {
-            document.querySelectorAll(".doc-section > h2, .section-intro, .hero-enter-1").forEach((el) => {
-              runAnimation(el, [{ opacity: 0.65 }, { opacity: 1 }], { duration: 160, easing: "ease" });
-            });
-          }
+          renderUsage();
+          renderScreen();
+          renderStep();
+          renderAiMode();
+          renderArch();
 
           try {
             localStorage.setItem(LOCALE_STORAGE_KEY, activeLocale);
@@ -2714,14 +2318,14 @@
         }
 
         document.getElementById("locale-select").addEventListener("change", (event) => {
-          applyLocale(event.target.value, true);
+          applyLocale(event.target.value);
         });
 
         document.querySelectorAll("[data-usage]").forEach((btn) => {
           btn.addEventListener("click", () => {
             if (activeUsage === btn.dataset.usage) return;
             activeUsage = btn.dataset.usage;
-            renderUsage(true);
+            renderUsage();
           });
         });
 
@@ -2729,7 +2333,7 @@
           btn.addEventListener("click", () => {
             if (activeScreen === btn.dataset.screen) return;
             activeScreen = btn.dataset.screen;
-            renderScreen(true);
+            renderScreen();
           });
         });
 
@@ -2738,7 +2342,7 @@
             const next = Number(btn.dataset.step);
             if (activeStep === next) return;
             activeStep = next;
-            renderStep(true);
+            renderStep();
           });
         });
 
@@ -2746,7 +2350,7 @@
           btn.addEventListener("click", () => {
             if (activeMode === btn.dataset.mode) return;
             activeMode = btn.dataset.mode;
-            renderAiMode(true);
+            renderAiMode();
           });
         });
 
@@ -2754,63 +2358,33 @@
           btn.addEventListener("click", () => {
             if (activeArch === btn.dataset.arch) return;
             activeArch = btn.dataset.arch;
-            renderArch(true);
+            renderArch();
           });
         });
 
         const lightbox = document.getElementById("lightbox");
-        const lightboxDialog = document.getElementById("lightbox-dialog");
         const lightboxImage = document.getElementById("lightbox-image");
         const lightboxCaption = document.getElementById("lightbox-caption");
         const lightboxClose = document.getElementById("lightbox-close");
-        let lastTrigger = null;
 
-        function openLightbox(trigger) {
-          const kind = trigger.dataset.lightbox;
-          const sourceImg = document.getElementById(kind === "hero" ? "hero-shot" : "screen-image");
-          const captionText = kind === "hero"
-            ? t("hero.shotCaption")
-            : document.getElementById("screen-caption").textContent;
-          lastTrigger = trigger;
+        function openLightbox(event) {
+          const trigger = event.currentTarget;
+          const sourceImg = trigger.querySelector("img");
           lightboxImage.src = sourceImg.src;
           lightboxImage.alt = sourceImg.alt;
-          lightboxCaption.textContent = captionText;
-          lightbox.hidden = false;
-          if (reduceMotion()) {
-            runAnimation(lightbox, [{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: "ease" });
-          } else {
-            runAnimation(lightbox, [{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
-            runAnimation(
-              lightboxDialog,
-              [
-                { opacity: 0, transform: "scale(0.96)" },
-                { opacity: 1, transform: "scale(1)" }
-              ],
-              { duration: 220, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }
-            );
-          }
-          lightboxClose.focus();
-        }
-
-        function closeLightbox() {
-          if (lightbox.hidden) return;
-          lightbox.hidden = true;
-          if (lastTrigger && typeof lastTrigger.focus === "function") {
-            lastTrigger.focus();
-          }
-          lastTrigger = null;
+          lightboxCaption.textContent = trigger.querySelector(".screenshot-caption span").textContent;
+          lightbox.toggleAttribute("data-pointer", event.detail > 0);
+          trigger.focus();
+          lightbox.showModal();
         }
 
         document.querySelectorAll("[data-lightbox]").forEach((btn) => {
-          btn.addEventListener("click", () => openLightbox(btn));
+          btn.addEventListener("click", openLightbox);
         });
 
-        lightboxClose.addEventListener("click", closeLightbox);
+        lightboxClose.addEventListener("click", () => lightbox.close());
         lightbox.addEventListener("click", (event) => {
-          if (event.target === lightbox) closeLightbox();
-        });
-        document.addEventListener("keydown", (event) => {
-          if (event.key === "Escape" && !lightbox.hidden) closeLightbox();
+          if (event.target === lightbox) lightbox.close();
         });
 
         document.querySelectorAll(".copy-btn").forEach((btn) => {
@@ -2835,302 +2409,51 @@
 
         const sections = [...document.querySelectorAll(".doc-section")];
         const navLinks = [...document.querySelectorAll("#doc-nav a")];
+        const scrollRoot = document.scrollingElement;
+        let activeNavId = "overview";
+        let anchorScrollTop;
 
         function setCurrentNav(id) {
+          if (id === activeNavId) return;
+          activeNavId = id;
           navLinks.forEach((link) => {
-            if (link.dataset.nav === id) link.setAttribute("aria-current", "true");
+            if (link.dataset.nav === id) link.setAttribute("aria-current", "location");
             else link.removeAttribute("aria-current");
           });
         }
 
-        if ("IntersectionObserver" in window) {
-          const navObserver = new IntersectionObserver(
-            (entries) => {
-              const visible = entries
-                .filter((entry) => entry.isIntersecting)
-                .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-              if (visible) setCurrentNav(visible.target.id);
-            },
-            { rootMargin: "-15% 0px -65% 0px", threshold: [0.1, 0.4] }
-          );
-          sections.forEach((section) => navObserver.observe(section));
+        function syncCurrentNav() {
+          const { scrollTop, clientHeight, scrollHeight } = scrollRoot;
+          if (scrollTop === anchorScrollTop) return;
+          anchorScrollTop = undefined;
 
-          if (!reduceMotion()) {
-            const revealSections = sections.slice(1);
-            const revealObserver = new IntersectionObserver(
-              (entries) => {
-                entries.forEach((entry) => {
-                  if (!entry.isIntersecting) return;
-                  const targets = [...entry.target.querySelectorAll(".reveal-ready")];
-                  targets.forEach((target, idx) => {
-                    target.style.transitionDelay = `${Math.min(idx * 45, 180)}ms`;
-                    target.classList.add("is-visible");
-                    setTimeout(() => {
-                      target.classList.remove("reveal-ready", "is-visible");
-                      target.style.transitionDelay = "";
-                    }, 320 + idx * 45);
-                  });
-                  revealObserver.unobserve(entry.target);
-                });
-              },
-              { rootMargin: "0px 0px -8% 0px", threshold: 0.05 }
-            );
-            revealSections.forEach((section) => {
-              const rect = section.getBoundingClientRect();
-              if (rect.top > window.innerHeight * 0.92) {
-                section.querySelectorAll(".reveal-target").forEach((target) => {
-                  target.classList.add("reveal-ready");
-                });
-                revealObserver.observe(section);
-              }
-            });
-          }
+          const atEnd = scrollTop > 0 && scrollHeight - clientHeight - scrollTop <= 1;
+          const section = atEnd
+            ? sections.at(-1)
+            : sections.findLast((item) => item.getBoundingClientRect().top <= clientHeight * 0.2) ?? sections[0];
+          setCurrentNav(section.id);
         }
 
-        const GLASS_PRESET = {
-          edgeIntensity: 0.015,
-          rimIntensity: 0.028,
-          baseIntensity: 0.05,
-          edgeDistance: 0.5,
-          rimDistance: 1.7,
-          baseDistance: 0.2,
-          cornerBoost: 0.06,
-          rippleEffect: 0.26,
-          blurRadius: 2,
-          warp: false
-        };
-        const SUPERSAMPLE = 2;
-        const MAX_MAP_EDGE = 1400;
-        const BLUR_STD_PER_RADIUS = 0.35;
-        const RESIZE_DEBOUNCE_MS = 180;
-        const SVG_NS = "http://www.w3.org/2000/svg";
-        const filters = new Map();
-        let defsSvg = null;
-        let nextFilterId = 0;
-
-        function isLiquidGlassSupported() {
-          if (typeof navigator === "undefined") return false;
-          const brands = navigator.userAgentData && navigator.userAgentData.brands;
-          if (brands) {
-            return brands.some((entry) => /Chromium|Google Chrome|Microsoft Edge/i.test(entry.brand));
-          }
-          return (navigator.userAgent || "").includes("Chrome/");
+        function syncCurrentAnchor() {
+          const link = navLinks.find((item) => item.hash === window.location.hash);
+          anchorScrollTop = link ? scrollRoot.scrollTop : undefined;
+          if (link) setCurrentNav(link.dataset.nav);
+          else syncCurrentNav();
         }
 
-        function resolveBorderRadius(computed, width, height) {
-          const minSide = Math.min(width, height);
-          if (minSide <= 0) return 0;
-          const parsed = Number.parseFloat(computed) || 0;
-          const px = computed.trim().endsWith("%") ? (parsed / 100) * minSide : parsed;
-          return Math.max(0, Math.min(px, minSide / 2));
-        }
-
-        function computeFilterMargin(scale, blurRadius) {
-          return scale / 2 + 3 * blurRadius * BLUR_STD_PER_RADIUS;
-        }
-
-        function encodeDisplacement(offset, scale) {
-          const safeScale = Math.max(scale, 1e-4);
-          const bias = safeScale * (128 / 255 - 0.5);
-          return Math.max(0, Math.min(255, Math.round(255 * (0.5 + (offset - bias) / safeScale))));
-        }
-
-        function ensureDefs() {
-          if (!defsSvg || !defsSvg.isConnected) {
-            const svg = document.createElementNS(SVG_NS, "svg");
-            svg.setAttribute("width", "0");
-            svg.setAttribute("height", "0");
-            svg.style.position = "fixed";
-            svg.setAttribute("aria-hidden", "true");
-            svg.appendChild(document.createElementNS(SVG_NS, "defs"));
-            document.body.appendChild(svg);
-            defsSvg = svg;
-          }
-          return defsSvg;
-        }
-
-        function buildDisplacementMap(w, h, radius, pageW, pageH, cfg) {
-          const ss = Math.max(0.25, Math.min(SUPERSAMPLE, MAX_MAP_EDGE / Math.max(w, h)));
-          const bw = Math.max(1, Math.round(w * ss));
-          const bh = Math.max(1, Math.round(h * ss));
-          const r = radius * ss;
-          const minDim = Math.min(w, h);
-          const dx = new Float32Array(bw * bh);
-          const dy = new Float32Array(bw * bh);
-          let maxAbs = 0;
-
-          for (let py = 0; py < bh; py++) {
-            for (let px = 0; px < bw; px++) {
-              const cx = (px + 0.5) / bw;
-              const cy = (py + 0.5) / bh;
-              const tx = Math.abs(px + 0.5 - bw / 2) - (bw / 2 - r);
-              const ty = Math.abs(py + 0.5 - bh / 2) - (bh / 2 - r);
-              const outside = Math.hypot(Math.max(tx, 0), Math.max(ty, 0));
-              const inside = Math.min(Math.max(tx, ty), 0);
-              const distPx = Math.max(-(outside + inside - r), 0) / ss;
-              const edgeFall = Math.exp(-distPx * cfg.edgeDistance);
-              const rimFall = Math.exp(-distPx * cfg.rimDistance);
-              const baseFall = 1 - Math.exp(-distPx * cfg.baseDistance);
-              const baseComponent = cfg.warp ? baseFall * cfg.baseIntensity : 0;
-              const total = baseComponent + edgeFall * cfg.edgeIntensity + rimFall * cfg.rimIntensity;
-
-              let nx = cx - 0.5;
-              let ny = cy - 0.5;
-              const len = Math.hypot(nx, ny);
-              if (len > 0) {
-                nx /= len;
-                ny /= len;
-              }
-
-              const cornerNorm = Math.max(Math.min(cx, 1 - cx), Math.min(cy, 1 - cy)) * minDim;
-              const corner = Math.exp(-cornerNorm * 0.3) * cfg.cornerBoost;
-              const ripple = Math.sin((distPx / minDim) * 25) * cfg.rippleEffect * rimFall;
-              const fx = (nx * (total + corner) - ny * ripple) * pageW;
-              const fy = (ny * (total + corner) + nx * ripple) * pageH;
-              const index = py * bw + px;
-              dx[index] = fx;
-              dy[index] = fy;
-              maxAbs = Math.max(maxAbs, Math.abs(fx), Math.abs(fy));
-            }
-          }
-
-          const scale = Math.max(maxAbs * 2, 1e-4);
-          const canvas = document.createElement("canvas");
-          canvas.width = bw;
-          canvas.height = bh;
-          const ctx = canvas.getContext("2d");
-          if (!ctx) return { mapUrl: "", scale };
-          const image = ctx.createImageData(bw, bh);
-          const data = image.data;
-          for (let i = 0; i < bw * bh; i++) {
-            data[i * 4] = encodeDisplacement(dx[i], scale);
-            data[i * 4 + 1] = encodeDisplacement(dy[i], scale);
-            data[i * 4 + 2] = 128;
-            data[i * 4 + 3] = 255;
-          }
-          ctx.putImageData(image, 0, 0);
-          return { mapUrl: canvas.toDataURL("image/png"), scale };
-        }
-
-        function acquireFilter(key, w, h, radius, pageW, pageH, cfg) {
-          let entry = filters.get(key);
-          if (entry && entry.node.isConnected) {
-            entry.refs++;
-            return entry;
-          }
-          if (entry) filters.delete(key);
-          const { mapUrl, scale } = buildDisplacementMap(w, h, radius, pageW, pageH, cfg);
-          if (!mapUrl) return null;
-
-          const id = `liquid-glass-${nextFilterId++}`;
-          const filter = document.createElementNS(SVG_NS, "filter");
-          filter.setAttribute("id", id);
-          const marginPx = computeFilterMargin(scale, cfg.blurRadius);
-          const mx = (marginPx / w) * 100;
-          const my = (marginPx / h) * 100;
-          filter.setAttribute("x", `${-mx}%`);
-          filter.setAttribute("y", `${-my}%`);
-          filter.setAttribute("width", `${100 + 2 * mx}%`);
-          filter.setAttribute("height", `${100 + 2 * my}%`);
-          filter.setAttribute("color-interpolation-filters", "sRGB");
-
-          const feImage = document.createElementNS(SVG_NS, "feImage");
-          feImage.setAttribute("href", mapUrl);
-          feImage.setAttribute("x", "0");
-          feImage.setAttribute("y", "0");
-          feImage.setAttribute("width", String(w));
-          feImage.setAttribute("height", String(h));
-          feImage.setAttribute("preserveAspectRatio", "none");
-          feImage.setAttribute("result", "map");
-
-          const feDisplacement = document.createElementNS(SVG_NS, "feDisplacementMap");
-          feDisplacement.setAttribute("in", "SourceGraphic");
-          feDisplacement.setAttribute("in2", "map");
-          feDisplacement.setAttribute("scale", String(scale));
-          feDisplacement.setAttribute("xChannelSelector", "R");
-          feDisplacement.setAttribute("yChannelSelector", "G");
-          feDisplacement.setAttribute("result", "displaced");
-
-          const feBlur = document.createElementNS(SVG_NS, "feGaussianBlur");
-          feBlur.setAttribute("in", "displaced");
-          feBlur.setAttribute("stdDeviation", String(cfg.blurRadius * BLUR_STD_PER_RADIUS));
-
-          filter.append(feImage, feDisplacement, feBlur);
-          ensureDefs().querySelector("defs").appendChild(filter);
-          entry = { id, node: filter, refs: 1 };
-          filters.set(key, entry);
-          return entry;
-        }
-
-        function releaseFilter(key) {
-          if (!key) return;
-          const entry = filters.get(key);
-          if (entry && --entry.refs <= 0) {
-            filters.delete(key);
-            entry.node.remove();
-          }
-        }
-
-        function observeLiquidGlass(root) {
-          if (!isLiquidGlassSupported()) return;
-          const bindings = new Map();
-          let resizeTimer;
-
-          const rebuildElement = (element) => {
-            const binding = bindings.get(element);
-            if (!binding) return;
-            const w = Math.round(element.offsetWidth);
-            const h = Math.round(element.offsetHeight);
-            if (w < 2 || h < 2) return;
-            const radius = resolveBorderRadius(getComputedStyle(element).borderTopLeftRadius, w, h);
-            const pageW = window.innerWidth;
-            const pageH = window.innerHeight;
-            const key = [w, h, radius, pageW, pageH].join("|");
-            if (key === binding.currentKey) return;
-
-            releaseFilter(binding.currentKey);
-            binding.currentKey = null;
-            const entry = acquireFilter(key, w, h, radius, pageW, pageH, GLASS_PRESET);
-            if (!entry) return;
-            binding.currentKey = key;
-            element.style.backdropFilter = `url(#${entry.id})`;
-          };
-
-          const scheduleRebuild = (element) => {
-            const binding = bindings.get(element);
-            if (!binding) return;
-            cancelAnimationFrame(binding.frameHandle);
-            binding.frameHandle = requestAnimationFrame(() => rebuildElement(element));
-          };
-
-          const resizeObserver = new ResizeObserver((entries) => {
-            for (const entry of entries) {
-              if (entry.target instanceof HTMLElement) scheduleRebuild(entry.target);
+        window.addEventListener("scroll", syncCurrentNav, { passive: true });
+        window.addEventListener("resize", syncCurrentNav);
+        window.addEventListener("load", syncCurrentAnchor);
+        window.addEventListener("hashchange", syncCurrentAnchor);
+        navLinks.forEach((link) => {
+          link.addEventListener("click", (event) => {
+            if (link.hash === window.location.hash && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+              window.requestAnimationFrame(syncCurrentAnchor);
             }
           });
+        });
 
-          for (const element of root.querySelectorAll("[data-liquid-glass]")) {
-            if (element instanceof HTMLElement && !bindings.has(element)) {
-              bindings.set(element, { currentKey: null, frameHandle: 0 });
-              resizeObserver.observe(element);
-              scheduleRebuild(element);
-            }
-          }
-
-          window.addEventListener(
-            "resize",
-            () => {
-              clearTimeout(resizeTimer);
-              resizeTimer = setTimeout(() => {
-                for (const element of bindings.keys()) scheduleRebuild(element);
-              }, RESIZE_DEBOUNCE_MS);
-            },
-            { passive: true }
-          );
-        }
-
-        applyLocale(getInitialLocale(), false);
-        observeLiquidGlass(document.body);
+        applyLocale(getInitialLocale());
       })();
     </script>
   </body>

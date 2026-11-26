@@ -25,7 +25,7 @@ export default function FilePicker({ label, accept, fileName, disabled, onSelect
           event.currentTarget.value = "";
           if (file) onSelect(file);
         }} />
-        <button type="button" className="open-pdf" id={buttonId} disabled={disabled} aria-labelledby={`${buttonId} ${labelId}`} aria-describedby={fileId} onClick={() => input.current?.click()}>
+        <button type="button" className="liquid-glass-chip glass-secondary" id={buttonId} disabled={disabled} aria-labelledby={`${buttonId} ${labelId}`} aria-describedby={fileId} onClick={() => input.current?.click()}>
           {t("file.choose")}
         </button>
         <span id={fileId} aria-live="polite">{fileName || t("file.none")}</span>

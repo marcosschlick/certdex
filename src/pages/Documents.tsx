@@ -370,8 +370,8 @@ function Documents() {
       <h1>{t("documents.title")}</h1>
       <section className="documents-list" aria-labelledby="documents-list-heading">
         <h2 id="documents-list-heading">{t("documents.registeredTitle")}</h2>
-        {optionsError && <p role="alert" className="liquid-glass-menu">{t("documents.optionsLoadError")}</p>}
-        <div className="document-filters liquid-glass" data-liquid-glass="">
+        {optionsError && <p role="alert" className="surface-notice">{t("documents.optionsLoadError")}</p>}
+        <div className="document-filters liquid-glass">
           <label className="document-filter"><span>{t("documents.searchLabel")}</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
           <label className="document-filter">
             <span>{t("documents.filterTypeLabel")}</span>
@@ -395,16 +395,16 @@ function Documents() {
               >
                 {generatingReport ? t("documents.generatingReport") : t("documents.generateReport")}
               </button>
-              {reportStatus && <p role="status" className="liquid-glass-menu">{renderMessage(reportStatus)}</p>}
-              {reportError && <p role="alert" className="liquid-glass-menu">{renderMessage(reportError)}</p>}
+              {reportStatus && <p role="status" className="surface-notice">{renderMessage(reportStatus)}</p>}
+              {reportError && <p role="alert" className="surface-notice">{renderMessage(reportError)}</p>}
             </div>
           </div>
         )}
-        {listError ? <p role="alert" className="liquid-glass-menu">{t("documents.loadError")}</p> : documents === null ? <p role="status" className="liquid-glass-menu">{t("documents.loading")}</p> : (
+        {listError ? <p role="alert" className="surface-notice">{t("documents.loadError")}</p> : documents === null ? <p role="status" className="surface-notice">{t("documents.loading")}</p> : (
           visibleDocuments?.length === 0 ? (
-            <p className="documents-empty liquid-glass" data-liquid-glass="">{t("documents.empty")}</p>
+            <p className="documents-empty surface-panel">{t("documents.empty")}</p>
           ) : (
-            <div className="documents-table liquid-glass" data-liquid-glass="">
+            <div className="documents-table surface-panel">
               <table>
                 <thead><tr><th>{t("documents.tableTitle")}</th><th>{t("documents.tableType")}</th><th>{t("documents.tableIssueDate")}</th><th>{t("documents.tableWorkload")}</th><th>{t("documents.tableFile")}</th><th>{t("documents.tableEdit")}</th><th>{t("documents.tableDelete")}</th></tr></thead>
                 <tbody>
@@ -433,15 +433,15 @@ function Documents() {
             </div>
           )
         )}
-        {openError && <p role="alert" className="liquid-glass-menu">{renderMessage(openError)}</p>}
-        {deleteError && <p role="alert" className="liquid-glass-menu">{renderMessage(deleteError)}</p>}
+        {openError && <p role="alert" className="surface-notice">{renderMessage(openError)}</p>}
+        {deleteError && <p role="alert" className="surface-notice">{renderMessage(deleteError)}</p>}
       </section>
       <h2 ref={editingHeading} tabIndex={-1} className="document-form-heading">{editing === null ? t("documents.formRegisterTitle") : t("documents.formEditTitle")}</h2>
       <form onSubmit={handleSubmit} onChange={() => setValidationMessage(undefined)} onInvalid={(event) => {
         const key = invalidFieldMessage(event);
         if (key) setValidationMessage(key);
       }}>
-        <fieldset className="profile-fields liquid-glass" data-liquid-glass="" disabled={formLocked} aria-busy={processing}>
+        <fieldset className="profile-fields surface-panel" disabled={formLocked} aria-busy={processing}>
           <label>
             <span>{t("documents.fieldType")}</span>
             <select name="type" value={formValues.type} required onChange={handleFieldChange}>
@@ -485,11 +485,11 @@ function Documents() {
             />
           </div>
         </fieldset>
-        {validationMessage && <p role="alert" className="liquid-glass-menu">{t(validationMessage)}</p>}
-        {readingStatus && <p role="status" className="liquid-glass-menu">{renderMessage(readingStatus)}</p>}
-        {reading?.warnings.map((warning) => <p role="alert" className="liquid-glass-menu" key={warning}>{tWarning(warning)}</p>)}
-        {analysisStatus && <p role="status" className="liquid-glass-menu">{renderMessage(analysisStatus)}</p>}
-        <div className="document-file liquid-glass-menu" aria-live="polite">
+        {validationMessage && <p role="alert" className="surface-notice">{t(validationMessage)}</p>}
+        {readingStatus && <p role="status" className="surface-notice">{renderMessage(readingStatus)}</p>}
+        {reading?.warnings.map((warning) => <p role="alert" className="surface-notice" key={warning}>{tWarning(warning)}</p>)}
+        {analysisStatus && <p role="status" className="surface-notice">{renderMessage(analysisStatus)}</p>}
+        <div className="document-file surface-notice" aria-live="polite">
           {fileStatus && <p>{renderMessage(fileStatus)}</p>}
         </div>
         <div className="profile-actions">
