@@ -350,6 +350,7 @@ dependencies = [
  "sqlx",
  "tauri",
  "tauri-build",
+ "tokio",
  "unicode-normalization",
 ]
 

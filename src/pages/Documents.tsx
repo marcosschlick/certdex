@@ -41,6 +41,8 @@ type PdfReading = {
   regex_analysis?: DocumentAnalysis | null;
 };
 
+type PreparedFile = { name: string; bytes: Uint8Array; reading: PdfReading };
+
 type UiMessage =
   | { key: TranslationKey; params?: Record<string, string | number> }
   | { error: unknown; fallback: TranslationKey }
@@ -52,13 +54,11 @@ function Documents() {
   const editedFields = useRef(new Set<string>());
   const [fileName, setFileName] = useState("");
   const [fileStatus, setFileStatus] = useState<UiMessage>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [ready, setReady] = useState(false);
+  const [file, setFile] = useState<PreparedFile | null>(null);
   const [saving, setSaving] = useState(false);
-  const [reading, setReading] = useState<PdfReading | null>(null);
   const [readingStatus, setReadingStatus] = useState<UiMessage>(null);
   const [analysisStatus, setAnalysisStatus] = useState<UiMessage>(null);
-  const [processing, setProcessing] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [validationMessage, setValidationMessage] = useState<TranslationKey | undefined>();
   const [documents, setDocuments] = useState<DocumentItem[] | null>(null);
   const [listError, setListError] = useState(false);
@@ -84,7 +84,8 @@ function Documents() {
   const selection = useRef(0);
   const editingHeading = useRef<HTMLHeadingElement>(null);
   const [editRevision, setEditRevision] = useState(0);
-  const formLocked = processing || saving;
+  const fileLocked = preparing || saving;
+  const canSubmit = !fileLocked && (file !== null || (editing !== null && !fileName));
 
   function renderMessage(message: UiMessage): string {
     if (!message) return "";
@@ -120,13 +121,11 @@ function Documents() {
   }
 
   async function handleFileChange(selectedFile: File) {
-    if (formLocked) return;
+    if (fileLocked) return;
     const selected = ++selection.current;
     setFile(null);
-    setReady(false);
     setFileName("");
     setFileStatus(null);
-    setReading(null);
     setReadingStatus(null);
     setAnalysisStatus(null);
     if (editing === null) {
@@ -141,11 +140,14 @@ function Documents() {
       setFileStatus({ key: "documents.invalidFileExtension" });
       return;
     }
-    setProcessing(true);
+    setPreparing(true);
     setFileName(selectedFile.name);
     setFileStatus({ key: "documents.hashing" });
+    let text: string;
     try {
-      const data = Array.from(new Uint8Array(await selectedFile.arrayBuffer()));
+      const bytes = new Uint8Array(await selectedFile.arrayBuffer());
+      if (selected !== selection.current) return;
+      const data = Array.from(bytes);
       const hash = await window.__TAURI__.core.invoke<string>("hash_document", { data });
       if (selected !== selection.current) return;
       setFileStatus({ key: "documents.checkingDuplicate" });
@@ -159,58 +161,57 @@ function Documents() {
       }
       if (selected !== selection.current || exists) return;
       setReadingStatus({ key: "documents.readingFile" });
-      try {
-        const result = await window.__TAURI__.core.invoke<PdfReading>("read_selected_document", { data });
-        if (selected === selection.current) {
-          setReading(result.text.trim() ? result : { ...result, text: "" });
-          setReadingStatus(null);
-          setFile(selectedFile);
-          setReady(true);
-          if (result.text.trim() && result.regex_analysis) {
-            setFormValues((current) => applyDocumentAnalysis(current, editedFields.current as Set<keyof DocumentForm>, result.regex_analysis ?? null));
-          }
-        }
-        if (selected !== selection.current) return;
-        if (!result.text.trim()) {
-          setAnalysisStatus({ key: "documents.noExtractedText" });
-          return;
-        }
-        setAnalysisStatus({ key: "documents.checkingOllama" });
-        try {
-          const status = await window.__TAURI__.core.invoke<"model_available" | "model_missing" | "unavailable">("check_ollama");
-          if (selected !== selection.current) return;
-          if (status !== "model_available") {
-            setAnalysisStatus({
-              key: status === "unavailable" ? "documents.ollamaUnavailable" : "documents.ollamaModelMissing",
-            });
-            return;
-          }
-          setAnalysisStatus({ key: "documents.analyzing" });
-          const analysisResult = await window.__TAURI__.core.invoke<DocumentAnalysis>("analyze_pdf_text", { text: result.text });
-          if (selected === selection.current) {
-            setFormValues((current) => applyDocumentAnalysis(current, editedFields.current as Set<keyof DocumentForm>, analysisResult));
-            if (!editedFields.current.has("organization")) setOrganization(analysisResult.organization ?? "");
-            if (!editedFields.current.has("event")) setAcademicEvent(analysisResult.event ?? "");
-            setAnalysisStatus({ key: "documents.analysisComplete" });
-          }
-        } catch (error) {
-          if (selected === selection.current) {
-            setAnalysisStatus({ error, fallback: "documents.analysisError" });
-          }
-        }
-      } catch (error) {
-        if (selected === selection.current) setReadingStatus({ error, fallback: "documents.readError" });
+      const reading = await window.__TAURI__.core.invoke<PdfReading>("read_selected_document", { data })
+        .catch((error: unknown) => {
+          if (selected === selection.current) setReadingStatus({ error, fallback: "documents.readError" });
+          return null;
+        });
+      if (!reading || selected !== selection.current) return;
+      text = reading.text.trim() ? reading.text : "";
+      setFile({ name: selectedFile.name, bytes, reading: { ...reading, text } });
+      setReadingStatus(null);
+      if (text && reading.regex_analysis) {
+        setFormValues((current) => applyDocumentAnalysis(current, editedFields.current as Set<keyof DocumentForm>, reading.regex_analysis ?? null));
       }
     } catch {
       if (selected === selection.current) setFileStatus({ key: "documents.processError" });
+      return;
     } finally {
-      if (selected === selection.current) setProcessing(false);
+      if (selected === selection.current) setPreparing(false);
+    }
+    await suggestFields(text, selected);
+  }
+
+  async function suggestFields(text: string, selected: number) {
+    if (!text) {
+      setAnalysisStatus({ key: "documents.noExtractedText" });
+      return;
+    }
+    setAnalysisStatus({ key: "documents.checkingOllama" });
+    try {
+      const status = await window.__TAURI__.core.invoke<"model_available" | "model_missing" | "unavailable">("check_ollama");
+      if (selected !== selection.current) return;
+      if (status !== "model_available") {
+        setAnalysisStatus({
+          key: status === "unavailable" ? "documents.ollamaUnavailable" : "documents.ollamaModelMissing",
+        });
+        return;
+      }
+      setAnalysisStatus({ key: "documents.analyzing" });
+      const result = await window.__TAURI__.core.invoke<DocumentAnalysis>("analyze_pdf_text", { text });
+      if (selected !== selection.current) return;
+      setFormValues((current) => applyDocumentAnalysis(current, editedFields.current as Set<keyof DocumentForm>, result));
+      if (!editedFields.current.has("organization")) setOrganization(result.organization ?? "");
+      if (!editedFields.current.has("event")) setAcademicEvent(result.event ?? "");
+      setAnalysisStatus({ key: "documents.analysisComplete" });
+    } catch (error) {
+      if (selected === selection.current) setAnalysisStatus({ error, fallback: "documents.analysisError" });
     }
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (formLocked || (editing === null && (!file || !reading || !ready)) || (editing !== null && fileName && (!file || !reading || !ready))) return;
+    if (!canSubmit) return;
     selection.current += 1;
     setReadingStatus(null);
     setAnalysisStatus(null);
@@ -232,7 +233,7 @@ function Documents() {
         validation_code: value("validation_code"),
         validation_url: value("validation_url"),
         original_filename: file?.name ?? "",
-        extracted_text: reading?.text ?? "",
+        extracted_text: file?.reading.text ?? "",
         organization: organization.trim() || null,
         event: academicEvent.trim() || null,
         people,
@@ -240,20 +241,18 @@ function Documents() {
       };
       let nextMessage: UiMessage;
       if (editing !== null) {
-        const data = file ? Array.from(new Uint8Array(await file.arrayBuffer())) : null;
+        const data = file ? Array.from(file.bytes) : null;
         await window.__TAURI__.core.invoke("update_document", { id: editing, document, data });
         nextMessage = { key: "documents.updated" };
       } else {
-        const data = Array.from(new Uint8Array(await file!.arrayBuffer()));
-        const path = await window.__TAURI__.core.invoke<string>("store_document", { data, document });
+        if (!file) return;
+        const path = await window.__TAURI__.core.invoke<string>("store_document", { data: Array.from(file.bytes), document });
         nextMessage = { key: "documents.registered", params: { path } };
       }
-      setReady(false);
       setFile(null);
       setFileName("");
       setFormValues(emptyDocumentForm);
       editedFields.current.clear();
-      setReading(null);
       setEditing(null);
       setOrganization("");
       setAcademicEvent("");
@@ -273,15 +272,13 @@ function Documents() {
   const totalHours = calculateTotalWorkload(visibleDocuments ?? []);
 
   function editDocument(document: DocumentItem) {
-    if (formLocked) return;
+    if (fileLocked) return;
     selection.current += 1;
     setEditing(document.id);
     setEditRevision((value) => value + 1);
     setFile(null);
-    setReady(false);
     setFileName("");
     setFileStatus(null);
-    setReading(null);
     setReadingStatus(null);
     setAnalysisStatus(null);
     setValidationMessage(undefined);
@@ -297,12 +294,10 @@ function Documents() {
     setEditing(null);
     selection.current += 1;
     setFile(null);
-    setReady(false);
     setFileName("");
-    setReading(null);
     setReadingStatus(null);
     setAnalysisStatus(null);
-    setProcessing(false);
+    setPreparing(false);
     setValidationMessage(undefined);
     setFormValues(emptyDocumentForm);
     setOrganization("");
@@ -322,7 +317,7 @@ function Documents() {
   }
 
   async function deleteDocument(id: number) {
-    if (deleting || formLocked) return;
+    if (deleting || fileLocked) return;
     setDeleting(true);
     setDeleteError(null);
     try {
@@ -415,15 +410,15 @@ function Documents() {
                       <td data-label={t("documents.tableIssueDate")}>{formatDate(document.issue_date, emptyValue)}</td>
                       <td data-label={t("documents.tableWorkload")}>{document.workload_hours !== null ? formatNumber(document.workload_hours) : emptyValue}</td>
                       <td data-label={t("documents.tableFile")}><button type="button" className="open-pdf" onClick={() => openDocument(document.id)} aria-label={t("documents.openFileAria", { title: documentDisplayTitle(document) })}>{t("documents.openFile")}</button></td>
-                      <td data-label={t("documents.tableEdit")}><button type="button" className="open-pdf" disabled={formLocked || deleting} onClick={() => editDocument(document)} aria-label={t("documents.editAria", { title: documentDisplayTitle(document) })}>{t("documents.edit")}</button></td>
+                      <td data-label={t("documents.tableEdit")}><button type="button" className="open-pdf" disabled={fileLocked || deleting} onClick={() => editDocument(document)} aria-label={t("documents.editAria", { title: documentDisplayTitle(document) })}>{t("documents.edit")}</button></td>
                       <td data-label={t("documents.tableDelete")}>
                         {confirmDeleteId === document.id ? (
                           <span className="delete-actions">
-                            <button type="button" className="delete-confirm" disabled={formLocked || deleting} onClick={() => deleteDocument(document.id)} aria-label={t("documents.confirmDeleteAria", { title: documentDisplayTitle(document) })}>{t("documents.confirmDelete")}</button>
+                            <button type="button" className="delete-confirm" disabled={fileLocked || deleting} onClick={() => deleteDocument(document.id)} aria-label={t("documents.confirmDeleteAria", { title: documentDisplayTitle(document) })}>{t("documents.confirmDelete")}</button>
                             <button type="button" className="open-pdf" disabled={deleting} onClick={() => setConfirmDeleteId(null)}>{t("documents.cancel")}</button>
                           </span>
                         ) : (
-                          <button type="button" className="open-pdf" disabled={formLocked || deleting} onClick={() => { setDeleteError(null); setConfirmDeleteId(document.id); }} aria-label={t("documents.deleteAria", { title: documentDisplayTitle(document) })}>{t("documents.delete")}</button>
+                          <button type="button" className="open-pdf" disabled={fileLocked || deleting} onClick={() => { setDeleteError(null); setConfirmDeleteId(document.id); }} aria-label={t("documents.deleteAria", { title: documentDisplayTitle(document) })}>{t("documents.delete")}</button>
                         )}
                       </td>
                     </tr>
@@ -441,7 +436,7 @@ function Documents() {
         const key = invalidFieldMessage(event);
         if (key) setValidationMessage(key);
       }}>
-        <fieldset className="profile-fields surface-panel" disabled={formLocked} aria-busy={processing}>
+        <fieldset className="profile-fields surface-panel" disabled={saving}>
           <label>
             <span>{t("documents.fieldType")}</span>
             <select name="type" value={formValues.type} required onChange={handleFieldChange}>
@@ -480,21 +475,21 @@ function Documents() {
               label={editing === null ? t("documents.fileLabel") : t("documents.replaceFileLabel")}
               accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
               fileName={fileName}
-              disabled={formLocked}
+              disabled={fileLocked}
               onSelect={handleFileChange}
             />
           </div>
         </fieldset>
         {validationMessage && <p role="alert" className="surface-notice">{t(validationMessage)}</p>}
         {readingStatus && <p role="status" className="surface-notice">{renderMessage(readingStatus)}</p>}
-        {reading?.warnings.map((warning) => <p role="alert" className="surface-notice" key={warning}>{tWarning(warning)}</p>)}
+        {file?.reading.warnings.map((warning) => <p role="alert" className="surface-notice" key={warning}>{tWarning(warning)}</p>)}
         {analysisStatus && <p role="status" className="surface-notice">{renderMessage(analysisStatus)}</p>}
         <div className="document-file surface-notice" aria-live="polite">
           {fileStatus && <p>{renderMessage(fileStatus)}</p>}
         </div>
         <div className="profile-actions">
-          <button type="submit" className="liquid-glass-chip glass-cta" disabled={formLocked || ((editing === null || !!fileName) && !ready)}>{saving ? t("documents.saving") : editing === null ? t("documents.registerButton") : t("documents.saveChanges")}</button>
-          {editing !== null && <button type="button" className="liquid-glass-chip glass-secondary" disabled={formLocked} onClick={() => { if (!formLocked) cancelEdit(); }}>{t("documents.cancel")}</button>}
+          <button type="submit" className="liquid-glass-chip glass-cta" disabled={!canSubmit}>{saving ? t("documents.saving") : editing === null ? t("documents.registerButton") : t("documents.saveChanges")}</button>
+          {editing !== null && <button type="button" className="liquid-glass-chip glass-secondary" disabled={fileLocked} onClick={() => { if (!fileLocked) cancelEdit(); }}>{t("documents.cancel")}</button>}
         </div>
       </form>
     </section>

@@ -95,3 +95,28 @@ test("chat keeps translated search results and action errors when the assistant 
   await send(chat, "retry");
   assert.equal(collectText(chat.find((node) => node.props?.role === "alert")), "Ocurrió un error en la base de datos. Intentá de nuevo.");
 });
+
+test("chat renders exact counts and count limitations with localized text", async () => {
+  for (const [locale, count, certificatesOnly, year, expected] of [
+    ["en", 1250, false, null, "You have 1,250 documents in your catalog."],
+    ["pt-BR", 1, true, "2025", "Você tem 1 certificado de 2025."],
+    ["es-UY", 0, true, null, "Tenés 0 certificados en tu catálogo."],
+  ]) {
+    const chat = createComponent("Chat", async (_command, { query }) => ({
+      query,
+      answer: null,
+      results: [],
+      catalog_count: { kind: "exact", count, certificates_only: certificatesOnly, year },
+    }), false, {}, { navigator: { languages: [locale] } });
+    await send(chat, "Count");
+    assert.equal(collectText(latestReply(chat)), expected);
+    assert.equal(chat.find((node) => node.props?.className === "chat-unavailable"), undefined);
+  }
+
+  const chat = createComponent("Chat", async (_command, { query }) => ({
+    query, answer: null, results: [], catalog_count: { kind: "unsupported" },
+  }), false, {}, { navigator: { languages: ["pt-BR"] } });
+  await send(chat, "Quantos certificados da NASA eu tenho?");
+  assert.match(collectText(latestReply(chat)), /no total ou por ano/);
+  assert.equal(chat.find((node) => node.props?.className === "chat-unavailable"), undefined);
+});

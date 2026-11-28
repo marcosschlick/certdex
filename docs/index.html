@@ -1211,6 +1211,7 @@
         <section id="ai-search" class="doc-section">
           <h2 data-i18n="ai.title"></h2>
           <p class="section-intro" data-i18n="ai.intro"></p>
+          <p class="section-intro"><a href="../README.md#optional-isolated-ollama" data-i18n="ai.isolated"></a></p>
 
           <div class="toolbar-row liquid-glass" role="tablist" data-i18n-aria="aria.aiMode">
             <button type="button" class="glass-option chip-button" role="tab" data-mode="ollama-on" aria-selected="true" data-i18n="ai.modeOnline"></button>
@@ -1270,6 +1271,16 @@
           <div class="setup-grid">
             <div class="command-card">
               <div class="command-head">
+                <span class="command-title" data-i18n="setup.nativeTitle"></span>
+                <button type="button" class="glass-option liquid-glass-chip chip-button copy-btn" data-copy="sudo apt install ./Certdex_0.1.0_amd64.deb" data-i18n="setup.copy"></button>
+              </div>
+              <div class="surface-panel command-box">
+                <pre>sudo apt install ./Certdex_0.1.0_amd64.deb</pre>
+              </div>
+            </div>
+
+            <div class="command-card">
+              <div class="command-head">
                 <span class="command-title" data-i18n="setup.cmd1Title"></span>
                 <button type="button" class="glass-option liquid-glass-chip chip-button copy-btn" data-copy="sudo apt install poppler-utils tesseract-ocr tesseract-ocr-por tesseract-ocr-eng tesseract-ocr-spa" data-i18n="setup.copy"></button>
               </div>
@@ -1291,20 +1302,20 @@
             <div class="command-card">
               <div class="command-head">
                 <span class="command-title" data-i18n="setup.cmd3Title"></span>
-                <button type="button" class="glass-option liquid-glass-chip chip-button copy-btn" data-copy="npm install && npm run tauri dev" data-i18n="setup.copy"></button>
+                <button type="button" class="glass-option liquid-glass-chip chip-button copy-btn" data-copy="npm ci && npm run tauri dev" data-i18n="setup.copy"></button>
               </div>
               <div class="surface-panel command-box">
-                <pre>npm install && npm run tauri dev</pre>
+                <pre>npm ci && npm run tauri dev</pre>
               </div>
             </div>
 
             <div class="command-card">
               <div class="command-head">
                 <span class="command-title" data-i18n="setup.cmd4Title"></span>
-                <button type="button" class="glass-option liquid-glass-chip chip-button copy-btn" data-copy="npm run build && node --test tests/*.test.mjs" data-i18n="setup.copy"></button>
+                <button type="button" class="glass-option liquid-glass-chip chip-button copy-btn" data-copy="npm run build && node --test tests/*.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml" data-i18n="setup.copy"></button>
               </div>
               <div class="surface-panel command-box">
-                <pre>npm run build && node --test tests/*.test.mjs</pre>
+                <pre>npm run build && node --test tests/*.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml</pre>
               </div>
             </div>
           </div>
@@ -1391,9 +1402,10 @@
             "pipeline.step1Label": "PDF text & Tesseract OCR",
             "pipeline.step2Label": "Regex field autofill",
             "pipeline.step3Label": "Ollama qwen3:1.7b metadata",
-            "pipeline.step4Label": "SQLite FTS5 & vector index",
+            "pipeline.step4Label": "SQLite FTS5 and background embeddings",
             "ai.title": "Search and local AI",
             "ai.intro": "Certdex runs two Ollama models on http://localhost:11434 so certificates never leave your computer, and falls back to keyword search when Ollama is off.",
+            "ai.isolated": "Run a separate Ollama instance with a short idle timeout",
             "ai.modeOnline": "Ollama running",
             "ai.modeOffline": "Ollama stopped",
             "ai.guardTitle": "ID grounding check",
@@ -1406,11 +1418,12 @@
             "arch.tabLocation": "Residence & postal data",
             "setup.eyebrow": "Local Setup",
             "setup.title": "Setup and commands",
-            "setup.intro": "Install Node.js, Rust (with Tauri 2 system dependencies), Poppler, Tesseract language packs (por, eng, spa), and the two Ollama models before launching the app.",
+            "setup.intro": "On Debian or Ubuntu, install the native Tauri package with APT to obtain the PDF and OCR dependencies. Install Ollama and download the models once if you want local AI. Source builds additionally require Node.js, Rust and the Tauri development dependencies.",
+            "setup.nativeTitle": "Install the Debian package from the build output",
             "setup.cmd1Title": "PDF and OCR tools (Debian / Ubuntu)",
-            "setup.cmd2Title": "Local Ollama models",
+            "setup.cmd2Title": "Optional models with Ollama running",
             "setup.cmd3Title": "Install dependencies and run dev app",
-            "setup.cmd4Title": "Build frontend and run tests",
+            "setup.cmd4Title": "Build and run frontend and Rust tests",
             "setup.copy": "Copy",
             "setup.copied": "Copied",
             "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5, and local Ollama."
@@ -1469,8 +1482,9 @@
             "pipeline.step2Label": "Preenchimento com regex",
             "pipeline.step3Label": "Metadados com qwen3:1.7b",
             "pipeline.step4Label": "Índice SQLite FTS5 e vetores",
-            "ai.title": "Busca híbrida e IA local",
+            "ai.title": "Busca e IA local",
             "ai.intro": "O Certdex usa dois modelos locais do Ollama em http://localhost:11434 para manter seus certificados na máquina, e volta para busca por palavras-chave se o Ollama estiver fechado.",
+            "ai.isolated": "Execute uma instância separada do Ollama com tempo de espera menor",
             "ai.modeOnline": "Ollama ativo",
             "ai.modeOffline": "Ollama desligado",
             "ai.guardTitle": "Validação de IDs citados",
@@ -1483,11 +1497,12 @@
             "arch.tabLocation": "Localidades e CEP",
             "setup.eyebrow": "Ambiente Local",
             "setup.title": "Instalação e comandos",
-            "setup.intro": "Instale Node.js, Rust (com dependências do Tauri 2), Poppler, pacotes de idioma do Tesseract (por, eng, spa) e os dois modelos no Ollama antes de abrir o aplicativo.",
+            "setup.intro": "No Debian ou Ubuntu, instale o pacote nativo do Tauri com o APT para obter as dependências de PDF e OCR. Para usar IA local, instale o Ollama e baixe os modelos uma vez. Para compilar a partir do código, instale também Node.js, Rust e as dependências de desenvolvimento do Tauri.",
+            "setup.nativeTitle": "Instalar o pacote Debian gerado pelo build",
             "setup.cmd1Title": "Ferramentas de PDF e OCR (Debian / Ubuntu)",
-            "setup.cmd2Title": "Modelos locais no Ollama",
+            "setup.cmd2Title": "Modelos opcionais com o Ollama ativo",
             "setup.cmd3Title": "Instalar dependências e rodar em dev",
-            "setup.cmd4Title": "Gerar build e rodar testes",
+            "setup.cmd4Title": "Compilar e rodar testes do frontend e do Rust",
             "setup.copy": "Copiar",
             "setup.copied": "Copiado",
             "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5 e Ollama local."
@@ -1546,8 +1561,9 @@
             "pipeline.step2Label": "Autocompletado con regex",
             "pipeline.step3Label": "Metadatos con qwen3:1.7b",
             "pipeline.step4Label": "Índice SQLite FTS5 y vectores",
-            "ai.title": "Búsqueda híbrida e IA local",
+            "ai.title": "Búsqueda e IA local",
             "ai.intro": "Certdex ejecuta dos modelos locales en http://localhost:11434 para que tus documentos no salgan de la máquina, y vuelve a búsqueda por palabras clave cuando Ollama está apagado.",
+            "ai.isolated": "Ejecutá una instancia separada de Ollama con un tiempo de espera más corto",
             "ai.modeOnline": "Ollama activo",
             "ai.modeOffline": "Ollama apagado",
             "ai.guardTitle": "Control de IDs citados",
@@ -1560,11 +1576,12 @@
             "arch.tabLocation": "Localidades y código postal",
             "setup.eyebrow": "Entorno Local",
             "setup.title": "Instalación y comandos",
-            "setup.intro": "Instalá Node.js, Rust (con dependencias de Tauri 2), Poppler, los paquetes de idioma de Tesseract (por, eng, spa) y los dos modelos de Ollama antes de iniciar la aplicación.",
+            "setup.intro": "En Debian o Ubuntu, instalá el paquete nativo de Tauri con APT para obtener las dependencias de PDF y OCR. Para usar IA local, instalá Ollama y descargá los modelos una vez. Para compilar desde el código fuente, instalá también Node.js, Rust y las dependencias de desarrollo de Tauri.",
+            "setup.nativeTitle": "Instalar el paquete Debian generado al compilar",
             "setup.cmd1Title": "Herramientas PDF y OCR (Debian / Ubuntu)",
-            "setup.cmd2Title": "Modelos locales en Ollama",
+            "setup.cmd2Title": "Modelos opcionales con Ollama activo",
             "setup.cmd3Title": "Instalar dependencias y correr en dev",
-            "setup.cmd4Title": "Compilar frontend y correr tests",
+            "setup.cmd4Title": "Compilar y correr pruebas del frontend y Rust",
             "setup.copy": "Copiar",
             "setup.copied": "Copiado",
             "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5 y Ollama local."
@@ -1775,9 +1792,9 @@
               alt: "Certdex Chat screen showing user question, assistant reply, and two certificate cards",
               summary: "Ask questions about your courses, institutions, or hours in natural language, or follow up on the last three turns.",
               points: [
-                ["Hybrid vector and keyword ranking", "Merges nomic-embed-text cosine similarity with SQLite FTS5 BM25 scores before building the prompt."],
+                ["Keyword and semantic search", "The chat uses SQLite FTS5 first and tries semantic search when keywords return no matches."],
                 ["Direct file actions", "Every attached result card prints the managed file path and offers Open and Show in folder buttons."],
-                ["Works without Ollama", "If the local assistant is unavailable, Certdex informs you and still returns matching keyword results."]
+                ["Works without Ollama", "Ask “How many certificates do I have?” for a direct SQLite count. Exact totals and keyword search work while Ollama is offline."]
               ]
             },
             "pt-BR": {
@@ -1787,9 +1804,9 @@
               alt: "Tela Chat do Certdex mostrando pergunta, resposta e cartões de certificados encontrados",
               summary: "Pergunte sobre cursos, instituições ou horas em linguagem natural e faça perguntas de acompanhamento usando os últimos 3 turnos.",
               points: [
-                ["Ranking híbrido vetorial e textual", "Combina similaridade de cosseno do nomic-embed-text com pontuação BM25 do SQLite FTS5."],
+                ["Busca por palavras-chave e semântica", "O Chat consulta o SQLite FTS5 primeiro e tenta a busca semântica quando não há resultados por palavras-chave."],
                 ["Acesso rápido aos arquivos", "Cada cartão mostra o caminho gerenciado no disco com botões para abrir o PDF ou revelar a pasta."],
-                ["Continua útil sem o Ollama", "Se o assistente local estiver fechado, o aplicativo avisa e entrega os registros encontrados por palavras-chave."]
+                ["Continua útil sem o Ollama", "Pergunte “Quantos certificados eu tenho?” para contar direto no SQLite. Totais exatos e busca por palavras-chave funcionam com o Ollama desligado."]
               ]
             },
             "es-UY": {
@@ -1799,9 +1816,9 @@
               alt: "Pantalla Chat de Certdex mostrando pregunta, respuesta y dos tarjetas de certificados",
               summary: "Consultá por cursos, instituciones u horas en lenguaje natural y seguí el hilo de los últimos 3 turnos.",
               points: [
-                ["Ranking híbrido vectorial y textual", "Combina similitud coseno de nomic-embed-text con el puntaje BM25 de SQLite FTS5."],
+                ["Búsqueda por palabras clave y semántica", "Chat consulta SQLite FTS5 primero y prueba la búsqueda semántica cuando no hay coincidencias por palabras clave."],
                 ["Acciones directas sobre cada archivo", "Cada tarjeta muestra la ruta guardada y botones para abrir el documento o ir a la carpeta."],
-                ["Funciona sin Ollama", "Si el asistente local no responde, la vista avisa y muestra igual las coincidencias por palabras clave."]
+                ["Funciona sin Ollama", "Preguntá “¿Cuántos certificados tengo?” para contar directamente en SQLite. Los totales exactos y la búsqueda por palabras clave funcionan con Ollama apagado."]
               ]
             }
           },
@@ -1900,15 +1917,15 @@
             code: "POST http://localhost:11434/api/chat\nmodel: qwen3:1.7b | temperature: 0 | format: JSON schema",
             en: {
               heading: "Infer open text fields with qwen3:1.7b",
-              body: "Certificates phrase titles and institutions in different ways across schools and events. When qwen3:1.7b is available, Certdex requests JSON matching document_analysis.schema.json for type, title, role, organization, and event, then merges via combine_analysis."
+              body: "Certificates phrase titles and institutions in different ways across schools and events. When qwen3:1.7b is available, Certdex requests JSON matching document_analysis.schema.json for type, title, role, organization, and event, then merges via combine_analysis. You can edit or save while suggestions are pending. Saving uses the current form values."
             },
             "pt-BR": {
               heading: "Interpretar texto aberto com qwen3:1.7b",
-              body: "Cada instituição escreve títulos e eventos de um jeito. Quando o modelo qwen3:1.7b está disponível, o Certdex pede um JSON no formato de document_analysis.schema.json para type, title, role, organization e event, e junta com o regex em combine_analysis."
+              body: "Cada instituição escreve títulos e eventos de um jeito. Quando o modelo qwen3:1.7b está disponível, o Certdex pede um JSON no formato de document_analysis.schema.json para type, title, role, organization e event, e junta com o regex em combine_analysis. Você pode editar e salvar enquanto aguarda. O cadastro usa os valores atuais do formulário."
             },
             "es-UY": {
               heading: "Interpretar texto abierto con qwen3:1.7b",
-              body: "Cada institución redacta títulos y eventos de forma distinta. Si qwen3:1.7b está disponible, Certdex pide JSON según document_analysis.schema.json para type, title, role, organization y event, y lo combina con regex mediante combine_analysis."
+              body: "Cada institución redacta títulos y eventos de forma distinta. Si qwen3:1.7b está disponible, Certdex pide JSON según document_analysis.schema.json para type, title, role, organization y event, y lo combina con regex mediante combine_analysis. Podés editar y guardar mientras esperás. El registro usa los valores actuales del formulario."
             }
           },
           {
@@ -1916,15 +1933,15 @@
             code: "INSERT INTO documents_fts ... (unicode61 remove_diacritics 2)\nPOST http://localhost:11434/api/embed -> model: nomic-embed-text",
             en: {
               heading: "Save managed file and index for search",
-              body: "On save, Certdex writes a uniquely named copy into your documents folder, normalizes organization/event/people/tag rows, updates the FTS5 index, and stores a nomic-embed-text vector when Ollama is running."
+              body: "On save, Certdex writes a uniquely named copy into your documents folder, normalizes organization/event/people/tag rows, and updates the FTS5 index. A background worker creates missing vectors and retries pending work when Ollama is unavailable."
             },
             "pt-BR": {
               heading: "Salvar arquivo gerenciado e indexar busca",
-              body: "Ao salvar, o Certdex grava uma cópia com nome único na sua pasta de documentos, normaliza organização/evento/pessoas/tags, atualiza o índice FTS5 e salva o vetor do nomic-embed-text quando o Ollama está ativo."
+              body: "Ao salvar, o Certdex grava uma cópia com nome único na sua pasta de documentos, normaliza organização/evento/pessoas/tags e atualiza o índice FTS5. A indexação semântica roda em segundo plano e retoma os vetores pendentes quando o Ollama volta."
             },
             "es-UY": {
               heading: "Guardar archivo administrado e indexar búsqueda",
-              body: "Al guardar, Certdex copia el archivo con nombre único en tu carpeta de documentos, normaliza organización/evento/personas/etiquetas, actualiza FTS5 y guarda el vector de nomic-embed-text si Ollama está activo."
+              body: "Al guardar, Certdex copia el archivo con nombre único en tu carpeta de documentos, normaliza organización/evento/personas/etiquetas y actualiza FTS5. La indexación semántica corre en segundo plano y retoma los vectores pendientes cuando vuelve Ollama."
             }
           }
         ];
@@ -1933,32 +1950,32 @@
           "ollama-on": {
             en: {
               leftTitle: "Two specialized local models",
-              leftBody: "qwen3:1.7b handles schema-constrained extraction and chat routing using up to 3 recent turns, while nomic-embed-text converts document text and questions into dense vectors. Both unload from memory when the app closes.",
-              rightTitle: "Hybrid scoring formula",
-              rightBody: "Each Chat query merges semantic similarity with SQLite keyword relevance across accent-folded text.",
+              leftBody: "qwen3:1.7b handles schema-constrained extraction and chat routing using up to 3 recent turns, while nomic-embed-text converts document text and questions into dense vectors. The shared server manages how long models stay in memory.",
+              rightTitle: "Catalog searches",
+              rightBody: "Chat tries keywords before semantic search. Total and single-year counts use SQLite directly.",
               weights: [
-                { label: "Cosine similarity (nomic-embed-text)", value: "0.55", cls: "weight-value-blue", note: "Captures synonyms and phrasing like 'systems course' matching 'Rust workshop'." },
-                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "0.45", cls: "weight-value-purple", note: "Matches exact titles, codes, cities, people, tags, and accent-stripped terms." }
+                { label: "Cosine similarity (nomic-embed-text)", value: "Ollama", cls: "weight-value-blue", note: "Captures synonyms and phrasing like 'systems course' matching 'Rust workshop'." },
+                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "SQLite", cls: "weight-value-purple", note: "Matches exact titles, codes, cities, people, tags, and accent-stripped terms." }
               ]
             },
             "pt-BR": {
               leftTitle: "Dois modelos locais dedicados",
-              leftBody: "O qwen3:1.7b faz extração estruturada e conduz o chat com até 3 turnos recentes, enquanto o nomic-embed-text gera vetores para documentos e perguntas. Os dois são descarregados da memória ao fechar o app.",
-              rightTitle: "Combinação da busca híbrida",
-              rightBody: "Cada pergunta no Chat combina proximidade semântica com relevância exata no índice textual do SQLite.",
+              leftBody: "O qwen3:1.7b faz extração estruturada e conduz o chat com até 3 turnos recentes, enquanto o nomic-embed-text gera vetores para documentos e perguntas. O serviço compartilhado controla por quanto tempo os modelos ficam na memória.",
+              rightTitle: "Consultas ao catálogo",
+              rightBody: "O Chat tenta palavras-chave antes da busca semântica. Contagens gerais ou de um ano consultam o SQLite diretamente.",
               weights: [
-                { label: "Similaridade de cosseno (nomic-embed-text)", value: "0.55", cls: "weight-value-blue", note: "Encontra sinônimos e perguntas abertas mesmo sem repetir as palavras do certificado." },
-                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "0.45", cls: "weight-value-purple", note: "Garante precisão em títulos, códigos, cidades, pessoas, tags e busca sem acentos." }
+                { label: "Similaridade de cosseno (nomic-embed-text)", value: "Ollama", cls: "weight-value-blue", note: "Encontra sinônimos e perguntas abertas mesmo sem repetir as palavras do certificado." },
+                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "SQLite", cls: "weight-value-purple", note: "Garante precisão em títulos, códigos, cidades, pessoas, tags e busca sem acentos." }
               ]
             },
             "es-UY": {
               leftTitle: "Dos modelos locales dedicados",
-              leftBody: "qwen3:1.7b resuelve la extracción con esquema JSON y responde en Chat usando hasta 3 turnos recientes, mientras nomic-embed-text genera vectores para documentos y consultas. Ambos se descargan de memoria al cerrar.",
-              rightTitle: "Fórmula de ranking híbrido",
-              rightBody: "Cada consulta en Chat combina cercanía semántica con coincidencia exacta sobre texto normalizado sin tildes.",
+              leftBody: "qwen3:1.7b resuelve la extracción con esquema JSON y responde en Chat usando hasta 3 turnos recientes, mientras nomic-embed-text genera vectores para documentos y consultas. El servicio compartido controla cuánto tiempo se mantienen los modelos en memoria.",
+              rightTitle: "Consultas al catálogo",
+              rightBody: "Chat prueba palabras clave antes de la búsqueda semántica. Los recuentos totales o de un año consultan SQLite directamente.",
               weights: [
-                { label: "Similitud coseno (nomic-embed-text)", value: "0.55", cls: "weight-value-blue", note: "Conecta preguntas abiertas con el tema de un certificado aunque cambien las palabras." },
-                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "0.45", cls: "weight-value-purple", note: "Asegura coincidencia exacta en títulos, códigos, ciudades, personas y etiquetas." }
+                { label: "Similitud coseno (nomic-embed-text)", value: "Ollama", cls: "weight-value-blue", note: "Conecta preguntas abiertas con el tema de un certificado aunque cambien las palabras." },
+                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "SQLite", cls: "weight-value-purple", note: "Asegura coincidencia exacta en títulos, códigos, ciudades, personas y etiquetas." }
               ]
             }
           },
@@ -1967,9 +1984,9 @@
               leftTitle: "Everything that works without Ollama",
               leftBody: "Document registration, PDF text extraction, Tesseract OCR, deterministic regex autofill (dates, hours, codes, URLs), editing, deletion, catalog filters, and PDF report generation run 100% locally without Ollama.",
               rightTitle: "Fallback behavior in Chat",
-              rightBody: "When localhost:11434 is unreachable or a document lacks a stored embedding, Certdex drops smoothly to FTS5 keyword ranking.",
+              rightBody: "FTS5 keyword search and exact catalog counts use the local database.",
               weights: [
-                { label: "SQLite FTS5 BM25 fallback", value: "1.00", cls: "weight-value-blue", note: "Matches terms across title, organization, event, people, tags, and extracted OCR text." },
+                { label: "SQLite FTS5 BM25 fallback", value: "SQLite", cls: "weight-value-blue", note: "Matches terms across title, organization, event, people, tags, and extracted OCR text." },
                 { label: "LLM reply generation", value: "Unavailable notice", cls: "weight-value-red", note: "Shows a quiet status line and displays matching document cards with Open / Show in folder buttons." }
               ]
             },
@@ -1977,9 +1994,9 @@
               leftTitle: "Tudo que funciona sem o Ollama",
               leftBody: "Cadastro de arquivos, leitura de PDF, Tesseract OCR, preenchimento via regex (datas, horas, códigos e URLs), edição, exclusão, filtros e geração de relatório em PDF rodam sem depender do Ollama.",
               rightTitle: "Comportamento de fallback no Chat",
-              rightBody: "Se http://localhost:11434 não estiver acessível ou um registro ainda não tiver embedding salvo, o Chat usa somente o índice FTS5.",
+              rightBody: "A busca por palavras-chave no FTS5 e as contagens exatas consultam o banco local.",
               weights: [
-                { label: "Fallback SQLite FTS5 BM25", value: "1.00", cls: "weight-value-blue", note: "Busca termos em título, organização, evento, pessoas, tags e texto extraído." },
+                { label: "Fallback SQLite FTS5 BM25", value: "SQLite", cls: "weight-value-blue", note: "Busca termos em título, organização, evento, pessoas, tags e texto extraído." },
                 { label: "Resposta generativa", value: "Aviso discreto", cls: "weight-value-red", note: "Exibe uma linha informando que a IA está offline e entrega os cartões dos documentos encontrados." }
               ]
             },
@@ -1987,9 +2004,9 @@
               leftTitle: "Todo lo que funciona sin Ollama",
               leftBody: "Registro de archivos, lectura de PDF, Tesseract OCR, autocompletado con regex (fechas, horas, códigos y URLs), edición, borrado, filtros e informes PDF funcionan por completo sin Ollama.",
               rightTitle: "Respaldo automático en Chat",
-              rightBody: "Cuando http://localhost:11434 no responde o falta un embedding, Chat pasa de inmediato a búsqueda por palabras clave con FTS5.",
+              rightBody: "La búsqueda por palabras clave en FTS5 y los recuentos exactos usan la base local.",
               weights: [
-                { label: "Respaldo SQLite FTS5 BM25", value: "1.00", cls: "weight-value-blue", note: "Busca coincidencias en título, organización, evento, personas, etiquetas y texto OCR." },
+                { label: "Respaldo SQLite FTS5 BM25", value: "SQLite", cls: "weight-value-blue", note: "Busca coincidencias en título, organización, evento, personas, etiquetas y texto OCR." },
                 { label: "Redacción con modelo", value: "Aviso claro", cls: "weight-value-red", note: "Muestra un aviso breve y lista las tarjetas de documentos con sus botones para abrir." }
               ]
             }
@@ -2049,10 +2066,10 @@
                 ["src/pages/Profile.tsx", "Profile view", "Required setup form, photo upload, language switcher, and location selector."],
                 ["src/i18n.ts & src/i18n/*", "Localization", "System locale detection, certdex.locale storage, Intl formatting, and en/pt-BR/es-UY keys."],
                 ["src/report.ts", "PDF reports", "Formats profile header, active filter summary, document table, and hour sum via jsPDF."],
-                ["src-tauri/src/lib.rs & database.rs", "Tauri core", "Command registration, app.db migrations, startup file reorganization, and model unload."],
+                ["src-tauri/src/lib.rs & database.rs", "Tauri core", "Command registration, app.db migrations, startup file reorganization, and the background embedding worker."],
                 ["src-tauri/src/pdf.rs & regex_extraction.rs", "Extraction", "pdftotext, pdftoppm + Tesseract OCR, EXIF fix, and deterministic regex parsing."],
                 ["src-tauri/src/ollama.rs & document_analysis.rs", "Local LLM", "Structured qwen3:1.7b extraction and merge helper for DocumentAnalysis."],
-                ["src-tauri/src/search.rs & chat.rs", "Hybrid search", "FTS5 + cosine ranking, ID grounding validation, and conversational routing."]
+                ["src-tauri/src/search.rs & chat.rs", "Catalog search", "FTS5, semantic fallback, background embeddings, exact counts, and chat routing."]
               ]
             },
             "pt-BR": {
@@ -2065,10 +2082,10 @@
                 ["src/pages/Profile.tsx", "Tela Perfil", "Cadastro obrigatório, foto de perfil, troca de idioma e seleção de residência."],
                 ["src/i18n.ts e src/i18n/*", "Localização", "Detecção automática, persistência em certdex.locale, Intl e dicionários en/pt-BR/es-UY."],
                 ["src/report.ts", "Relatórios PDF", "Monta cabeçalho do perfil, filtros ativos, tabela e carga horária total com jsPDF."],
-                ["src-tauri/src/lib.rs e database.rs", "Núcleo Tauri", "Registro de comandos, criação das tabelas em app.db e descarga de modelos ao sair."],
+                ["src-tauri/src/lib.rs e database.rs", "Núcleo Tauri", "Registro de comandos, criação das tabelas em app.db e inicialização da indexação em segundo plano."],
                 ["src-tauri/src/pdf.rs e regex_extraction.rs", "Extração", "pdftotext, pdftoppm + Tesseract OCR, rotação EXIF e regex para datas e códigos."],
                 ["src-tauri/src/ollama.rs e document_analysis.rs", "LLM local", "Extração em JSON com qwen3:1.7b e mescla com os campos de regex."],
-                ["src-tauri/src/search.rs e chat.rs", "Busca híbrida", "Pontuação FTS5 + cosseno, checagem de IDs citados e roteamento de mensagens."]
+                ["src-tauri/src/search.rs e chat.rs", "Busca no catálogo", "FTS5, busca semântica, indexação em segundo plano, contagens exatas e roteamento do chat."]
               ]
             },
             "es-UY": {
@@ -2081,10 +2098,10 @@
                 ["src/pages/Profile.tsx", "Vista Perfil", "Formulario inicial, foto de perfil, selector de idioma y residencia offline."],
                 ["src/i18n.ts y src/i18n/*", "Localización", "Detección de idioma, guardado en certdex.locale, formato Intl y diccionarios en/pt-BR/es-UY."],
                 ["src/report.ts", "Informes PDF", "Arma encabezado de perfil, filtros activos, tabla de documentos y total horario con jsPDF."],
-                ["src-tauri/src/lib.rs y database.rs", "Núcleo Tauri", "Registro de comandos, esquema en app.db, reorganización de carpeta y descarga de modelos."],
+                ["src-tauri/src/lib.rs y database.rs", "Núcleo Tauri", "Registro de comandos, esquema en app.db, reorganización de carpeta e inicio de la indexación en segundo plano."],
                 ["src-tauri/src/pdf.rs y regex_extraction.rs", "Extracción", "pdftotext, pdftoppm + Tesseract OCR, corrección EXIF y patrones regex."],
                 ["src-tauri/src/ollama.rs y document_analysis.rs", "LLM local", "Extracción JSON con qwen3:1.7b y fusión con los campos determinísticos."],
-                ["src-tauri/src/search.rs y chat.rs", "Búsqueda híbrida", "Cálculo FTS5 + coseno, validación de IDs devueltos y respuestas del asistente."]
+                ["src-tauri/src/search.rs y chat.rs", "Búsqueda en el catálogo", "FTS5, búsqueda semántica, indexación en segundo plano, recuentos exactos y enrutamiento del chat."]
               ]
             }
           },

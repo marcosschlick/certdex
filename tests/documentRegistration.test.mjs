@@ -19,7 +19,7 @@ const typeSelect = (view) => view.find((node) => node.type === "select" && node.
 const titleInput = (view) => view.find((node) => node.type === "input" && node.props.name === "title");
 const reading = { text: "Document text", source: "pdf_text", used_ocr: false, has_sufficient_text: true, warnings: [] };
 
-test("registration waits for PDF reading and Ollama analysis and rejects failed reads", async () => {
+test("registration waits for PDF reading and leaves the form editable", async () => {
   const read = deferred();
   const analysis = deferred();
   const view = createDocuments((command) => {
@@ -31,13 +31,15 @@ test("registration waits for PDF reading and Ollama analysis and rejects failed 
     throw new Error(command);
   });
   const processing = filePicker(view).props.onSelect(pdf("first.pdf"));
-  assert.equal(documentFields(view).props.disabled, true);
+  assert.equal(documentFields(view).props.disabled, false);
   await new Promise(setImmediate);
   assert.equal(registerButton(view).props.disabled, true);
-  read.resolve(reading);
+  titleInput(view).props.onChange({ target: { name: "title", value: "Manual title" } });
+  read.resolve({ ...reading, regex_analysis: { title: "Suggested title", workload_hours: 12 } });
   await new Promise(setImmediate);
-  assert.equal(registerButton(view).props.disabled, true);
-  assert.equal(documentFields(view).props.disabled, true);
+  assert.equal(titleInput(view).props.value, "Manual title");
+  assert.equal(registerButton(view).props.disabled, false);
+  assert.equal(documentFields(view).props.disabled, false);
   analysis.reject("Analysis failed");
   await processing;
   assert.equal(registerButton(view).props.disabled, false);
@@ -207,31 +209,66 @@ test("allows manual registration and replacement without text or AI calls", asyn
 });
 
 
-test("blocks registration while checking or analyzing and enables it after a result", async () => {
-  const check = deferred();
-  const analysis = deferred();
-  let saves = 0;
+test("saves during Ollama checks or analysis and ignores late suggestions", async () => {
+  for (const analyzing of [false, true]) {
+    const check = deferred();
+    const analysis = deferred();
+    let analysisCalls = 0;
+    let saved;
+    let fileReads = 0;
+    const view = createDocuments((command, args) => {
+      if (command === "hash_document") return Promise.resolve("hash");
+      if (command === "document_hash_exists") return Promise.resolve(false);
+      if (command === "read_selected_document") return Promise.resolve(reading);
+      if (command === "check_ollama") return check.promise;
+      if (command === "analyze_pdf_text") { analysisCalls += 1; return analysis.promise; }
+      if (command === "store_document") { saved = args.document; return Promise.resolve("saved.pdf"); }
+      throw new Error(command);
+    });
+    const processing = filePicker(view).props.onSelect({
+      ...pdf("manual.pdf"),
+      arrayBuffer: async () => { fileReads += 1; return new Uint8Array([1]).buffer; },
+    });
+    await new Promise(setImmediate);
+    if (analyzing) {
+      check.resolve("model_available");
+      await new Promise(setImmediate);
+      assert.equal(analysisCalls, 1);
+    }
+    typeSelect(view).props.onChange({ target: { name: "type", value: "certificate" } });
+    titleInput(view).props.onChange({ target: { name: "title", value: "Manual title" } });
+    assert.equal(registerButton(view).props.disabled, false);
+    await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+    assert.equal(saved.title, "Manual title");
+    assert.equal(saved.extracted_text, reading.text);
+    assert.equal(fileReads, 1);
+    if (analyzing) analysis.resolve({ title: "Late suggestion" });
+    else check.resolve("model_available");
+    await processing;
+    assert.equal(analysisCalls, Number(analyzing));
+    assert.equal(titleInput(view).props.value, "");
+    assert.equal(registerButton(view).props.disabled, true);
+  }
+});
+
+test("replacing a file while suggestions are pending ignores the previous analysis", async () => {
+  const first = deferred();
+  let calls = 0;
   const view = createDocuments((command) => {
     if (command === "hash_document") return Promise.resolve("hash");
     if (command === "document_hash_exists") return Promise.resolve(false);
     if (command === "read_selected_document") return Promise.resolve(reading);
-    if (command === "check_ollama") return check.promise;
-    if (command === "analyze_pdf_text") return analysis.promise;
-    if (command === "store_document") { saves += 1; return Promise.resolve("saved.pdf"); }
+    if (command === "check_ollama") return Promise.resolve("model_available");
+    if (command === "analyze_pdf_text") return ++calls === 1 ? first.promise : Promise.resolve({ title: "Second suggestion" });
     throw new Error(command);
   });
-  const processing = filePicker(view).props.onSelect(pdf("manual.pdf"));
+  const previous = filePicker(view).props.onSelect(pdf("first.pdf"));
   await new Promise(setImmediate);
-  assert.equal(registerButton(view).props.disabled, true);
-  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: {} });
-  assert.equal(saves, 0);
-  check.resolve("model_available");
-  await new Promise(setImmediate);
-  assert.equal(registerButton(view).props.disabled, true);
-  analysis.resolve({ title: "Suggested title" });
-  await processing;
-  assert.equal(titleInput(view).props.value, "Suggested title");
-  assert.equal(registerButton(view).props.disabled, false);
+  assert.equal(filePicker(view).props.disabled, false);
+  await filePicker(view).props.onSelect(pdf("second.pdf"));
+  first.resolve({ title: "Late first suggestion" });
+  await previous;
+  assert.equal(titleInput(view).props.value, "Second suggestion");
 });
 
 test("enables manual registration when Ollama is unavailable", async () => {
@@ -275,7 +312,7 @@ test("replacing a file preserves fields entered before analysis", async () => {
   assert.equal(view.find((node) => node.type === "input" && node.props.list === "organization-options").props.value, "Manual Org");
 });
 
-test("locks document actions and discards results after leaving the page", async () => {
+test("discards pending suggestions after cancelling an edit or leaving the page", async () => {
   for (const unmount of [false, true]) {
     const pending = deferred();
     const existing = { id: 5, type: "course", title: "Existing", people: [], tags: [] };
@@ -294,13 +331,15 @@ test("locks document actions and discards results after leaving the page", async
     view.find((node) => node.props["aria-label"] === "Edit Existing").props.onClick();
     const processing = filePicker(view).props.onSelect(pdf("first.pdf"));
     await new Promise(setImmediate);
-    assert.equal(view.find((node) => node.props["aria-label"] === "Edit Existing").props.disabled, true);
-    assert.equal(view.find((node) => node.props["aria-label"] === "Delete Existing").props.disabled, true);
-    assert.equal(view.find((node) => node.type === "button" && node.props.children === "Cancel").props.disabled, true);
+    assert.equal(view.find((node) => node.props["aria-label"] === "Edit Existing").props.disabled, false);
+    assert.equal(view.find((node) => node.props["aria-label"] === "Delete Existing").props.disabled, false);
+    const cancel = view.find((node) => node.type === "button" && node.props.children === "Cancel");
+    assert.equal(cancel.props.disabled, false);
     if (unmount) view.unmount();
+    else cancel.props.onClick();
     pending.resolve({ title: "Stale title" });
     await processing;
-    assert.equal(titleInput(view).props.value, "Existing");
+    assert.equal(titleInput(view).props.value, unmount ? "Existing" : "");
     if (!unmount) assert.equal(documentFields(view).props.disabled, false);
   }
 });

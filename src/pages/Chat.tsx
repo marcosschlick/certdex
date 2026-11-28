@@ -15,7 +15,12 @@ type ChatReply = {
   query: string;
   answer: string | null;
   results: ChatDocumentResult[];
+  catalog_count?: CatalogCount;
 };
+
+type CatalogCount =
+  | { kind: "exact"; count: number; certificates_only: boolean; year: string | null }
+  | { kind: "unsupported" };
 
 type ChatMessage =
   | { id: number; role: "user"; text: string }
@@ -53,11 +58,11 @@ function Chat() {
     setQuery("");
     setSearching(true);
     try {
-      const history = messages.flatMap((message) => message.role === "assistant" && message.answer ? [{
-        question: message.query,
-        answer: message.answer,
-        document_ids: message.results.map(({ id }) => id),
-      }] : []).slice(-3);
+      const history = messages.flatMap((message) => {
+        if (message.role !== "assistant") return [];
+        const answer = message.catalog_count ? formatCount(message.catalog_count) : message.answer;
+        return answer ? [{ question: message.query, answer, document_ids: message.results.map(({ id }) => id) }] : [];
+      }).slice(-3);
       const response = await window.__TAURI__.core.invoke<ChatReply>(
         "reply_to_chat",
         { query: trimmed, locale, history },
@@ -99,6 +104,16 @@ function Chat() {
     return t(key, { count: formatNumber(count), query: searchQuery });
   }
 
+  function formatCount(result: CatalogCount): string {
+    if (result.kind === "unsupported") return t("chat.countUnsupported");
+    const count = formatNumber(result.count);
+    const unit = result.certificates_only
+      ? result.count === 1 ? "chat.countCertificate" : "chat.countCertificates"
+      : result.count === 1 ? "chat.countDocument" : "chat.countDocuments";
+    const total = t(unit, { count });
+    return result.year ? t("chat.countYear", { total, year: result.year }) : t("chat.countTotal", { total });
+  }
+
   return (
     <section className="chat">
       <h1>{t("chat.title")}</h1>
@@ -118,8 +133,8 @@ function Chat() {
             </article>
           ) : (
             <article key={message.id} className="chat-message surface-panel">
-              <p className="chat-reply">{message.answer ?? formatReply(message.query, message.results.length)}</p>
-              {message.answer === null && (
+              <p className="chat-reply">{message.catalog_count ? formatCount(message.catalog_count) : message.answer ?? formatReply(message.query, message.results.length)}</p>
+              {message.answer === null && !message.catalog_count && (
                 <p className="chat-unavailable">{t("chat.aiUnavailable")}</p>
               )}
               {message.results.length > 0 && (

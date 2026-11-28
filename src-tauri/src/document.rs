@@ -745,6 +745,7 @@ async fn update_document_record(
         return Err("document.not_found".into());
     }
     save_associations(&mut transaction, id, document).await?;
+    crate::search::delete_document_embedding(&mut transaction, id).await?;
     if data.is_none() && !relocate {
         crate::search::sync_document_fts(&mut transaction, id).await?;
         return transaction
@@ -933,11 +934,7 @@ async fn delete_document_record(
         .execute(&mut *transaction)
         .await
         .map_err(|_| "database.error".to_string())?;
-    sqlx::query("DELETE FROM document_embeddings WHERE document_id = ?")
-        .bind(id)
-        .execute(&mut *transaction)
-        .await
-        .map_err(|_| "database.error".to_string())?;
+    crate::search::delete_document_embedding(&mut transaction, id).await?;
     crate::search::delete_document_fts(&mut transaction, id).await?;
     let result = sqlx::query("DELETE FROM documents WHERE id = ?")
         .bind(id)
@@ -979,6 +976,7 @@ pub(crate) async fn delete_document(
 pub(crate) async fn update_document(
     app: tauri::AppHandle,
     pool: State<'_, SqlitePool>,
+    embedding_worker: State<'_, crate::search::EmbeddingWorker>,
     id: i64,
     document: DocumentInput,
     data: Option<Vec<u8>>,
@@ -986,7 +984,7 @@ pub(crate) async fn update_document(
     let home = app.path().home_dir().map_err(|_| "app.directory_unavailable".to_string())?;
     let documents_dir = crate::profile::load_documents_dir(&pool, &home).await?;
     update_document_record(&documents_dir, &pool, id, &document, data.as_deref()).await?;
-    crate::search::try_refresh_document_embedding(&pool, id).await;
+    embedding_worker.wake();
     Ok(())
 }
 
@@ -994,21 +992,15 @@ pub(crate) async fn update_document(
 pub(crate) async fn store_document(
     app: tauri::AppHandle,
     pool: State<'_, SqlitePool>,
+    embedding_worker: State<'_, crate::search::EmbeddingWorker>,
     data: Vec<u8>,
     document: DocumentInput,
 ) -> Result<String, String> {
     let home = app.path().home_dir().map_err(|_| "app.directory_unavailable".to_string())?;
     let documents_dir = crate::profile::load_documents_dir(&pool, &home).await?;
     let path = register_document(&documents_dir, &pool, &data, &document).await?;
-    let path_string = path.to_string_lossy().into_owned();
-    if let Ok(Some(id)) = sqlx::query_scalar::<_, i64>("SELECT id FROM documents WHERE file_path = ?")
-        .bind(&path_string)
-        .fetch_optional(&*pool)
-        .await
-    {
-        crate::search::try_refresh_document_embedding(&pool, id).await;
-    }
-    Ok(path_string)
+    embedding_worker.wake();
+    Ok(path.to_string_lossy().into_owned())
 }
 
 #[cfg(test)]
@@ -1900,9 +1892,14 @@ mod tests {
                 .await
                 .unwrap();
             let id = load_documents(&pool).await.unwrap()[0].id;
-            crate::search::save_document_embedding(&pool, id, "nomic-embed-text", &[0.5, 0.5])
-                .await
-                .unwrap();
+            crate::search::save_document_embedding(
+                &mut *pool.acquire().await.unwrap(),
+                id,
+                "nomic-embed-text",
+                &[0.5, 0.5],
+            )
+            .await
+            .unwrap();
             assert!(path.exists());
 
             delete_document_record(&pool, &[&root], id).await.unwrap();
@@ -1948,7 +1945,7 @@ mod tests {
     }
 
     #[test]
-    fn keeps_fts_index_in_sync_across_register_update_and_delete() {
+    fn keeps_search_in_sync_across_register_update_and_delete() {
         tauri::async_runtime::block_on(async {
             let root = test_root("document-fts-sync");
             let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
@@ -1968,6 +1965,14 @@ mod tests {
             .await
             .unwrap();
             assert_eq!(count_initial, 1);
+            crate::search::save_document_embedding(
+                &mut pool.acquire().await.unwrap(),
+                id,
+                crate::ollama::embedding_model(),
+                &[0.5, 0.5],
+            )
+            .await
+            .unwrap();
 
             document.title = Some("Seminário Atualizado".into());
             update_document_record(&root, &pool, id, &document, None)
@@ -1988,6 +1993,14 @@ mod tests {
             .unwrap();
             assert_eq!(count_old, 0);
             assert_eq!(count_new, 1);
+            let embedding_exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM document_embeddings WHERE document_id = ?)",
+            )
+            .bind(id)
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+            assert!(!embedding_exists);
 
             delete_document_record(&pool, &[root.as_path()], id)
                 .await

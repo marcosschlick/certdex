@@ -14,45 +14,77 @@ The name combines "cert" (certificate) and "dex" (from Pokedex).
 - Ollama with `qwen3:1.7b` and `nomic-embed-text` (local LLM and embeddings)
 - `poppler-utils` and `tesseract` (PDF text extraction and OCR)
 
-## Prerequisites
+## Native installation
 
-Install these tools before running Certdex:
+On Debian or Ubuntu, install the Tauri package for your architecture with APT. The project build produces the package in `src-tauri/target/release/bundle/deb/`. For example, from the directory where the package is available, run
 
-- [Node.js](https://nodejs.org/)
-- [Rust](https://www.rust-lang.org/tools/install) and the [Tauri 2 system dependencies](https://tauri.app/start/prerequisites/)
-- `poppler-utils` (provides `pdftotext` and `pdftoppm`)
-- `tesseract` with Portuguese (`por`), English (`eng`), and Spanish (`spa`) language data (Certdex runs OCR with `-l por+eng+spa`)
-- [Ollama](https://ollama.com/)
+```bash
+sudo apt install ./Certdex_0.1.0_amd64.deb
+```
 
-On Debian or Ubuntu, you can install the PDF and OCR tools with:
+APT resolves the app's WebView, Poppler and Tesseract dependencies, including English, Brazilian Portuguese and Spanish OCR data. You can launch Certdex from the desktop menu. Node.js and Rust are only needed to build from source.
+
+For optional AI features, [install and start Ollama](https://ollama.com/download). With Ollama running, download the models once.
+
+```bash
+ollama pull qwen3:1.7b && ollama pull nomic-embed-text
+```
+
+Certdex uses `qwen3:1.7b` for metadata suggestions and generated chat replies. It uses `nomic-embed-text` for semantic search. With both models downloaded, inference runs locally and works offline. Registration, text extraction, keyword search and exact catalog counts also work without Ollama.
+
+Native Tauri installers integrate with the desktop and its PDF tools. The release plan uses `.deb` on Debian-based Linux, `.msi` or a setup executable on Windows, and `.dmg` on macOS. Docker can provide a repeatable Linux build environment. Running the desktop app in a container would add display, file access and GPU configuration. Keeping Ollama and its optional model downloads separate also keeps installers smaller and allows users to reuse an existing service. A fully offline installation requires staging the installer, runtime dependencies and any desired models in advance. [Tauri distribution guide](https://v2.tauri.app/distribute/)
+
+The Debian package declares its OCR and PDF dependencies. Windows and macOS still need packaging and clean-machine verification for Poppler, Tesseract and the OCR language files, along with installer signing for distribution.
+
+## Optional isolated Ollama
+
+By default, Certdex connects to the shared Ollama on `http://localhost:11434`. The server controls its own memory retention. For a shorter idle timeout without changing the shared service, run a dedicated server on a separate loopback port. The following Linux example uses a separate model directory and releases models after about 30 seconds of inactivity.
+
+```bash
+OLLAMA_HOST=127.0.0.1:11435 OLLAMA_KEEP_ALIVE=30s \
+  OLLAMA_MODELS="$HOME/.local/share/certdex-ollama/models" ollama serve
+```
+
+In another terminal, download the models into that instance once and launch Certdex with the same port.
+
+```bash
+export OLLAMA_HOST=127.0.0.1:11435
+ollama pull qwen3:1.7b && ollama pull nomic-embed-text
+CERTDEX_OLLAMA_PORT=11435 certdex
+```
+
+When you close Certdex, the dedicated server still applies its idle timeout. Press Ctrl+C in its terminal if you also want to stop that server. A shorter timeout can increase latency on the first AI request after a pause. The dedicated model directory uses extra disk space when the same models are installed in the shared service. [Ollama local configuration and model retention](https://docs.ollama.com/faq)
+
+## Document registration and chat
+
+You can edit fields while Certdex reads the file. Once the file is validated and read, you can save it while Ollama is still preparing suggestions. Suggestions fill untouched fields only. Saving uses the values currently visible in the form. Certdex commits the keyword index with the document and creates semantic embeddings in the background. Pending embeddings resume on the next launch or retry while the app is running. Updated documents are searchable by keyword immediately while their vectors are refreshed.
+
+Questions such as “How many certificates do I have?” and “How many documents do I have from 2025?” return a SQLite count, including zero. A certificate count includes only the `certificate` type. A document count includes all types. The year uses the issue date, then the start or end date when needed. Counts are currently supported for the whole catalog or a single year. For other catalog questions, chat looks up keywords first and tries semantic search when there are no keyword matches and vectors are available.
+
+## Build from source
+
+Install Node.js 22.12 or later, Rust, and the [Tauri development prerequisites](https://v2.tauri.app/start/prerequisites/). On Debian or Ubuntu, install the PDF and OCR tools for local development.
 
 ```bash
 sudo apt install poppler-utils tesseract-ocr tesseract-ocr-por tesseract-ocr-eng tesseract-ocr-spa
-```
-
-Pull the two Ollama models used for metadata extraction and semantic search:
-
-```bash
-ollama pull qwen3:1.7b
-ollama pull nomic-embed-text
-```
-
-Make sure Ollama is running locally on `http://localhost:11434` before using AI extraction or semantic search.
-
-## Installation and running
-
-Install frontend dependencies and start the app in development mode:
-
-```bash
-npm install
+npm ci
 npm run tauri dev
 ```
 
-To build the frontend and Tauri bundle:
+Build a native installer on the target platform. The Tauri build also compiles the frontend.
+
+```bash
+npm run tauri build
+```
+
+On Debian or Ubuntu, build the Debian package with `npm run tauri build -- --bundles deb`. For releases, build on the oldest supported Linux distribution to keep the system library requirements compatible. [Tauri guide to Debian packages](https://v2.tauri.app/distribute/debian/)
+
+Run the checks with
 
 ```bash
 npm run build
-npm run tauri build
+node --test tests/*.test.mjs
+cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 ## Documentation
