@@ -74,6 +74,9 @@ function Documents() {
   const [search, setSearch] = useState("");
   const [year, setYear] = useState("");
   const [tag, setTag] = useState("");
+  const [view, setView] = useState<"list" | "form">("list");
+  const [listNotice, setListNotice] = useState<UiMessage>(null);
+  const [saveError, setSaveError] = useState<UiMessage>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [organization, setOrganization] = useState("");
   const [academicEvent, setAcademicEvent] = useState("");
@@ -82,8 +85,6 @@ function Documents() {
   const [options, setOptions] = useState<AcademicOptions>({ organizations: [], events: [], people: [], tags: [] });
   const [revision, setRevision] = useState(0);
   const selection = useRef(0);
-  const editingHeading = useRef<HTMLHeadingElement>(null);
-  const [editRevision, setEditRevision] = useState(0);
   const fileLocked = preparing || saving;
   const canSubmit = !fileLocked && (file !== null || (editing !== null && !fileName));
 
@@ -95,12 +96,6 @@ function Documents() {
   }
 
   useEffect(() => () => { selection.current += 1; }, []);
-
-  useEffect(() => {
-    if (editing === null) return;
-    editingHeading.current?.focus({ preventScroll: true });
-    editingHeading.current?.scrollIntoView({ block: "start" });
-  }, [editing, editRevision]);
 
   useEffect(() => {
     let active = true;
@@ -209,12 +204,48 @@ function Documents() {
     }
   }
 
+  function resetFormFields() {
+    setFile(null);
+    setFileName("");
+    setFileStatus(null);
+    setReadingStatus(null);
+    setAnalysisStatus(null);
+    setPreparing(false);
+    setValidationMessage(undefined);
+    setSaveError(null);
+    editedFields.current.clear();
+    setFormValues(emptyDocumentForm);
+    setOrganization("");
+    setAcademicEvent("");
+    setPeople([]);
+    setTags("");
+  }
+
+  function openNewDocument() {
+    if (fileLocked) return;
+    selection.current += 1;
+    setEditing(null);
+    setListNotice(null);
+    setConfirmDeleteId(null);
+    resetFormFields();
+    setView("form");
+  }
+
+  function closeForm() {
+    if (fileLocked) return;
+    selection.current += 1;
+    setEditing(null);
+    resetFormFields();
+    setView("list");
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSubmit) return;
     selection.current += 1;
     setReadingStatus(null);
     setAnalysisStatus(null);
+    setSaveError(null);
     const value = (field: keyof DocumentForm) => formValues[field].trim() || null;
     const workload = value("workload_hours");
     setSaving(true);
@@ -249,19 +280,14 @@ function Documents() {
         const path = await window.__TAURI__.core.invoke<string>("store_document", { data: Array.from(file.bytes), document });
         nextMessage = { key: "documents.registered", params: { path } };
       }
-      setFile(null);
-      setFileName("");
-      setFormValues(emptyDocumentForm);
-      editedFields.current.clear();
+      resetFormFields();
       setEditing(null);
-      setOrganization("");
-      setAcademicEvent("");
-      setPeople([]);
-      setTags("");
-      setFileStatus(nextMessage);
+      setListNotice(nextMessage);
       setRevision((current) => current + 1);
+      setView("list");
     } catch (error) {
-      setFileStatus({ error, fallback: "documents.saveError" });
+      setFileStatus(null);
+      setSaveError({ error, fallback: "documents.saveError" });
     } finally {
       setSaving(false);
     }
@@ -275,36 +301,22 @@ function Documents() {
     if (fileLocked) return;
     selection.current += 1;
     setEditing(document.id);
-    setEditRevision((value) => value + 1);
+    setListNotice(null);
+    setConfirmDeleteId(null);
     setFile(null);
     setFileName("");
     setFileStatus(null);
     setReadingStatus(null);
     setAnalysisStatus(null);
     setValidationMessage(undefined);
+    setSaveError(null);
     editedFields.current = new Set([...Object.keys(emptyDocumentForm), "organization", "event"]);
     setFormValues({ type: document.type, title: document.title ?? "", role: document.role ?? "", issue_date: document.issue_date ?? "", start_date: document.start_date ?? "", end_date: document.end_date ?? "", workload_hours: document.workload_hours?.toString() ?? "", city: document.city ?? "", country: document.country ?? "", validation_code: document.validation_code ?? "", validation_url: document.validation_url ?? "" });
     setOrganization(document.organization ?? "");
     setAcademicEvent(document.event ?? "");
     setPeople(document.people);
     setTags(document.tags.join(", "));
-  }
-
-  function cancelEdit() {
-    setEditing(null);
-    selection.current += 1;
-    setFile(null);
-    setFileName("");
-    setReadingStatus(null);
-    setAnalysisStatus(null);
-    setPreparing(false);
-    setValidationMessage(undefined);
-    setFormValues(emptyDocumentForm);
-    setOrganization("");
-    setAcademicEvent("");
-    setPeople([]);
-    setTags("");
-    setFileStatus(null);
+    setView("form");
   }
 
   async function openDocument(id: number) {
@@ -320,10 +332,11 @@ function Documents() {
     if (deleting || fileLocked) return;
     setDeleting(true);
     setDeleteError(null);
+    setListNotice(null);
     try {
       await window.__TAURI__.core.invoke("delete_document", { id });
       setConfirmDeleteId(null);
-      if (editing === id) cancelEdit();
+      if (editing === id) closeForm();
       setRevision((current) => current + 1);
     } catch (error) {
       setDeleteError({ error, fallback: "documents.deleteError" });
@@ -362,136 +375,156 @@ function Documents() {
 
   return (
     <section className="profile">
-      <h1>{t("documents.title")}</h1>
-      <section className="documents-list" aria-labelledby="documents-list-heading">
-        <h2 id="documents-list-heading">{t("documents.registeredTitle")}</h2>
-        {optionsError && <p role="alert" className="surface-notice">{t("documents.optionsLoadError")}</p>}
-        <div className="document-filters liquid-glass">
-          <label className="document-filter"><span>{t("documents.searchLabel")}</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-          <label className="document-filter">
-            <span>{t("documents.filterTypeLabel")}</span>
-            <select value={filter} onChange={(event) => setFilter(event.target.value)}>
-              <option value="">{t("documents.allTypes")}</option>
-              {documentTypes.map((type) => <option key={type} value={type}>{tDocType(type)}</option>)}
-            </select>
-          </label>
-          <label className="document-filter"><span>{t("documents.filterYearLabel")}</span><select value={year} onChange={(event) => setYear(event.target.value)}><option value="">{t("documents.allYears")}</option>{years.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-          <label className="document-filter"><span>{t("documents.filterTagLabel")}</span><select value={tag} onChange={(event) => setTag(event.target.value)}><option value="">{t("documents.allTags")}</option>{options.tags.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-        </div>
-        {documents && !listError && (
-          <div className="documents-toolbar">
-            <p className="liquid-glass-chip workload-chip">{t("documents.totalWorkload", { hours: formatNumber(totalHours) })}</p>
-            <div className="profile-actions">
-              <button
-                type="button"
-                className="liquid-glass-chip glass-cta"
-                disabled={generatingReport || !visibleDocuments?.length}
-                onClick={generateReport}
-              >
-                {generatingReport ? t("documents.generatingReport") : t("documents.generateReport")}
+      <div key={view} className="documents-stage">
+        {view === "list" ? (
+          <>
+            <div className="documents-header">
+              <h1>{t("documents.title")}</h1>
+              <button type="button" className="liquid-glass-chip glass-cta" onClick={openNewDocument}>
+                {t("documents.newDocument")}
               </button>
-              {reportStatus && <p role="status" className="surface-notice">{renderMessage(reportStatus)}</p>}
-              {reportError && <p role="alert" className="surface-notice">{renderMessage(reportError)}</p>}
             </div>
-          </div>
-        )}
-        {listError ? <p role="alert" className="surface-notice">{t("documents.loadError")}</p> : documents === null ? <p role="status" className="surface-notice">{t("documents.loading")}</p> : (
-          visibleDocuments?.length === 0 ? (
-            <p className="documents-empty surface-panel">{t("documents.empty")}</p>
-          ) : (
-            <div className="documents-table surface-panel">
-              <table>
-                <thead><tr><th>{t("documents.tableTitle")}</th><th>{t("documents.tableType")}</th><th>{t("documents.tableIssueDate")}</th><th>{t("documents.tableWorkload")}</th><th>{t("documents.tableFile")}</th><th>{t("documents.tableEdit")}</th><th>{t("documents.tableDelete")}</th></tr></thead>
-                <tbody>
-                  {visibleDocuments?.map((document) => (
-                    <tr key={document.id}>
-                      <td data-label={t("documents.tableTitle")}>{document.title || emptyValue}</td>
-                      <td data-label={t("documents.tableType")}>{tDocType(document.type)}</td>
-                      <td data-label={t("documents.tableIssueDate")}>{formatDate(document.issue_date, emptyValue)}</td>
-                      <td data-label={t("documents.tableWorkload")}>{document.workload_hours !== null ? formatNumber(document.workload_hours) : emptyValue}</td>
-                      <td data-label={t("documents.tableFile")}><button type="button" className="open-pdf" onClick={() => openDocument(document.id)} aria-label={t("documents.openFileAria", { title: documentDisplayTitle(document) })}>{t("documents.openFile")}</button></td>
-                      <td data-label={t("documents.tableEdit")}><button type="button" className="open-pdf" disabled={fileLocked || deleting} onClick={() => editDocument(document)} aria-label={t("documents.editAria", { title: documentDisplayTitle(document) })}>{t("documents.edit")}</button></td>
-                      <td data-label={t("documents.tableDelete")}>
-                        {confirmDeleteId === document.id ? (
-                          <span className="delete-actions">
-                            <button type="button" className="delete-confirm" disabled={fileLocked || deleting} onClick={() => deleteDocument(document.id)} aria-label={t("documents.confirmDeleteAria", { title: documentDisplayTitle(document) })}>{t("documents.confirmDelete")}</button>
-                            <button type="button" className="open-pdf" disabled={deleting} onClick={() => setConfirmDeleteId(null)}>{t("documents.cancel")}</button>
-                          </span>
-                        ) : (
-                          <button type="button" className="open-pdf" disabled={fileLocked || deleting} onClick={() => { setDeleteError(null); setConfirmDeleteId(document.id); }} aria-label={t("documents.deleteAria", { title: documentDisplayTitle(document) })}>{t("documents.delete")}</button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            {listNotice && <p role="status" className="surface-notice">{renderMessage(listNotice)}</p>}
+            <section className="documents-list" aria-label={t("documents.title")}>
+              {optionsError && <p role="alert" className="surface-notice">{t("documents.optionsLoadError")}</p>}
+              <div className="document-filters liquid-glass">
+                <label className="document-filter"><span>{t("documents.searchLabel")}</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+                <label className="document-filter">
+                  <span>{t("documents.filterTypeLabel")}</span>
+                  <select value={filter} onChange={(event) => setFilter(event.target.value)}>
+                    <option value="">{t("documents.allTypes")}</option>
+                    {documentTypes.map((type) => <option key={type} value={type}>{tDocType(type)}</option>)}
+                  </select>
+                </label>
+                <label className="document-filter"><span>{t("documents.filterYearLabel")}</span><select value={year} onChange={(event) => setYear(event.target.value)}><option value="">{t("documents.allYears")}</option>{years.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+                <label className="document-filter"><span>{t("documents.filterTagLabel")}</span><select value={tag} onChange={(event) => setTag(event.target.value)}><option value="">{t("documents.allTags")}</option>{options.tags.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
+              </div>
+              {documents && !listError && (
+                <div className="documents-toolbar">
+                  <p className="liquid-glass-chip workload-chip">{t("documents.totalWorkload", { hours: formatNumber(totalHours) })}</p>
+                  <div className="profile-actions">
+                    <button
+                      type="button"
+                      className="liquid-glass-chip glass-secondary"
+                      disabled={generatingReport || !visibleDocuments?.length}
+                      onClick={generateReport}
+                    >
+                      {generatingReport ? t("documents.generatingReport") : t("documents.generateReport")}
+                    </button>
+                    {reportStatus && <p role="status" className="surface-notice">{renderMessage(reportStatus)}</p>}
+                    {reportError && <p role="alert" className="surface-notice">{renderMessage(reportError)}</p>}
+                  </div>
+                </div>
+              )}
+              {listError ? <p role="alert" className="surface-notice">{t("documents.loadError")}</p> : documents === null ? <p role="status" className="surface-notice">{t("documents.loading")}</p> : (
+                visibleDocuments?.length === 0 ? (
+                  <p className="documents-empty surface-panel">{t("documents.empty")}</p>
+                ) : (
+                  <div className="documents-table surface-panel">
+                    <table>
+                      <thead><tr><th>{t("documents.tableTitle")}</th><th>{t("documents.tableType")}</th><th>{t("documents.tableIssueDate")}</th><th>{t("documents.tableWorkload")}</th><th>{t("documents.tableFile")}</th><th>{t("documents.tableEdit")}</th><th>{t("documents.tableDelete")}</th></tr></thead>
+                      <tbody>
+                        {visibleDocuments?.map((document) => (
+                          <tr key={document.id}>
+                            <td data-label={t("documents.tableTitle")}>{document.title || emptyValue}</td>
+                            <td data-label={t("documents.tableType")}>{tDocType(document.type)}</td>
+                            <td data-label={t("documents.tableIssueDate")}>{formatDate(document.issue_date, emptyValue)}</td>
+                            <td data-label={t("documents.tableWorkload")}>{document.workload_hours !== null ? formatNumber(document.workload_hours) : emptyValue}</td>
+                            <td data-label={t("documents.tableFile")}><button type="button" className="open-pdf" onClick={() => openDocument(document.id)} aria-label={t("documents.openFileAria", { title: documentDisplayTitle(document) })}>{t("documents.openFile")}</button></td>
+                            <td data-label={t("documents.tableEdit")}><button type="button" className="open-pdf" disabled={fileLocked || deleting} onClick={() => editDocument(document)} aria-label={t("documents.editAria", { title: documentDisplayTitle(document) })}>{t("documents.edit")}</button></td>
+                            <td data-label={t("documents.tableDelete")}>
+                              {confirmDeleteId === document.id ? (
+                                <span className="delete-actions">
+                                  <button type="button" className="delete-confirm" disabled={fileLocked || deleting} onClick={() => deleteDocument(document.id)} aria-label={t("documents.confirmDeleteAria", { title: documentDisplayTitle(document) })}>{t("documents.confirmDelete")}</button>
+                                  <button type="button" className="open-pdf" disabled={deleting} onClick={() => setConfirmDeleteId(null)}>{t("documents.cancel")}</button>
+                                </span>
+                              ) : (
+                                <button type="button" className="open-pdf" disabled={fileLocked || deleting} onClick={() => { setDeleteError(null); setConfirmDeleteId(document.id); }} aria-label={t("documents.deleteAria", { title: documentDisplayTitle(document) })}>{t("documents.delete")}</button>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )
+              )}
+              {openError && <p role="alert" className="surface-notice">{renderMessage(openError)}</p>}
+              {deleteError && <p role="alert" className="surface-notice">{renderMessage(deleteError)}</p>}
+            </section>
+          </>
+        ) : (
+          <>
+            <div className="documents-header">
+              <h1>{editing === null ? t("documents.formRegisterTitle") : t("documents.formEditTitle")}</h1>
+              <button type="button" className="liquid-glass-chip glass-secondary" disabled={fileLocked} onClick={closeForm}>
+                {t("documents.backToList")}
+              </button>
             </div>
-          )
+            <form className="document-form" onSubmit={handleSubmit} onChange={() => setValidationMessage(undefined)} onInvalid={(event) => {
+              const key = invalidFieldMessage(event);
+              if (key) setValidationMessage(key);
+            }}>
+              <div className="document-file-bar liquid-glass">
+                <FilePicker
+                  label={editing === null ? t("documents.fileLabel") : t("documents.replaceFileLabel")}
+                  accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                  fileName={fileName}
+                  disabled={fileLocked}
+                  onSelect={handleFileChange}
+                />
+                {readingStatus && <p role="status" className="surface-notice">{renderMessage(readingStatus)}</p>}
+                {file?.reading.warnings.map((warning) => <p role="alert" className="surface-notice" key={warning}>{tWarning(warning)}</p>)}
+                {analysisStatus && <p role="status" className="surface-notice">{renderMessage(analysisStatus)}</p>}
+                <div className="document-file surface-notice" aria-live="polite">
+                  {fileStatus && <p>{renderMessage(fileStatus)}</p>}
+                </div>
+              </div>
+              <fieldset className="profile-fields surface-panel" disabled={saving}>
+                <label>
+                  <span>{t("documents.fieldType")}</span>
+                  <select name="type" value={formValues.type} required onChange={handleFieldChange}>
+                    <option value="">{t("documents.selectType")}</option>
+                    {documentTypes.map((type) => <option key={type} value={type}>{tDocType(type)}</option>)}
+                  </select>
+                </label>
+                <label><span>{t("documents.fieldTitle")}</span><input name="title" value={formValues.title} onChange={handleFieldChange} /></label>
+                <label><span>{t("documents.fieldRole")}</span><input name="role" value={formValues.role} onChange={handleFieldChange} /></label>
+                <label><span>{t("documents.fieldIssueDate")}</span><input name="issue_date" value={formValues.issue_date} onChange={handleFieldChange} type="date" /></label>
+                <label><span>{t("documents.fieldStartDate")}</span><input name="start_date" value={formValues.start_date} onChange={handleFieldChange} type="date" /></label>
+                <label><span>{t("documents.fieldEndDate")}</span><input name="end_date" value={formValues.end_date} onChange={handleFieldChange} type="date" /></label>
+                <label><span>{t("documents.fieldWorkload")}</span><input name="workload_hours" value={formValues.workload_hours} onChange={handleFieldChange} type="number" min="0" step="any" /></label>
+                <label><span>{t("documents.fieldCity")}</span><input name="city" value={formValues.city} onChange={handleFieldChange} /></label>
+                <label><span>{t("documents.fieldCountry")}</span><input name="country" value={formValues.country} onChange={handleFieldChange} /></label>
+                <label><span>{t("documents.fieldValidationCode")}</span><input name="validation_code" value={formValues.validation_code} onChange={handleFieldChange} /></label>
+                <label className="profile-field-wide"><span>{t("documents.fieldValidationUrl")}</span><input name="validation_url" value={formValues.validation_url} onChange={handleFieldChange} type="url" /></label>
+                <label><span>{t("documents.fieldOrganization")}</span><input list="organization-options" value={organization} onChange={(event) => { editedFields.current.add("organization"); setOrganization(event.target.value); }} /></label>
+                <label><span>{t("documents.fieldEvent")}</span><input list="event-options" value={academicEvent} onChange={(event) => { editedFields.current.add("event"); setAcademicEvent(event.target.value); }} /></label>
+                <datalist id="organization-options">{options.organizations.map((name) => <option key={name} value={name} />)}</datalist>
+                <datalist id="event-options">{options.events.map((name) => <option key={name} value={name} />)}</datalist>
+                <datalist id="people-options">{options.people.map((name) => <option key={name} value={name} />)}</datalist>
+                <label className="profile-field-wide"><span>{t("documents.fieldTags")}</span><input value={tags} onChange={(event) => setTags(event.target.value)} /></label>
+                {options.tags.length > 0 && <div className="profile-field-wide existing-tags">{t("documents.existingTags")} {options.tags.map((name) => <button type="button" className="open-pdf" key={name} onClick={() => setTags((current) => current.split(",").some((value) => value.trim().toLocaleLowerCase() === name.toLocaleLowerCase()) ? current : [current.trim(), name].filter(Boolean).join(", "))}>{name}</button>)}</div>}
+                <div className="profile-field-wide">
+                  <p>{t("documents.peopleHeading")}</p>
+                  {people.map((person, index) => <div className="person-row" key={index}>
+                    <label><span>{t("documents.personName")}</span><input list="people-options" value={person.name} required onChange={(event) => setPeople((current) => current.map((item, i) => i === index ? { ...item, name: event.target.value } : item))} /></label>
+                    <label><span>{t("documents.personRole")}</span><input value={person.role} required onChange={(event) => setPeople((current) => current.map((item, i) => i === index ? { ...item, role: event.target.value } : item))} /></label>
+                    <button type="button" className="open-pdf" onClick={() => setPeople((current) => current.filter((_, i) => i !== index))}>{t("documents.removePerson")}</button>
+                  </div>)}
+                  <button type="button" className="open-pdf" onClick={() => setPeople((current) => [...current, { name: "", role: "" }])}>{t("documents.addPerson")}</button>
+                </div>
+              </fieldset>
+              {validationMessage && <p role="alert" className="surface-notice">{t(validationMessage)}</p>}
+              {saveError && <p role="alert" className="surface-notice">{renderMessage(saveError)}</p>}
+              <div className="profile-actions">
+                <button type="submit" className="liquid-glass-chip glass-cta" disabled={!canSubmit}>{saving ? t("documents.saving") : editing === null ? t("documents.registerButton") : t("documents.saveChanges")}</button>
+                <button type="button" className="liquid-glass-chip glass-secondary" disabled={fileLocked} onClick={closeForm}>{t("documents.cancel")}</button>
+              </div>
+            </form>
+          </>
         )}
-        {openError && <p role="alert" className="surface-notice">{renderMessage(openError)}</p>}
-        {deleteError && <p role="alert" className="surface-notice">{renderMessage(deleteError)}</p>}
-      </section>
-      <h2 ref={editingHeading} tabIndex={-1} className="document-form-heading">{editing === null ? t("documents.formRegisterTitle") : t("documents.formEditTitle")}</h2>
-      <form onSubmit={handleSubmit} onChange={() => setValidationMessage(undefined)} onInvalid={(event) => {
-        const key = invalidFieldMessage(event);
-        if (key) setValidationMessage(key);
-      }}>
-        <fieldset className="profile-fields surface-panel" disabled={saving}>
-          <label>
-            <span>{t("documents.fieldType")}</span>
-            <select name="type" value={formValues.type} required onChange={handleFieldChange}>
-              <option value="">{t("documents.selectType")}</option>
-              {documentTypes.map((type) => <option key={type} value={type}>{tDocType(type)}</option>)}
-            </select>
-          </label>
-          <label><span>{t("documents.fieldTitle")}</span><input name="title" value={formValues.title} onChange={handleFieldChange} /></label>
-          <label><span>{t("documents.fieldRole")}</span><input name="role" value={formValues.role} onChange={handleFieldChange} /></label>
-          <label><span>{t("documents.fieldIssueDate")}</span><input name="issue_date" value={formValues.issue_date} onChange={handleFieldChange} type="date" /></label>
-          <label><span>{t("documents.fieldStartDate")}</span><input name="start_date" value={formValues.start_date} onChange={handleFieldChange} type="date" /></label>
-          <label><span>{t("documents.fieldEndDate")}</span><input name="end_date" value={formValues.end_date} onChange={handleFieldChange} type="date" /></label>
-          <label><span>{t("documents.fieldWorkload")}</span><input name="workload_hours" value={formValues.workload_hours} onChange={handleFieldChange} type="number" min="0" step="any" /></label>
-          <label><span>{t("documents.fieldCity")}</span><input name="city" value={formValues.city} onChange={handleFieldChange} /></label>
-          <label><span>{t("documents.fieldCountry")}</span><input name="country" value={formValues.country} onChange={handleFieldChange} /></label>
-          <label><span>{t("documents.fieldValidationCode")}</span><input name="validation_code" value={formValues.validation_code} onChange={handleFieldChange} /></label>
-          <label className="profile-field-wide"><span>{t("documents.fieldValidationUrl")}</span><input name="validation_url" value={formValues.validation_url} onChange={handleFieldChange} type="url" /></label>
-          <label><span>{t("documents.fieldOrganization")}</span><input list="organization-options" value={organization} onChange={(event) => { editedFields.current.add("organization"); setOrganization(event.target.value); }} /></label>
-          <label><span>{t("documents.fieldEvent")}</span><input list="event-options" value={academicEvent} onChange={(event) => { editedFields.current.add("event"); setAcademicEvent(event.target.value); }} /></label>
-          <datalist id="organization-options">{options.organizations.map((name) => <option key={name} value={name} />)}</datalist>
-          <datalist id="event-options">{options.events.map((name) => <option key={name} value={name} />)}</datalist>
-          <datalist id="people-options">{options.people.map((name) => <option key={name} value={name} />)}</datalist>
-          <label className="profile-field-wide"><span>{t("documents.fieldTags")}</span><input value={tags} onChange={(event) => setTags(event.target.value)} /></label>
-          {options.tags.length > 0 && <div className="profile-field-wide existing-tags">{t("documents.existingTags")} {options.tags.map((name) => <button type="button" className="open-pdf" key={name} onClick={() => setTags((current) => current.split(",").some((value) => value.trim().toLocaleLowerCase() === name.toLocaleLowerCase()) ? current : [current.trim(), name].filter(Boolean).join(", "))}>{name}</button>)}</div>}
-          <div className="profile-field-wide">
-            <p>{t("documents.peopleHeading")}</p>
-            {people.map((person, index) => <div className="person-row" key={index}>
-              <label><span>{t("documents.personName")}</span><input list="people-options" value={person.name} required onChange={(event) => setPeople((current) => current.map((item, i) => i === index ? { ...item, name: event.target.value } : item))} /></label>
-              <label><span>{t("documents.personRole")}</span><input value={person.role} required onChange={(event) => setPeople((current) => current.map((item, i) => i === index ? { ...item, role: event.target.value } : item))} /></label>
-              <button type="button" className="open-pdf" onClick={() => setPeople((current) => current.filter((_, i) => i !== index))}>{t("documents.removePerson")}</button>
-            </div>)}
-            <button type="button" className="open-pdf" onClick={() => setPeople((current) => [...current, { name: "", role: "" }])}>{t("documents.addPerson")}</button>
-          </div>
-          <div className="profile-field-wide">
-            <FilePicker
-              label={editing === null ? t("documents.fileLabel") : t("documents.replaceFileLabel")}
-              accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
-              fileName={fileName}
-              disabled={fileLocked}
-              onSelect={handleFileChange}
-            />
-          </div>
-        </fieldset>
-        {validationMessage && <p role="alert" className="surface-notice">{t(validationMessage)}</p>}
-        {readingStatus && <p role="status" className="surface-notice">{renderMessage(readingStatus)}</p>}
-        {file?.reading.warnings.map((warning) => <p role="alert" className="surface-notice" key={warning}>{tWarning(warning)}</p>)}
-        {analysisStatus && <p role="status" className="surface-notice">{renderMessage(analysisStatus)}</p>}
-        <div className="document-file surface-notice" aria-live="polite">
-          {fileStatus && <p>{renderMessage(fileStatus)}</p>}
-        </div>
-        <div className="profile-actions">
-          <button type="submit" className="liquid-glass-chip glass-cta" disabled={!canSubmit}>{saving ? t("documents.saving") : editing === null ? t("documents.registerButton") : t("documents.saveChanges")}</button>
-          {editing !== null && <button type="button" className="liquid-glass-chip glass-secondary" disabled={fileLocked} onClick={() => { if (!fileLocked) cancelEdit(); }}>{t("documents.cancel")}</button>}
-        </div>
-      </form>
+      </div>
     </section>
   );
 }

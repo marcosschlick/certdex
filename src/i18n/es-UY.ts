@@ -58,7 +58,8 @@ export const esUY: Dictionary = {
   "profile.photoSaveError": "No se pudo guardar la foto de perfil.",
 
   "documents.title": "Documentos",
-  "documents.registeredTitle": "Documentos registrados",
+  "documents.newDocument": "Nuevo documento",
+  "documents.backToList": "Volver a documentos",
   "documents.optionsLoadError": "No se pudieron cargar organizaciones, eventos, personas y etiquetas existentes.",
   "documents.searchLabel": "Buscar documentos",
   "documents.filterTypeLabel": "Filtrar por tipo",

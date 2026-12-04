@@ -58,7 +58,8 @@ export const ptBR: Dictionary = {
   "profile.photoSaveError": "Não foi possível salvar a foto de perfil.",
 
   "documents.title": "Documentos",
-  "documents.registeredTitle": "Documentos registrados",
+  "documents.newDocument": "Novo documento",
+  "documents.backToList": "Voltar aos documentos",
   "documents.optionsLoadError": "Não foi possível carregar organizações, eventos, pessoas e tags existentes.",
   "documents.searchLabel": "Buscar documentos",
   "documents.filterTypeLabel": "Filtrar por tipo",

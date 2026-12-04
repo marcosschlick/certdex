@@ -56,7 +56,8 @@ export const en = {
   "profile.photoSaveError": "Could not save the profile photo.",
 
   "documents.title": "Documents",
-  "documents.registeredTitle": "Registered documents",
+  "documents.newDocument": "New document",
+  "documents.backToList": "Back to documents",
   "documents.optionsLoadError": "Could not load existing organizations, events, people and tags.",
   "documents.searchLabel": "Search documents",
   "documents.filterTypeLabel": "Filter by type",

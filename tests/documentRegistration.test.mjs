@@ -12,6 +12,8 @@ function deferred() {
 }
 
 const pdf = (name) => ({ name, arrayBuffer: async () => new Uint8Array([1]).buffer });
+const openNewDocument = (view) => view.find((node) => node.type === "button" && node.props.children === "New document").props.onClick();
+const backToListButton = (view) => view.find((node) => node.type === "button" && node.props.children === "Back to documents");
 const filePicker = (view) => view.find((node) => node.type?.name === "FilePicker");
 const documentFields = (view) => view.find((node) => node.type === "fieldset");
 const registerButton = (view) => view.find((node) => node.type === "button" && node.props.type === "submit");
@@ -30,6 +32,7 @@ test("registration waits for PDF reading and leaves the form editable", async ()
     if (command === "analyze_pdf_text") return analysis.promise;
     throw new Error(command);
   });
+  openNewDocument(view);
   const processing = filePicker(view).props.onSelect(pdf("first.pdf"));
   assert.equal(documentFields(view).props.disabled, false);
   await new Promise(setImmediate);
@@ -48,6 +51,7 @@ test("registration waits for PDF reading and leaves the form editable", async ()
   const failure = deferred();
   const failedView = createDocuments((command) => command === "hash_document" ? Promise.resolve("hash") :
     command === "document_hash_exists" ? Promise.resolve(false) : failure.promise);
+  openNewDocument(failedView);
   const failedProcessing = filePicker(failedView).props.onSelect(pdf("bad.pdf"));
   await new Promise(setImmediate);
   failure.reject("Invalid PDF");
@@ -76,6 +80,9 @@ test("edits an existing document with its associations", async () => {
   assert.equal(updated.document.event, "Congress");
   assert.equal(updated.document.people[0].role, "Author");
   assert.equal(updated.document.tags[0], "Research");
+  assert.equal(titleInput(view), undefined);
+  assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Document updated.");
+  openNewDocument(view);
   assert.equal(titleInput(view).props.value, "");
 });
 
@@ -105,6 +112,7 @@ test("changing PDFs and successful registration clear document fields", async ()
     if (command === "store_document") return Promise.resolve("saved.pdf");
     throw new Error(command);
   });
+  openNewDocument(view);
   await filePicker(view).props.onSelect(pdf("first.pdf"));
   titleInput(view).props.onChange({ target: { name: "title", value: "First document" } });
   await filePicker(view).props.onSelect(pdf("second.pdf"));
@@ -113,6 +121,9 @@ test("changing PDFs and successful registration clear document fields", async ()
   titleInput(view).props.onChange({ target: { name: "title", value: "Second document" } });
   const form = view.find((node) => node.type === "form");
   await form.props.onSubmit({ preventDefault() {} });
+  assert.equal(titleInput(view), undefined);
+  assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Document registered: saved.pdf");
+  openNewDocument(view);
   assert.equal(titleInput(view).props.value, "");
   assert.equal(filePicker(view).props.fileName, "");
   assert.equal(registerButton(view).props.disabled, true);
@@ -128,6 +139,7 @@ test("blocks file replacement while processing and unlocks after a duplicate", a
     if (command === "check_ollama") return Promise.resolve("unavailable");
     throw new Error(command);
   });
+  openNewDocument(view);
   const first = filePicker(view).props.onSelect(pdf("first.pdf"));
   await new Promise(setImmediate);
   assert.equal(filePicker(view).props.disabled, true);
@@ -160,6 +172,7 @@ test("registration saves the current PDF reading without extracting it again", a
       }
       throw new Error(command);
     });
+    openNewDocument(view);
     await filePicker(view).props.onSelect(pdf("document.pdf"));
     typeSelect(view).props.onChange({ target: { name: "type", value: "course" } });
     await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
@@ -190,6 +203,7 @@ test("allows manual registration and replacement without text or AI calls", asyn
       view.find(() => false);
       await new Promise(setImmediate);
       if (editing) view.find((node) => node.props["aria-label"] === "Edit Existing").props.onClick();
+      else openNewDocument(view);
       await filePicker(view).props.onSelect(pdf("manual.pdf"));
       if (!editing) typeSelect(view).props.onChange({ target: { name: "type", value: "course" } });
       assert.equal(registerButton(view).props.disabled, false);
@@ -225,6 +239,7 @@ test("saves during Ollama checks or analysis and ignores late suggestions", asyn
       if (command === "store_document") { saved = args.document; return Promise.resolve("saved.pdf"); }
       throw new Error(command);
     });
+    openNewDocument(view);
     const processing = filePicker(view).props.onSelect({
       ...pdf("manual.pdf"),
       arrayBuffer: async () => { fileReads += 1; return new Uint8Array([1]).buffer; },
@@ -242,10 +257,12 @@ test("saves during Ollama checks or analysis and ignores late suggestions", asyn
     assert.equal(saved.title, "Manual title");
     assert.equal(saved.extracted_text, reading.text);
     assert.equal(fileReads, 1);
+    assert.equal(titleInput(view), undefined);
     if (analyzing) analysis.resolve({ title: "Late suggestion" });
     else check.resolve("model_available");
     await processing;
     assert.equal(analysisCalls, Number(analyzing));
+    openNewDocument(view);
     assert.equal(titleInput(view).props.value, "");
     assert.equal(registerButton(view).props.disabled, true);
   }
@@ -262,6 +279,7 @@ test("replacing a file while suggestions are pending ignores the previous analys
     if (command === "analyze_pdf_text") return ++calls === 1 ? first.promise : Promise.resolve({ title: "Second suggestion" });
     throw new Error(command);
   });
+  openNewDocument(view);
   const previous = filePicker(view).props.onSelect(pdf("first.pdf"));
   await new Promise(setImmediate);
   assert.equal(filePicker(view).props.disabled, false);
@@ -280,6 +298,7 @@ test("enables manual registration when Ollama is unavailable", async () => {
     if (command === "store_document") return Promise.resolve("saved.pdf");
     throw new Error(command);
   });
+  openNewDocument(view);
   await filePicker(view).props.onSelect(pdf("manual.pdf"));
   assert.equal(registerButton(view).props.disabled, false);
 });
@@ -331,16 +350,21 @@ test("discards pending suggestions after cancelling an edit or leaving the page"
     view.find((node) => node.props["aria-label"] === "Edit Existing").props.onClick();
     const processing = filePicker(view).props.onSelect(pdf("first.pdf"));
     await new Promise(setImmediate);
-    assert.equal(view.find((node) => node.props["aria-label"] === "Edit Existing").props.disabled, false);
-    assert.equal(view.find((node) => node.props["aria-label"] === "Delete Existing").props.disabled, false);
+    assert.equal(backToListButton(view).props.disabled, false);
     const cancel = view.find((node) => node.type === "button" && node.props.children === "Cancel");
     assert.equal(cancel.props.disabled, false);
     if (unmount) view.unmount();
     else cancel.props.onClick();
     pending.resolve({ title: "Stale title" });
     await processing;
-    assert.equal(titleInput(view).props.value, unmount ? "Existing" : "");
-    if (!unmount) assert.equal(documentFields(view).props.disabled, false);
+    if (unmount) {
+      assert.equal(titleInput(view).props.value, "Existing");
+    } else {
+      assert.equal(titleInput(view), undefined);
+      openNewDocument(view);
+      assert.equal(titleInput(view).props.value, "");
+      assert.equal(documentFields(view).props.disabled, false);
+    }
   }
 });
 
@@ -358,6 +382,7 @@ test("accepts PNG and JPG certificates and rejects unsupported extensions", asyn
       }
       throw new Error(command);
     });
+    openNewDocument(view);
     await filePicker(view).props.onSelect(pdf(name));
     assert.equal(registerButton(view).props.disabled, false);
     typeSelect(view).props.onChange({ target: { name: "type", value: "certificate" } });
@@ -373,12 +398,13 @@ test("accepts PNG and JPG certificates and rejects unsupported extensions", asyn
     invoked = true;
     throw new Error("should not invoke");
   });
+  openNewDocument(rejectedView);
   await filePicker(rejectedView).props.onSelect(pdf("notes.txt"));
   assert.equal(invoked, false);
   assert.equal(registerButton(rejectedView).props.disabled, true);
 });
 
-test("deletes a document after confirmation and cancels active editing", async () => {
+test("deletes a document after confirmation and supports cancelling confirmation", async () => {
   const existing = {
     id: 7, type: "course", title: "To Delete", role: null, issue_date: "2025-01-01",
     start_date: null, end_date: null, workload_hours: 10, city: null, country: null,
@@ -398,15 +424,15 @@ test("deletes a document after confirmation and cancels active editing", async (
   view.find(() => false);
   await new Promise(setImmediate);
 
-  view.find((node) => node.type === "button" && node.props["aria-label"] === "Edit To Delete").props.onClick();
-  assert.equal(titleInput(view).props.value, "To Delete");
+  view.find((node) => node.type === "button" && node.props["aria-label"] === "Delete To Delete").props.onClick();
+  view.find((node) => node.type === "button" && node.props.children === "Cancel").props.onClick();
+  assert.equal(deletedId, null);
 
   view.find((node) => node.type === "button" && node.props["aria-label"] === "Delete To Delete").props.onClick();
   assert.equal(deletedId, null);
 
   await view.find((node) => node.type === "button" && node.props["aria-label"] === "Confirm delete To Delete").props.onClick();
   assert.equal(deletedId, 7);
-  assert.equal(titleInput(view).props.value, "");
 });
 
 test("generates PDF report for filtered documents and disables when none match", async () => {
@@ -472,6 +498,7 @@ test("applies regex analysis when Ollama is unavailable without overwriting manu
     throw new Error(command);
   });
 
+  openNewDocument(view);
   await filePicker(view).props.onSelect(pdf("cert.pdf"));
   assert.equal(view.find((node) => node.type === "input" && node.props.name === "issue_date").props.value, "2025-11-15");
   assert.equal(view.find((node) => node.type === "input" && node.props.name === "workload_hours").props.value, "20.5");
@@ -500,7 +527,7 @@ test("cancels editing and supports adding and removing people", async () => {
   view.find((node) => node.type === "button" && node.props["aria-label"] === "Edit Original").props.onClick();
   assert.equal(titleInput(view).props.value, "Original");
   view.find((node) => node.type === "button" && node.props.children === "Cancel").props.onClick();
-  assert.equal(titleInput(view).props.value, "");
+  assert.equal(titleInput(view), undefined);
 
   view.find((node) => node.type === "button" && node.props["aria-label"] === "Edit Original").props.onClick();
   view.find((node) => node.type === "button" && node.props.children === "Add person").props.onClick();
@@ -511,4 +538,28 @@ test("cancels editing and supports adding and removing people", async () => {
   roleInput.props.onChange({ target: { value: "Organizer" } });
   await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
   assert.deepEqual(JSON.parse(JSON.stringify(updated.document.people)), [{ name: "Grace", role: "Organizer" }]);
+});
+
+test("toggles between list and form views while preserving active filters and placing file picker first", async () => {
+  const view = createDocuments((command) => {
+    if (command === "list_documents") return Promise.resolve([]);
+    if (command === "list_academic_options") return Promise.resolve({ organizations: [], events: [], people: [], tags: [] });
+    throw new Error(command);
+  }, true);
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  assert.equal(view.find((node) => node.type === "form"), undefined);
+  const searchInput = () => view.find((node) => node.type === "input" && node.props.type === "search");
+  searchInput().props.onChange({ target: { value: "rust" } });
+
+  openNewDocument(view);
+  const form = view.find((node) => node.type === "form");
+  assert.ok(form);
+  assert.equal(form.props.children[0].props.className, "document-file-bar liquid-glass");
+  assert.equal(form.props.children[1].type, "fieldset");
+
+  backToListButton(view).props.onClick();
+  assert.equal(view.find((node) => node.type === "form"), undefined);
+  assert.equal(searchInput().props.value, "rust");
 });
