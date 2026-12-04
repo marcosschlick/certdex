@@ -6,13 +6,17 @@ use std::sync::LazyLock;
 const MONTH_NAMES: &[(&str, u16)] = &[
     ("janeiro", 1),
     ("january", 1),
+    ("enero", 1),
     ("jan", 1),
+    ("ene", 1),
     ("fevereiro", 2),
     ("february", 2),
+    ("febrero", 2),
     ("feb", 2),
     ("fev", 2),
     ("março", 3),
     ("marco", 3),
+    ("marzo", 3),
     ("march", 3),
     ("mar", 3),
     ("abril", 4),
@@ -20,12 +24,15 @@ const MONTH_NAMES: &[(&str, u16)] = &[
     ("apr", 4),
     ("abr", 4),
     ("maio", 5),
+    ("mayo", 5),
     ("may", 5),
     ("mai", 5),
     ("junho", 6),
+    ("junio", 6),
     ("june", 6),
     ("jun", 6),
     ("julho", 7),
+    ("julio", 7),
     ("july", 7),
     ("jul", 7),
     ("agosto", 8),
@@ -33,24 +40,30 @@ const MONTH_NAMES: &[(&str, u16)] = &[
     ("aug", 8),
     ("ago", 8),
     ("setembro", 9),
+    ("septiembre", 9),
+    ("setiembre", 9),
     ("september", 9),
     ("sept", 9),
     ("sep", 9),
     ("set", 9),
     ("outubro", 10),
+    ("octubre", 10),
     ("october", 10),
     ("oct", 10),
     ("out", 10),
     ("novembro", 11),
+    ("noviembre", 11),
     ("november", 11),
     ("nov", 11),
     ("dezembro", 12),
+    ("diciembre", 12),
     ("december", 12),
     ("dec", 12),
     ("dez", 12),
+    ("dic", 12),
 ];
 
-const MONTHS_PATTERN: &str = "janeiro|january|jan|fevereiro|february|feb|fev|março|marco|march|mar|abril|april|apr|abr|maio|may|mai|junho|june|jun|julho|july|jul|agosto|august|aug|ago|setembro|september|sept|sep|set|outubro|october|oct|out|novembro|november|nov|dezembro|december|dec|dez";
+const MONTHS_PATTERN: &str = "janeiro|january|enero|jan|ene|fevereiro|february|febrero|feb|fev|março|marco|marzo|march|mar|abril|april|apr|abr|maio|mayo|may|mai|junho|junio|june|jun|julho|julio|july|jul|agosto|august|aug|ago|setembro|septiembre|setiembre|september|sept|sep|set|outubro|octubre|october|oct|out|novembro|noviembre|november|nov|dezembro|diciembre|december|dec|dez|dic";
 
 static ISO_DATE_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"\b(\d{4})[-/](\d{2})[-/](\d{2})\b").unwrap());
@@ -81,17 +94,17 @@ static EN_DMY_DATE_RE: LazyLock<Regex> = LazyLock::new(|| {
 
 static PT_SAME_MONTH_RANGE_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!(
-        r"(?i)\b(?:de\s+)?(\d{{1,2}})[º°]?\s*(?:a|até|-|–)\s*(\d{{1,2}})[º°]?\s+de\s+({MONTHS_PATTERN})\s+de\s+(\d{{4}})\b"
+        r"(?i)\b(?:del?\s+)?(\d{{1,2}})[º°]?\s*(?:al|a|até|hasta|-|–)\s*(\d{{1,2}})[º°]?\s+de\s+({MONTHS_PATTERN})\s+de\s+(\d{{4}})\b"
     ))
     .unwrap()
 });
 
 static DATE_RANGE_CONNECTOR_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^\s*(?:a|até|e|to|until|-|–)\s*$").unwrap()
+    Regex::new(r"(?i)^\s*(?:al|a|até|hasta|e|y|to|until|-|–)\s*$").unwrap()
 });
 
 static ISSUE_CONTEXT_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)(?:emitid[oa]\s+em|emiss[ãa]o|expedid[oa]\s+em|expedi[çc][ãa]o|data\s+de\s+emiss[ãa]o|issued\s+on|date\s+of\s+issue|issued)\s*:?\s*$").unwrap()
+    Regex::new(r"(?i)(?:emitid[oa]\s+(?:em|el)|emiss[ãa]o|emisi[óo]n|expedid[oa]\s+(?:em|el)|expedi[çc][ãa]o|expedici[óo]n|data\s+de\s+emiss[ãa]o|fecha\s+de\s+emisi[óo]n|issued\s+on|date\s+of\s+issue|issued)\s*:?\s*$").unwrap()
 });
 
 static CITY_LINE_CONTEXT_RE: LazyLock<Regex> = LazyLock::new(|| {
@@ -99,7 +112,7 @@ static CITY_LINE_CONTEXT_RE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static LABELED_WORKLOAD_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(?:carga\s+hor[áa]ria(?:\s+total)?|workload|dura[çc][ãa]o|duration|totalizando|total\s+of|ch)\s*(?:de|:|=)?\s*(\d+(?:[.,]\d+)?)\s*(?:horas?|hours?|hrs?|hs?|h)\b").unwrap()
+    Regex::new(r"(?i)\b(?:carga\s+hor[áa]ria(?:\s+total)?|workload|dura[çc][ãa]o|duraci[óo]n|duration|totalizando|total\s+of|ch)\s*(?:de|:|=)?\s*(\d+(?:[.,]\d+)?)\s*(?:horas?|hours?|hrs?|hs?|h)\b").unwrap()
 });
 
 static GENERIC_WORKLOAD_RE: LazyLock<Regex> = LazyLock::new(|| {
@@ -107,7 +120,7 @@ static GENERIC_WORKLOAD_RE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static CLOCK_PREFIX_RE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?i)(?:às|as|at)\s+$").unwrap());
+    LazyLock::new(|| Regex::new(r"(?i)(?:às|as|at|a\s+las)\s+$").unwrap());
 
 static URL_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"https?://[^\s<>()\[\]{}]+").unwrap());
@@ -117,7 +130,7 @@ static VALIDATION_URL_KEYWORD_RE: LazyLock<Regex> = LazyLock::new(|| {
 });
 
 static VALIDATION_CODE_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)\b(?:c[óo]digo\s+(?:de\s+(?:valida[çc][ãa]o|verifica[çc][ãa]o|autenticidade|registro)|verificador)|chave\s+de\s+(?:valida[çc][ãa]o|autenticidade|acesso)|n[º°]?\s*(?:de\s+)?registro|validation\s+code|verification\s+code|authenticity\s+code|certificate\s+(?:code|id)|auth\s+code)\s*(?::|#|n[º°]?\.?|é|is)?\s*([A-Za-z0-9][A-Za-z0-9._/\-]{3,})").unwrap()
+    Regex::new(r"(?i)\b(?:c[óo]digo\s+(?:de\s+(?:valida[çc][ãa]o|validaci[óo]n|verifica[çc][ãa]o|verificaci[óo]n|autenticidade|autenticidad|registro)|verificador)|chave\s+de\s+(?:valida[çc][ãa]o|autenticidade|acesso)|n[º°]?\s*(?:de\s+)?registro|validation\s+code|verification\s+code|authenticity\s+code|certificate\s+(?:code|id)|auth\s+code)\s*(?::|#|n[º°]?\.?|\b(?:é|es|is)\b)?\s*([A-Za-z0-9][A-Za-z0-9._/\-]{3,})").unwrap()
 });
 
 struct DateMatch {
@@ -461,5 +474,28 @@ mod tests {
         let non_city_comma = "Certificamos que Maria, aluna regular,\nparticipou em 01/03/2025.\nEmitido em 15/03/2025.";
         let extracted_non_city = extract_with_regex(non_city_comma);
         assert_eq!(extracted_non_city.issue_date.as_deref(), Some("2025-03-15"));
+    }
+
+    #[test]
+    fn extracts_spanish_certificate_fields() {
+        let text = "Certificamos que Ana Pérez participó del taller realizado del 10 al 12 de noviembre de 2025, con carga horaria total de 12,5 horas.\nEmitido el 15 de noviembre de 2025.\nCódigo de verificación: UY-2025-4410.\nConsulte en https://verifica.udelar.edu.uy/validar/UY-2025-4410.";
+        let extracted = extract_with_regex(text);
+        assert_eq!(extracted.start_date.as_deref(), Some("2025-11-10"));
+        assert_eq!(extracted.end_date.as_deref(), Some("2025-11-12"));
+        assert_eq!(extracted.issue_date.as_deref(), Some("2025-11-15"));
+        assert_eq!(extracted.workload_hours, Some(12.5));
+        assert_eq!(extracted.validation_code.as_deref(), Some("UY-2025-4410"));
+        assert_eq!(
+            extracted.validation_url.as_deref(),
+            Some("https://verifica.udelar.edu.uy/validar/UY-2025-4410")
+        );
+
+        let uruguay_month = "Fecha de emisión: 20 de setiembre de 2025. Duración: 6 horas. Charla a las 14h en el aula.";
+        let uruguay_extracted = extract_with_regex(uruguay_month);
+        assert_eq!(uruguay_extracted.issue_date.as_deref(), Some("2025-09-20"));
+        assert_eq!(uruguay_extracted.workload_hours, Some(6.0));
+
+        let clock_only = "Charla a las 14h en el aula.";
+        assert_eq!(extract_with_regex(clock_only).workload_hours, None);
     }
 }

@@ -1,12 +1,25 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   findCountry, findCity, findDivision, getDivisions, WHOLE_COUNTRY,
 } from "../src/profileLocation.ts";
+import { createComponent } from "./componentHarness.mjs";
 
 async function catalog(path) {
   return JSON.parse(await readFile(new URL(`../public/locations/${path}.json`, import.meta.url), "utf8"));
+}
+
+function createLocationFetch(shouldFail = () => false) {
+  return async (url) => {
+    if (shouldFail()) return { ok: false };
+    const prefix = "/locations/";
+    if (!url.startsWith(prefix) || !url.endsWith(".json")) return { ok: false };
+    const relative = url.slice(prefix.length, -".json".length);
+    const data = JSON.parse(readFileSync(new URL(`../public/locations/${relative}.json`, import.meta.url), "utf8"));
+    return { ok: true, async json() { return data; } };
+  };
 }
 
 test("recognizes old country and state names while restricting city choices to the selected division", async () => {
@@ -22,4 +35,82 @@ test("recognizes old country and state names while restricting city choices to t
   assert.deepEqual(getDivisions(await catalog("countries/VA")), [
     { code: WHOLE_COUNTRY, name: WHOLE_COUNTRY, cities: ["Vatican City"] },
   ]);
+});
+
+test("cascades country, state, and city selection and clears dependent fields", async () => {
+  let current = { country: "", state: "", city: "" };
+  const changes = [];
+  let view;
+  const onChange = (next) => {
+    current = next;
+    changes.push(next);
+    view.setProps({ value: current, onChange });
+  };
+  view = createComponent(
+    "components/ProfileLocation.tsx",
+    () => Promise.resolve(),
+    true,
+    { value: current, onChange },
+    { fetch: createLocationFetch() },
+  );
+
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  const select = (name) => view.find((node) => node.type === "select" && node.props.name === name);
+  assert.equal(select("country").props.disabled, false);
+  assert.equal(select("state").props.disabled, true);
+  assert.equal(select("city").props.disabled, true);
+
+  select("country").props.onChange({ target: { value: "BR" } });
+  assert.deepEqual({ ...current }, { country: "Brazil", state: "", city: "" });
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  assert.equal(select("state").props.disabled, false);
+  assert.equal(select("city").props.disabled, true);
+  select("state").props.onChange({ target: { value: "Rio Grande do Sul" } });
+  assert.deepEqual({ ...current }, { country: "Brazil", state: "Rio Grande do Sul", city: "" });
+
+  assert.equal(select("city").props.disabled, false);
+  select("city").props.onChange({ target: { value: "Pelotas" } });
+  assert.deepEqual({ ...current }, { country: "Brazil", state: "Rio Grande do Sul", city: "Pelotas" });
+
+  select("state").props.onChange({ target: { value: "São Paulo" } });
+  assert.deepEqual({ ...current }, { country: "Brazil", state: "São Paulo", city: "" });
+
+  select("country").props.onChange({ target: { value: "VA" } });
+  assert.deepEqual({ ...current }, { country: "Vatican City State (Holy See)", state: "", city: "" });
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  const stateOptions = select("state").props.children.flat().filter((node) => node?.type === "option");
+  assert.ok(stateOptions.some((option) => option.props.value === WHOLE_COUNTRY && option.props.children === "No administrative division"));
+  assert.ok(changes.length >= 5);
+});
+
+test("displays location load error and recovers after clicking Try again", async () => {
+  let fail = true;
+  const view = createComponent(
+    "components/ProfileLocation.tsx",
+    () => Promise.resolve(),
+    true,
+    { value: { country: "", state: "", city: "" }, onChange() {} },
+    { fetch: createLocationFetch(() => fail) },
+  );
+
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  assert.equal(view.find((node) => node.type === "p" && node.props.role === "alert").props.children, "Could not load locations.");
+  const retryButton = view.find((node) => node.type === "button" && node.props.children === "Try again");
+  assert.ok(retryButton);
+
+  fail = false;
+  retryButton.props.onClick();
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  assert.equal(view.find((node) => node.type === "p" && node.props.role === "alert"), undefined);
+  assert.equal(view.find((node) => node.type === "select" && node.props.name === "country").props.disabled, false);
 });

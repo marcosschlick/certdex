@@ -864,4 +864,37 @@ mod tests {
             assert_eq!(cosine_similarity(&[0.0, 0.0], &[1.0, 0.0]), 0.0);
         });
     }
+
+    #[test]
+    fn skips_semantic_search_for_stopword_only_queries() {
+        tauri::async_runtime::block_on(async {
+            let pool = setup_pool().await;
+            let doc_id = insert_doc(
+                &pool,
+                "certificate",
+                "São Paulo Workshop",
+                Some("IFSul"),
+                "/docs/sp.pdf",
+                "Certificado em São Paulo",
+            )
+            .await;
+            save_document_embedding(
+                &mut pool.acquire().await.unwrap(),
+                doc_id,
+                embedding_model(),
+                &[1.0, 0.0],
+            )
+            .await
+            .unwrap();
+
+            for query in ["quais são?", "¿cuáles son?"] {
+                assert_eq!(sanitize_fts_query(query), "");
+                let response = search_documents(&pool, Some("unused"), query)
+                    .await
+                    .unwrap();
+                assert!(response.results.is_empty(), "{query}");
+                assert!(!response.used_embeddings, "{query}");
+            }
+        });
+    }
 }

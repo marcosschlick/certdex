@@ -4,9 +4,11 @@ import ts from "typescript";
 
 export function createComponent(name, invoke, runEffects = false, props = {}, options = {}) {
   const hooks = [];
-  const cleanups = [];
+  const effectHooks = [];
   let index = 0;
-  let effectsStarted = false;
+  let effectIndex = 0;
+  let currentProps = props;
+  const pendingEffects = [];
   const storageMap = new Map(Object.entries(options.storage ?? {}));
   const localStorage = {
     getItem: (key) => storageMap.get(key) ?? null,
@@ -74,11 +76,14 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
       const position = index++;
       return hooks[position] ??= { current: initial };
     },
-    useEffect(effect) {
-      if (runEffects && !effectsStarted) {
-        const cleanup = effect();
-        if (typeof cleanup === "function") cleanups.push(cleanup);
-      }
+    useEffect(effect, deps) {
+      const position = effectIndex++;
+      if (!runEffects) return;
+      const previous = effectHooks[position];
+      const changed = !previous || !deps || !previous.deps
+        || deps.length !== previous.deps.length
+        || deps.some((value, idx) => !Object.is(value, previous.deps[idx]));
+      if (changed) pendingEffects.push({ position, effect, deps });
     },
   };
   const jsx = (type, props) => ({ type, props: props ?? {} });
@@ -87,11 +92,14 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
   const profileModule = { exports: {} };
   vm.runInNewContext(source("../src/profile.ts"), { exports: profileModule.exports });
   const locationModule = { exports: {} };
-  vm.runInNewContext(source("../src/profileLocation.ts"), { exports: locationModule.exports });
+  vm.runInNewContext(source("../src/profileLocation.ts"), { exports: locationModule.exports, fetch: options.fetch });
   const validationModule = { exports: {} };
   vm.runInNewContext(source("../src/formValidation.ts"), { exports: validationModule.exports });
   const FilePicker = function FilePicker() {};
   const ProfileLocation = function ProfileLocation() {};
+  const Chat = function Chat() {};
+  const Documents = function Documents() {};
+  const Profile = function Profile() {};
   const reportModule = { exports: {} };
   const jsPdfStub = {
     jsPDF: class {
@@ -122,22 +130,38 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
       if (id === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
       if (id === "../components/FilePicker") return { __esModule: true, default: FilePicker };
       if (id === "../components/ProfileLocation") return { __esModule: true, default: ProfileLocation };
+      if (id === "./pages/Chat") return { __esModule: true, default: Chat };
+      if (id === "./pages/Documents") return { __esModule: true, default: Documents };
+      if (id === "./pages/Profile") return { __esModule: true, default: Profile };
       if (id === "../documentForm") return formModule.exports;
       if (id === "../formValidation") return validationModule.exports;
-      if (id === "../profile") return profileModule.exports;
+      if (id === "../profile" || id === "./profile") return profileModule.exports;
+      if (id === "../profileLocation") return locationModule.exports;
       if (id === "../report") return reportModule.exports;
       if (id === "../i18n.ts" || id === "../i18n") return i18nModule.exports;
-      if (id === "../i18nContext") return i18nContextModule.exports;
+      if (id === "../i18nContext" || id === "./i18nContext") return i18nContextModule.exports;
+      if (id.endsWith(".css")) return {};
       throw new Error(`Unexpected import: ${id}`);
     },
     window: { __TAURI__: { core: { invoke } } },
     Uint8Array,
+    Intl,
+    Blob: options.Blob ?? globalThis.Blob,
+    URL: options.URL ?? globalThis.URL,
+    fetch: options.fetch,
   };
-  vm.runInNewContext(source(`../src/pages/${name}.tsx`), context);
+  const modulePath = name.endsWith(".tsx") ? `../src/${name}` : `../src/pages/${name}.tsx`;
+  vm.runInNewContext(source(modulePath), context);
   function render() {
     index = 0;
-    const result = componentModule.exports.default(props);
-    effectsStarted = true;
+    effectIndex = 0;
+    pendingEffects.length = 0;
+    const result = componentModule.exports.default(currentProps);
+    for (const { position, effect, deps } of pendingEffects.splice(0)) {
+      if (typeof effectHooks[position]?.cleanup === "function") effectHooks[position].cleanup();
+      const cleanup = effect();
+      effectHooks[position] = { deps, cleanup: typeof cleanup === "function" ? cleanup : undefined };
+    }
     return result;
   }
   function find(predicate) {
@@ -150,7 +174,8 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
   }
   return {
     find,
+    setProps(nextProps) { currentProps = nextProps; },
     storage: localStorage,
-    unmount() { cleanups.forEach((cleanup) => cleanup()); },
+    unmount() { effectHooks.forEach((entry) => { if (typeof entry?.cleanup === "function") entry.cleanup(); }); },
   };
 }

@@ -458,4 +458,51 @@ mod tests {
             );
         });
     }
+
+    #[test]
+    fn loads_and_saves_profile_from_legacy_database_with_postal_code_column() {
+        tauri::async_runtime::block_on(async {
+            let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+            sqlx::query(
+                "CREATE TABLE profile (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    name TEXT,
+                    email TEXT,
+                    phone TEXT,
+                    city TEXT,
+                    state TEXT,
+                    country TEXT,
+                    postal_code TEXT,
+                    github TEXT,
+                    linkedin TEXT,
+                    orcid TEXT,
+                    website TEXT,
+                    professional_summary TEXT,
+                    academic_summary TEXT,
+                    photo_path TEXT,
+                    documents_dir TEXT
+                )",
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+            sqlx::query(
+                "INSERT INTO profile (id, name, email, phone, city, state, country, postal_code)
+                 VALUES (1, 'Legacy User', 'legacy@example.com', '123', 'Pelotas', 'Rio Grande do Sul', 'Brazil', '96010-000')",
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+
+            crate::database::create_tables(&pool).await.unwrap();
+            let mut loaded = load(&pool).await.unwrap();
+            assert_eq!(loaded.name, "Legacy User");
+            assert_eq!(loaded.city, "Pelotas");
+            assert_eq!(loaded.country, "Brazil");
+
+            loaded.city = "Rio Grande".into();
+            save(&pool, &std::env::temp_dir(), &loaded).await.unwrap();
+            assert_eq!(load(&pool).await.unwrap(), loaded);
+        });
+    }
 }

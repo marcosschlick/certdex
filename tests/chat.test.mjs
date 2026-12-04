@@ -120,3 +120,40 @@ test("chat renders exact counts and count limitations with localized text", asyn
   assert.match(collectText(latestReply(chat)), /no total ou por ano/);
   assert.equal(chat.find((node) => node.props?.className === "chat-unavailable"), undefined);
 });
+
+test("forwards formatted catalog count into follow-up history and hides file actions when path is empty", async () => {
+  const calls = [];
+  const chat = createComponent("Chat", async (_command, args) => {
+    calls.push(args);
+    if (calls.length === 1) {
+      return {
+        query: args.query,
+        answer: null,
+        results: [],
+        catalog_count: { kind: "exact", count: 1, certificates_only: true, year: null },
+      };
+    }
+    return {
+      query: args.query,
+      answer: "Você tem 1 certificado no catálogo:\n- Galactic Problem Solver (NASA)",
+      results: [{ ...nasa, file_path: "" }],
+    };
+  }, false, {}, { navigator: { languages: ["pt-BR"] } });
+
+  await send(chat, "Quantos certificados eu tenho?");
+  await send(chat, "quais são?");
+
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[1].history)), [
+    {
+      question: "Quantos certificados eu tenho?",
+      answer: "Você tem 1 certificado no seu catálogo.",
+      document_ids: [],
+    },
+  ]);
+  const card = chat.find((node) => node.props?.className === "chat-result-card");
+  assert.ok(card);
+  assert.match(collectText(card), /Galactic Problem Solver/);
+  assert.equal(chat.find((node) => node.props?.className === "chat-result-path"), undefined);
+  assert.equal(chat.find((node) => node.props?.className === "chat-action-open"), undefined);
+  assert.equal(chat.find((node) => node.props?.className === "chat-action-reveal"), undefined);
+});

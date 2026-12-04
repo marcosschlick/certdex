@@ -1327,6 +1327,129 @@ mod tests {
     }
 
     #[test]
+    fn truncates_large_list_queries_and_reports_exact_total() {
+        tauri::async_runtime::block_on(async {
+            let pool = catalog().await;
+            sqlx::query(
+                "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n + 1 FROM seq WHERE n < 24)
+                 INSERT INTO documents (type, title, issue_date, file_path)
+                 SELECT 'certificate', 'Certificate ' || n, '2025-01-01', '/private/c-' || n || '.pdf' FROM seq",
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+
+            let pt_reply = reply(&pool, "unused", "unused", "Quais certificados eu tenho?", "pt-BR", &[])
+                .await
+                .unwrap();
+            assert_eq!(pt_reply.results.len(), MAX_LIST_RESULTS);
+            let pt_answer = pt_reply.answer.unwrap();
+            assert!(pt_answer.contains("25"));
+            assert!(pt_answer.contains("20"));
+
+            let en_reply = reply(&pool, "unused", "unused", "Which certificates do I have?", "en", &[])
+                .await
+                .unwrap();
+            assert_eq!(en_reply.results.len(), MAX_LIST_RESULTS);
+            let en_answer = en_reply.answer.unwrap();
+            assert!(en_answer.contains("25"));
+            assert!(en_answer.contains("20"));
+        });
+    }
+
+    #[test]
+    fn resolves_followup_lists_from_previous_document_ids_and_handles_deleted_records() {
+        tauri::async_runtime::block_on(async {
+            let pool = catalog().await;
+            let found = reply(
+                &pool,
+                "unused",
+                "unused",
+                "quais são?",
+                "pt-BR",
+                &[ChatTurn {
+                    question: "Tenho certificado da NASA?".into(),
+                    answer: "Sim.".into(),
+                    document_ids: vec![42],
+                }],
+            )
+            .await
+            .unwrap();
+            assert_eq!(found.results.iter().map(|row| row.id).collect::<Vec<_>>(), [42]);
+            let found_answer = found.answer.unwrap();
+            assert!(found_answer.contains("documento encontrado anteriormente"));
+            assert!(found_answer.contains("Galactic Problem Solver"));
+
+            let deleted = reply(
+                &pool,
+                "unused",
+                "unused",
+                "quais são?",
+                "pt-BR",
+                &[ChatTurn {
+                    question: "Tenho certificado antigo?".into(),
+                    answer: "Sim.".into(),
+                    document_ids: vec![999],
+                }],
+            )
+            .await
+            .unwrap();
+            assert!(deleted.results.is_empty());
+            assert!(deleted.answer.unwrap().contains("Não encontrei documentos correspondentes"));
+        });
+    }
+
+    #[test]
+    fn routes_filtered_list_questions_to_search_and_handles_empty_catalog_without_llm() {
+        tauri::async_runtime::block_on(async {
+            let pool = catalog().await;
+            assert!(parse_list_query("Quais certificados da NASA eu tenho?").is_none());
+
+            let (url, request) = mock_reply(
+                "catalog",
+                json!({
+                    "answer": "Você tem o certificado Galactic Problem Solver.",
+                    "document_ids": [42]
+                }),
+            );
+            let filtered = reply(
+                &pool,
+                &unreachable_url(),
+                &url,
+                "Quais certificados da NASA eu tenho?",
+                "pt-BR",
+                &[],
+            )
+            .await
+            .unwrap();
+            assert_eq!(filtered.results.iter().map(|row| row.id).collect::<Vec<_>>(), [42]);
+            let body = request.join().unwrap();
+            let prompt: serde_json::Value =
+                serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
+            let ids: Vec<i64> = prompt["document_records"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|record| record["id"].as_i64().unwrap())
+                .collect();
+            assert!(ids.contains(&42));
+            assert!(!ids.contains(&91));
+
+            sqlx::query("DELETE FROM documents").execute(&pool).await.unwrap();
+            let (intent_url, intent_req) = mock_intent_only("catalog");
+            let empty = reply(&pool, &unreachable_url(), &intent_url, "NASA", "pt-BR", &[])
+                .await
+                .unwrap();
+            intent_req.join().unwrap();
+            assert!(empty.results.is_empty());
+            assert_eq!(
+                empty.answer.as_deref(),
+                Some("Não há documentos cadastrados no seu catálogo ainda.")
+            );
+        });
+    }
+
+    #[test]
     #[ignore = "requires qwen3:1.7b and nomic-embed-text in local Ollama"]
     fn live_ollama_answers_catalog_and_general_questions() {
         tauri::async_runtime::block_on(async {
