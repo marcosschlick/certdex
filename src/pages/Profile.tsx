@@ -56,7 +56,6 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [message, setMessage] = useState<ProfileMessage>(null);
   const [saving, setSaving] = useState(false);
-  const [lookingUp, setLookingUp] = useState(false);
   const [photoName, setPhotoName] = useState("");
 
   useEffect(() => {
@@ -69,7 +68,7 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!profile || saving || lookingUp) return;
+    if (!profile || saving) return;
     if (!isProfileComplete(profile)) {
       setMessage({ key: "error.profile.required_fields" });
       return;
@@ -78,7 +77,7 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
     setMessage(null);
     try {
       await window.__TAURI__.core.invoke("save_profile", {
-        profile: { ...profile, documents_dir: profile.documents_dir ?? "", postal_code: profile.postal_code?.trim() ?? "" },
+        profile: { ...profile, documents_dir: profile.documents_dir ?? "" },
       });
       if (setup) onComplete?.();
       else setMessage({ key: "profile.saved" });
@@ -166,18 +165,16 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
             </label>
             {identityFields.map(renderField)}
             <ProfileLocation
-              value={{ country: profile.country, state: profile.state, city: profile.city, postal_code: profile.postal_code ?? "" }}
+              value={{ country: profile.country, state: profile.state, city: profile.city }}
               onChange={(location) => {
                 setProfile((current) => current && { ...current, ...location });
                 setMessage(null);
               }}
-              lookingUp={lookingUp}
-              onLookupChange={setLookingUp}
             />
             {!setup && additionalFields.map(renderField)}
           </fieldset>
           <div className="profile-actions">
-            <button type="submit" className="liquid-glass-chip glass-cta" disabled={saving || lookingUp}>{saving ? t("profile.saving") : setup ? t("profile.saveAndContinue") : t("profile.saveChanges")}</button>
+            <button type="submit" className="liquid-glass-chip glass-cta" disabled={saving}>{saving ? t("profile.saving") : setup ? t("profile.saveAndContinue") : t("profile.saveChanges")}</button>
             <p role="status" className="surface-notice">{renderedMessage}</p>
           </div>
         </form>

@@ -1415,7 +1415,7 @@
             "arch.intro": "SQLite stores normalized records in app.db, React talks to Rust handlers through Tauri invoke commands, and residence catalogs ship offline.",
             "arch.tabSchema": "SQLite tables",
             "arch.tabModules": "Source files",
-            "arch.tabLocation": "Residence & postal data",
+            "arch.tabLocation": "Residence catalog",
             "setup.eyebrow": "Local Setup",
             "setup.title": "Setup and commands",
             "setup.intro": "On Debian or Ubuntu, install the native Tauri package with APT to obtain the PDF and OCR dependencies. Install Ollama and download the models once if you want local AI. Source builds additionally require Node.js, Rust and the Tauri development dependencies.",
@@ -1494,7 +1494,7 @@
             "arch.intro": "O SQLite guarda os dados normalizados em app.db, os componentes React chamam o backend em Rust via comandos Tauri e as listas de localidades rodam offline.",
             "arch.tabSchema": "Tabelas SQLite",
             "arch.tabModules": "Arquivos do código",
-            "arch.tabLocation": "Localidades e CEP",
+            "arch.tabLocation": "Catálogo de localidades",
             "setup.eyebrow": "Ambiente Local",
             "setup.title": "Instalação e comandos",
             "setup.intro": "No Debian ou Ubuntu, instale o pacote nativo do Tauri com o APT para obter as dependências de PDF e OCR. Para usar IA local, instale o Ollama e baixe os modelos uma vez. Para compilar a partir do código, instale também Node.js, Rust e as dependências de desenvolvimento do Tauri.",
@@ -1573,7 +1573,7 @@
             "arch.intro": "SQLite guarda los registros normalizados en app.db, los componentes React llaman al backend en Rust mediante comandos Tauri y el catálogo de localidades funciona offline.",
             "arch.tabSchema": "Tablas SQLite",
             "arch.tabModules": "Archivos del código",
-            "arch.tabLocation": "Localidades y código postal",
+            "arch.tabLocation": "Catálogo de localidades",
             "setup.eyebrow": "Entorno Local",
             "setup.title": "Instalación y comandos",
             "setup.intro": "En Debian o Ubuntu, instalá el paquete nativo de Tauri con APT para obtener las dependencias de PDF y OCR. Para usar IA local, instalá Ollama y descargá los modelos una vez. Para compilar desde el código fuente, instalá también Node.js, Rust y las dependencias de desarrollo de Tauri.",
@@ -1597,9 +1597,7 @@
               note: "Profile photo accepts PNG, JPEG, GIF, or WebP. You can update contact info, documents folder, language, or photo at any time.",
               steps: [
                 ["Complete required fields", "Fill in your contact details and location, then save to unlock Documents and Chat."],
-                ["Select residence offline", "Pick a country, then a state or department, then a city from the bundled offline catalogs."],
-                ["Look up postal code", "Enter a postal code and click Look up postal code. Brazilian CEP resolves before selecting a country; ZIP and shared formats need a country selection first."],
-                ["Offline vs online postal lookup", "Uruguay lookup runs offline. Online lookups send only the country and postal code to the postal service."]
+                ["Select residence offline", "Pick a country, then a state or department, then a city from the bundled offline catalogs."]
               ]
             },
             "pt-BR": {
@@ -1609,9 +1607,7 @@
               note: "A foto de perfil aceita PNG, JPEG, GIF ou WebP. Você pode atualizar contato, pasta de documentos, idioma ou foto quando quiser.",
               steps: [
                 ["Preencha os campos obrigatórios", "Informe seus dados de contato e localização e salve para liberar Documentos e Chat."],
-                ["Escolha a residência offline", "Selecione país, depois estado ou departamento e depois cidade a partir dos catálogos locais."],
-                ["Consulte o código postal", "Digite o CEP ou código postal e clique em Consultar código postal. Um CEP brasileiro pode ser consultado antes de escolher o país; formatos compartilhados como ZIP exigem escolher o país antes."],
-                ["Consulta offline ou online", "O código postal do Uruguai resolve offline. Consultas online enviam apenas país e código postal ao serviço."]
+                ["Escolha a residência offline", "Selecione país, depois estado ou departamento e depois cidade a partir dos catálogos locais."]
               ]
             },
             "es-UY": {
@@ -1621,9 +1617,7 @@
               note: "La foto de perfil acepta PNG, JPEG, GIF o WebP. Podés editar datos de contacto, carpeta de documentos, idioma o foto en cualquier momento.",
               steps: [
                 ["Completá los campos obligatorios", "Ingresá tus datos de contacto y ubicación y guardá para habilitar Documentos y Chat."],
-                ["Elegí tu residencia offline", "Seleccioná país, luego departamento o estado y después ciudad desde los catálogos locales."],
-                ["Consultá el código postal", "Ingresá el código postal y presioná Consultar código postal. Un CEP brasileño se resuelve antes de elegir el país; los códigos ZIP u otros formatos compartidos requieren elegir país antes."],
-                ["Consulta offline u online", "Uruguay se resuelve sin conexión. Las consultas en línea envían solo país y código postal al servicio."]
+                ["Elegí tu residencia offline", "Seleccioná país, luego departamento o estado y después ciudad desde los catálogos locales."]
               ]
             }
           },
@@ -1832,7 +1826,6 @@
               summary: "First-time setup blocks the workspace until required contact and residence fields are saved. All fields stay editable later.",
               points: [
                 ["Offline location catalogs", "Country, state/department, and city lists load from bundled JSON assets in public/locations without network access."],
-                ["Postal code lookup", "Uruguay postal codes resolve offline. Brazil uses ViaCEP and other covered countries use Zippopotam.us when online."],
                 ["Automatic file organization", "Changing Documents folder or switching languages in Profile updates the workspace and report formatting immediately."]
               ]
             },
@@ -1844,7 +1837,6 @@
               summary: "No primeiro acesso, o aplicativo pede os campos obrigatórios antes de liberar o restante do sistema. Tudo pode ser editado depois.",
               points: [
                 ["Listas de localidades offline", "Países, estados ou departamentos e cidades vêm dos arquivos locais em public/locations, sem exigir internet."],
-                ["Consulta opcional de CEP", "Códigos postais do Uruguai funcionam offline; no Brasil a consulta usa ViaCEP e nos demais países cobertos usa Zippopotam.us."],
                 ["Pasta e idioma imediatos", "Trocar a pasta de documentos organiza os arquivos salvos, e mudar o idioma atualiza interface, chat e PDF na hora."]
               ]
             },
@@ -1856,7 +1848,6 @@
               summary: "En el primer inicio pide los campos obligatorios antes de abrir el espacio principal. Después podés editar todo en cualquier momento.",
               points: [
                 ["Catálogos de localidades offline", "Países, departamentos o estados y ciudades cargan desde archivos JSON locales en public/locations."],
-                ["Consulta de código postal", "Uruguay resuelve códigos postales sin conexión; Brasil usa ViaCEP y otros países cubiertos usan Zippopotam.us cuando hay red."],
                 ["Carpeta e idioma al instante", "Cambiar la carpeta reorganiza los archivos guardados y elegir idioma actualiza interfaz, chat y reportes PDF."]
               ]
             }
@@ -2018,7 +2009,7 @@
             en: {
               cols: ["Table", "Role", "Key details"],
               rows: [
-                ["profile", "User identity", "Single row (id = 1) for name, email, phone, residence, postal_code, links, photo_path, and documents_dir."],
+                ["profile", "User identity", "Single row (id = 1) for name, email, phone, residence, links, photo_path, and documents_dir."],
                 ["documents", "Core catalog", "Stores type (11 CHECK values), dates, workload_hours, validation fields, file_hash, file_path, and extracted_text."],
                 ["organizations", "Normalized issuers", "Deduplicated by normalized_name (accent-stripped lowercase) and referenced via organization_id."],
                 ["events", "Normalized events", "Deduplicated by normalized_name and linked to documents via event_id."],
@@ -2031,7 +2022,7 @@
             "pt-BR": {
               cols: ["Tabela", "Função", "Detalhes principais"],
               rows: [
-                ["profile", "Identidade", "Linha única (id = 1) com nome, e-mail, telefone, residência, postal_code, links, photo_path e documents_dir."],
+                ["profile", "Identidade", "Linha única (id = 1) com nome, e-mail, telefone, residência, links, photo_path e documents_dir."],
                 ["documents", "Catálogo central", "Guarda type (11 valores no CHECK), datas, workload_hours, validação, file_hash, file_path e extracted_text."],
                 ["organizations", "Emissores únicos", "Evita duplicação com normalized_name (minúsculas sem acento) via organization_id."],
                 ["events", "Eventos únicos", "Deduplicados por normalized_name e ligados ao documento via event_id."],
@@ -2044,7 +2035,7 @@
             "es-UY": {
               cols: ["Tabla", "Rol", "Detalles clave"],
               rows: [
-                ["profile", "Identidad", "Fila única (id = 1) para nombre, correo, teléfono, residencia, postal_code, enlaces, photo_path y documents_dir."],
+                ["profile", "Identidad", "Fila única (id = 1) para nombre, correo, teléfono, residencia, enlaces, photo_path y documents_dir."],
                 ["documents", "Catálogo central", "Guarda type (11 valores en CHECK), fechas, workload_hours, validación, file_hash, file_path y extracted_text."],
                 ["organizations", "Emisores", "Deduplicados por normalized_name (minúsculas sin tildes) y referenciados con organization_id."],
                 ["events", "Eventos", "Deduplicados por normalized_name y vinculados mediante event_id."],
@@ -2110,27 +2101,21 @@
               cols: ["Asset or command", "Scope", "Behavior"],
               rows: [
                 ["public/locations/countries.json & countries/", "Offline catalog", "Country, administrative division, and settlement catalog bundled inside the app (see NOTICE.txt and ODbL.txt)."],
-                ["public/locations/uruguay-postal.json", "Offline postal index", "Resolves Uruguayan postal codes offline in src/profileLocation.ts without calling an external service."],
-                ["lookup_postal_code (src-tauri/src/postal.rs)", "Online lookup", "Queries ViaCEP for Brazil (even before choosing a country) and Zippopotam.us for other covered countries, sending only country and code."],
-                ["node scripts/build-location-data.mjs", "Asset refresh script", "Rebuilds the location assets from the upstream combined catalog, city export, extracted UY.txt, and catalog license."]
+                ["node scripts/build-location-data.mjs", "Asset refresh script", "Rebuilds the location assets from the upstream combined catalog, city export, and catalog license."]
               ]
             },
             "pt-BR": {
               cols: ["Arquivo ou comando", "Escopo", "Comportamento"],
               rows: [
                 ["public/locations/countries.json e countries/", "Catálogo offline", "Lista de países, estados/departamentos e cidades empacotada no aplicativo (licença e créditos em NOTICE.txt e ODbL.txt)."],
-                ["public/locations/uruguay-postal.json", "Índice postal offline", "Resolve códigos postais do Uruguai localmente em src/profileLocation.ts sem acesso à rede."],
-                ["lookup_postal_code (src-tauri/src/postal.rs)", "Consulta online", "Consulta o ViaCEP para o Brasil (mesmo antes de escolher país) e o Zippopotam.us para demais países cobertos, enviando só país e código."],
-                ["node scripts/build-location-data.mjs", "Atualização de dados", "Regera os arquivos de localidade a partir do catálogo combinado, exportação de cidades, UY.txt extraído e licença."]
+                ["node scripts/build-location-data.mjs", "Atualização de dados", "Regera os arquivos de localidade a partir do catálogo combinado, exportação de cidades e licença."]
               ]
             },
             "es-UY": {
               cols: ["Archivo o comando", "Alcance", "Comportamiento"],
               rows: [
                 ["public/locations/countries.json y countries/", "Catálogo offline", "Listado de países, departamentos o estados y ciudades incluido en la app (créditos y licencia en NOTICE.txt y ODbL.txt)."],
-                ["public/locations/uruguay-postal.json", "Índice postal offline", "Resuelve códigos postales de Uruguay sin conexión desde src/profileLocation.ts."],
-                ["lookup_postal_code (src-tauri/src/postal.rs)", "Consulta online", "Consulta ViaCEP para Brasil (incluso antes de elegir país) y Zippopotam.us para otros países cubiertos, enviando solo país y código."],
-                ["node scripts/build-location-data.mjs", "Script de actualización", "Regenera los archivos desde el catálogo combinado, exportación de ciudades, UY.txt extraído y licencia."]
+                ["node scripts/build-location-data.mjs", "Script de actualización", "Regenera los archivos desde el catálogo combinado, exportación de ciudades y licencia."]
               ]
             }
           }

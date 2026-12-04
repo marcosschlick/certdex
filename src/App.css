@@ -17,6 +17,18 @@ body {
   color: var(--text);
 }
 
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+  border: 0;
+}
+
 .app {
   display: flex;
   min-height: 100vh;
@@ -67,26 +79,27 @@ body {
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  width: 52px;
-  height: 52px;
-  margin: 20px 8px 0;
+  width: 96px;
+  height: 96px;
+  margin: 22px auto 4px;
   overflow: hidden;
   border: 1px solid var(--glass-edge);
   border-radius: 50%;
   background: var(--glass-sheen), var(--glass-control);
-  box-shadow: var(--glass-rim);
+  box-shadow: var(--glass-rim), 0 8px 24px rgb(0 0 0 / 24%);
   color: var(--text-muted);
 }
 
 .sidebar-photo img {
+  display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
 .sidebar-photo svg {
-  width: 54%;
-  height: 54%;
+  width: 48%;
+  height: 48%;
 }
 
 .sidebar nav {
@@ -125,6 +138,18 @@ body {
 
 .app-chat .content {
   display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.page-stage {
+  width: 100%;
+  animation: page-enter 200ms var(--ease-out);
+}
+
+.app-chat .page-stage {
+  display: flex;
+  flex: 1;
   flex-direction: column;
   min-height: 0;
 }
@@ -168,6 +193,7 @@ h1 {
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
+  animation: fade-enter 160ms var(--ease-out);
 }
 
 .surface-notice {
@@ -178,17 +204,11 @@ h1 {
   border-radius: var(--radius-sm);
   background: var(--panel-fill);
   color: var(--text);
-  transition: opacity 180ms var(--ease-out);
+  animation: page-enter 180ms var(--ease-out);
 }
 
 .surface-notice[role="alert"] {
   --notice-accent: var(--red);
-}
-
-@starting-style {
-  .surface-notice {
-    opacity: 0;
-  }
 }
 
 .chat .surface-notice {
@@ -244,8 +264,7 @@ h1 {
 }
 
 .profile-fields label,
-.document-filter,
-.chat-input-label {
+.document-filter {
   display: grid;
   gap: 6px;
   min-width: 0;
@@ -271,8 +290,7 @@ h1 {
 .profile-fields textarea,
 .profile-fields select,
 .document-filter select,
-.document-filter input,
-.chat-input-label input {
+.document-filter input {
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -285,14 +303,14 @@ h1 {
   font-size: 14px;
   font-weight: 400;
   line-height: 1.4;
+  transition: border-color 160ms ease, background-color 160ms ease;
 }
 
 .profile-fields input:not([type="file"]):focus,
 .profile-fields textarea:focus,
 .profile-fields select:focus,
 .document-filter select:focus,
-.document-filter input:focus,
-.chat-input-label input:focus {
+.document-filter input:focus {
   border-color: var(--blue);
   background: var(--field-fill-hover);
 }
@@ -330,7 +348,7 @@ textarea::placeholder {
 
 .location-fields {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 16px 20px;
   min-width: 0;
   margin: 8px 0 0;
@@ -343,28 +361,6 @@ textarea::placeholder {
 .location-fields legend {
   padding: 0 10px 0 0;
   font-weight: 650;
-}
-
-.postal-lookup {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 16px;
-  align-items: end;
-}
-
-.postal-lookup label {
-  flex: 1 1 180px;
-  width: auto;
-}
-
-.postal-lookup button {
-  min-height: 38px;
-}
-
-.location-fields .postal-help {
-  margin: 0;
-  color: var(--text-muted);
-  font-size: 13px;
 }
 
 select {
@@ -434,6 +430,7 @@ select option:checked {
   font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
 }
 
 .open-pdf,
@@ -454,12 +451,8 @@ select option:checked {
   background: rgb(242 116 116 / 10%);
 }
 
-@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  :is(.sidebar nav button, .glass-cta, .glass-secondary, .open-pdf, .delete-confirm, .chat-action-open, .chat-action-reveal) {
-    transition: transform 140ms var(--ease-out);
-  }
-
-  :is(.sidebar nav button, .glass-cta, .glass-secondary, .open-pdf, .delete-confirm, .chat-action-open, .chat-action-reveal):active:not(:disabled, :focus-visible) {
+@media (prefers-reduced-motion: no-preference) {
+  :is(.sidebar nav button, .glass-cta, .glass-secondary, .open-pdf, .delete-confirm, .chat-action-open, .chat-action-reveal):active:not(:disabled) {
     transform: scale(0.97);
   }
 }
@@ -487,8 +480,7 @@ textarea:disabled {
 .document-filter input:focus-visible,
 .open-pdf:focus-visible,
 .chat-action-open:focus-visible,
-.chat-action-reveal:focus-visible,
-.chat-input-label input:focus-visible {
+.chat-action-reveal:focus-visible {
   outline: 2px solid var(--blue);
   outline-offset: 2px;
 }
@@ -513,10 +505,13 @@ textarea:disabled {
   .profile-fields textarea:hover:not(:disabled):not(:focus),
   .profile-fields select:hover:not(:disabled):not(:focus),
   .document-filter select:hover:not(:disabled):not(:focus),
-  .document-filter input:hover:not(:disabled):not(:focus),
-  .chat-input-label input:hover:not(:disabled):not(:focus) {
+  .document-filter input:hover:not(:disabled):not(:focus) {
     border-color: var(--glass-edge);
     background: var(--field-fill-hover);
+  }
+
+  .chat-form:hover:not(:has(.chat-input-label input:focus)) {
+    border-color: rgb(248 248 248 / 28%);
   }
 
   .open-pdf:hover:not(:disabled),
@@ -579,6 +574,10 @@ textarea:disabled {
 .documents-table thead tr,
 .documents-table tbody tr:not(:last-child) {
   border-bottom: 1px solid var(--glass-divider);
+}
+
+.documents-table tbody tr {
+  transition: background-color 150ms ease;
 }
 
 .documents-table th {
@@ -680,6 +679,7 @@ textarea:disabled {
 .chat-message {
   flex-shrink: 0;
   padding: 16px 18px;
+  animation: message-enter 220ms var(--ease-out);
 }
 
 .chat-message-user {
@@ -722,6 +722,19 @@ textarea:disabled {
   border: 0;
   background: transparent;
   box-shadow: inset 0 1px 0 var(--glass-divider);
+  animation: message-enter 200ms var(--ease-out) backwards;
+}
+
+.chat-result-card:nth-child(2) {
+  animation-delay: 40ms;
+}
+
+.chat-result-card:nth-child(3) {
+  animation-delay: 75ms;
+}
+
+.chat-result-card:nth-child(4) {
+  animation-delay: 105ms;
 }
 
 .chat-result-header {
@@ -765,14 +778,37 @@ textarea:disabled {
 
 .chat-form {
   display: flex;
-  align-items: end;
-  gap: 12px;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 18px;
+  border-radius: var(--radius-full);
+  transition: border-color 160ms ease, box-shadow 180ms var(--ease-out);
+}
+
+.chat-form:has(.chat-input-label input:focus) {
+  border-color: var(--blue);
+  box-shadow: var(--glass-rim), 0 0 0 1px rgb(110 168 254 / 50%), 0 12px 36px rgb(0 0 0 / 23%);
 }
 
 .chat-input-label {
+  display: flex;
   flex: 1;
-  padding: 12px 16px;
-  border-radius: var(--radius-md);
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+}
+
+.chat-input-label input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  outline: none;
 }
 
 .chat-form button {
@@ -787,6 +823,11 @@ textarea:disabled {
     top: 12px;
     height: calc(100dvh - 24px);
     padding: 20px 14px;
+  }
+
+  .sidebar-photo {
+    width: 84px;
+    height: 84px;
   }
 
   .content {
@@ -822,8 +863,8 @@ textarea:disabled {
   }
 
   .sidebar-photo {
-    width: 36px;
-    height: 36px;
+    width: 48px;
+    height: 48px;
     margin: 0;
   }
 
@@ -943,7 +984,47 @@ textarea:disabled {
   }
 
   .chat-form {
-    flex-direction: column;
-    align-items: stretch;
+    gap: 8px;
+    padding: 6px 6px 6px 14px;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes message-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+@keyframes fade-enter {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-stage,
+  .chat-message,
+  .chat-result-card,
+  .surface-notice,
+  .delete-actions {
+    animation-name: fade-enter;
+    animation-duration: 150ms;
+    animation-timing-function: ease;
+    animation-delay: 0ms;
+  }
+
+  .open-pdf,
+  .delete-confirm,
+  .chat-action-open,
+  .chat-action-reveal {
+    transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
   }
 }

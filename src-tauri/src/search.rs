@@ -353,11 +353,13 @@ pub(crate) fn sanitize_fts_query(query: &str) -> String {
         .filter(|token| {
             !matches!(
                 token.as_str(),
-                "a" | "an" | "and" | "are" | "as" | "at" | "da" | "de" | "del" | "do" | "dos"
-                    | "e" | "el" | "em" | "en" | "es" | "eu" | "for" | "from" | "have" | "i"
-                    | "in" | "is" | "la" | "las" | "los" | "me" | "meu" | "meus" | "mi"
-                    | "minha" | "mis" | "my" | "na" | "no" | "o" | "of" | "os" | "para"
-                    | "por" | "que" | "qual" | "qué" | "quais" | "se" | "su" | "tem" | "tenho"
+                "a" | "an" | "and" | "are" | "as" | "at" | "cual" | "cuales" | "cuál" | "cuáles"
+                    | "da" | "de" | "del" | "do" | "dos" | "e" | "el" | "elas" | "eles"
+                    | "ellas" | "ellos" | "em" | "en" | "es" | "esas" | "esos" | "essas"
+                    | "esses" | "eu" | "for" | "from" | "have" | "i" | "in" | "is" | "la"
+                    | "las" | "los" | "me" | "meu" | "meus" | "mi" | "minha" | "mis" | "my"
+                    | "na" | "no" | "o" | "of" | "os" | "para" | "por" | "que" | "qual"
+                    | "qué" | "quais" | "sao" | "são" | "se" | "son" | "su" | "tem" | "tenho"
                     | "tengo" | "teu" | "the" | "to" | "tu" | "um" | "uma" | "un" | "una"
                     | "você" | "what" | "which" | "with" | "y" | "yo" | "you" | "your"
             )
@@ -429,6 +431,7 @@ pub(crate) async fn search_documents(
     };
     let mut used_embeddings = false;
     if scored.is_empty()
+        && !fts_query.is_empty()
         && let Some(embed_url) = embed_url
         && sqlx::query_scalar::<_, bool>(
             "SELECT EXISTS(SELECT 1 FROM document_embeddings WHERE model = ?)",

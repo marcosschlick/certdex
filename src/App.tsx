@@ -91,13 +91,15 @@ function App() {
         </nav>
       </aside>
       <main className="content">
-        {page === "documents" ? (
-          <Documents />
-        ) : page === "chat" ? (
-          <Chat />
-        ) : (
-          <Profile onPhotoChange={() => setPhotoRevision((value) => value + 1)} />
-        )}
+        <div key={page} className="page-stage">
+          {page === "documents" ? (
+            <Documents />
+          ) : page === "chat" ? (
+            <Chat />
+          ) : (
+            <Profile onPhotoChange={() => setPhotoRevision((value) => value + 1)} />
+          )}
+        </div>
       </main>
     </div>
   );

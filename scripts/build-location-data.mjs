@@ -2,9 +2,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 
-const [catalogPath, citiesPath, uruguayPath, licensePath] = process.argv.slice(2);
-if (!catalogPath || !citiesPath || !uruguayPath || !licensePath) {
-  throw new Error("Usage: node scripts/build-location-data.mjs <locations.json.gz> <cities.json.gz> <UY.txt> <LICENSE>");
+const [catalogPath, citiesPath, licensePath] = process.argv.slice(2);
+if (!catalogPath || !citiesPath || !licensePath) {
+  throw new Error("Usage: node scripts/build-location-data.mjs <locations.json.gz> <cities.json.gz> <LICENSE>");
 }
 
 const catalog = JSON.parse(gunzipSync(readFileSync(catalogPath)));
@@ -52,16 +52,4 @@ for (const country of catalog) {
   writeJson(`countries/${country.iso2}.json`, { states, cities });
 }
 
-const postalCodes = new Map();
-const uruguayanNeighborhoods = new Map(cityRows.filter((city) => city.country_code === "UY" && city.type === "section" && citiesById.has(Number(city.parent_id)))
-  .map((city) => [`${city.state_name}:${city.name.toLowerCase()}`, citiesById.get(Number(city.parent_id)).name]));
-for (const line of readFileSync(uruguayPath, "utf8").trimEnd().split(/\r?\n/)) {
-  const [, code, locality, state] = line.split("\t");
-  if (!code || !locality || !state) continue;
-  const city = uruguayanNeighborhoods.get(`${state}:${locality.toLowerCase()}`) ?? locality;
-  if (!postalCodes.has(code)) postalCodes.set(code, []);
-  const places = postalCodes.get(code);
-  if (!places.some((place) => place.city === city && place.state === state)) places.push({ city, state });
-}
-writeJson("uruguay-postal.json", Object.fromEntries(postalCodes));
 writeFileSync(join(output, "ODbL.txt"), readFileSync(licensePath));

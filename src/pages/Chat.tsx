@@ -150,23 +150,27 @@ function Chat() {
                           {[result.organization, result.issue_date ? formatDate(result.issue_date, "") : ""].filter(Boolean).join(" · ")}
                         </p>
                       )}
-                      <p className="chat-result-path">{result.file_path}</p>
-                      <div className="chat-result-actions">
-                        <button
-                          type="button"
-                          className="chat-action-open"
-                          onClick={() => openDocument(result.id)}
-                        >
-                          {t("chat.open")}
-                        </button>
-                        <button
-                          type="button"
-                          className="chat-action-reveal"
-                          onClick={() => revealDocument(result.id)}
-                        >
-                          {t("chat.showInFolder")}
-                        </button>
-                      </div>
+                      {result.file_path && (
+                        <>
+                          <p className="chat-result-path">{result.file_path}</p>
+                          <div className="chat-result-actions">
+                            <button
+                              type="button"
+                              className="chat-action-open"
+                              onClick={() => openDocument(result.id)}
+                            >
+                              {t("chat.open")}
+                            </button>
+                            <button
+                              type="button"
+                              className="chat-action-reveal"
+                              onClick={() => revealDocument(result.id)}
+                            >
+                              {t("chat.showInFolder")}
+                            </button>
+                          </div>
+                        </>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -186,9 +190,9 @@ function Chat() {
         </p>
       )}
       {searching && <p className="surface-notice" role="status">{t("chat.searching")}</p>}
-      <form className="chat-form" onSubmit={handleSubmit}>
-        <label className="chat-input-label liquid-glass">
-          <span>{t("chat.searchLabel")}</span>
+      <form className="chat-form liquid-glass" onSubmit={handleSubmit}>
+        <label className="chat-input-label">
+          <span className="visually-hidden">{t("chat.searchLabel")}</span>
           <input
             type="text"
             value={query}

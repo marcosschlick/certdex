@@ -35,12 +35,6 @@ test("requires all basic profile fields during editing as well as setup", async 
       assert.equal(saves, 0);
       location().props.onChange({ ...location().props.value, [field]: profile[field] });
     }
-    location().props.onChange({ ...location().props.value, postal_code: " 01001-000 " });
-    location().props.onLookupChange(true);
-    assert.equal(view.find((node) => node.type === "button" && node.props.type === "submit").props.disabled, true);
-    await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
-    assert.equal(saves, 0);
-    location().props.onLookupChange(false);
     assert.equal(input("Email").props.type, "email");
     if (!setup) {
       input("Documents folder").props.onChange({ target: { value: "~/CustomCerts" } });
@@ -48,7 +42,7 @@ test("requires all basic profile fields during editing as well as setup", async 
     await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
     assert.equal(saves, 1);
     assert.equal(savedProfile.documents_dir, setup ? "" : "~/CustomCerts");
-    assert.equal(savedProfile.postal_code, "01001-000");
+    assert.equal(savedProfile.postal_code, undefined);
     assert.equal(savedProfile.city, profile.city);
     assert.equal(savedProfile.state, profile.state);
     assert.equal(savedProfile.country, profile.country);

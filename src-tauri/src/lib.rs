@@ -6,7 +6,6 @@ mod entities;
 mod managed_file;
 pub mod ollama;
 pub mod pdf;
-mod postal;
 mod profile;
 mod regex_extraction;
 mod search;
@@ -21,7 +20,6 @@ pub fn run() {
             profile::save_profile,
             profile::save_profile_photo,
             profile::get_profile_photo,
-            postal::lookup_postal_code,
             document::hash_document,
             document::document_hash_exists,
             document::store_document,
