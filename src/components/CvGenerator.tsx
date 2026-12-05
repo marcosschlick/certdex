@@ -15,7 +15,13 @@ const cvLocales: { value: Locale; labelKey: TranslationKey }[] = [
   { value: "es-UY", labelKey: "cv.localeEsUy" },
 ];
 
-export default function CvGenerator({ disabled = false }: { disabled?: boolean } = {}) {
+export default function CvGenerator({
+  disabled = false,
+  fallbackLocales = [],
+}: {
+  disabled?: boolean;
+  fallbackLocales?: readonly Locale[];
+} = {}) {
   const { locale, t, tError } = useI18n();
   const [template, setTemplate] = useState<CvTemplate>("academic");
   const [cvLocale, setCvLocale] = useState<Locale>(locale);
@@ -23,6 +29,7 @@ export default function CvGenerator({ disabled = false }: { disabled?: boolean }
   const [status, setStatus] = useState<{ key: TranslationKey; params?: Record<string, string | number> } | null>(null);
   const [error, setError] = useState<{ error: unknown; fallback: TranslationKey } | null>(null);
   const locked = disabled || generating;
+  const usesFallbackContent = fallbackLocales.includes(cvLocale);
 
   function selectTemplate(next: CvTemplate) {
     setTemplate(next);
@@ -101,6 +108,7 @@ export default function CvGenerator({ disabled = false }: { disabled?: boolean }
           <span>{generating ? t("cv.generating") : t("cv.generatePdf")}</span>
         </button>
       </div>
+      {usesFallbackContent && <p role="note" className="cv-fallback-notice">{t("cv.emptyLocaleFallback")}</p>}
       {status && <p role="status" className="surface-notice cv-feedback">{t(status.key, status.params)}</p>}
       {error && <p role="alert" className="surface-notice cv-feedback">{tError(error.error, error.fallback)}</p>}
     </section>

@@ -9,8 +9,7 @@ import {
   hasProfileChanges,
   toProfileFormData,
   toProfileSavePayload,
-  type ProfileBaseData,
-  type ProfileCvFields,
+  type ProfileApiData,
   type ProfileFormData,
 } from "../profileCv";
 
@@ -68,10 +67,10 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
 
   useEffect(() => {
     let active = true;
-    window.__TAURI__.core.invoke<ProfileBaseData & Partial<ProfileCvFields>>("get_profile")
+    window.__TAURI__.core.invoke<ProfileApiData>("get_profile")
       .then((data) => {
         if (!active) return;
-        const normalized = toProfileFormData(data);
+        const normalized = toProfileFormData(data, locale);
         setProfile(normalized);
         setSavedProfile(normalized);
       })
@@ -93,7 +92,7 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
       await window.__TAURI__.core.invoke("save_profile", { profile: payload });
       if (setup) onComplete?.();
       else {
-        const next = toProfileFormData(payload);
+        const next = toProfileFormData(payload, locale);
         setProfile(next);
         setSavedProfile(next);
         setMessage({ key: "profile.saved" });

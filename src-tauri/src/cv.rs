@@ -1,5 +1,8 @@
 use crate::document::{DocumentListItem, load_documents, open_file_in_os};
-use crate::profile::{Profile, load as load_profile, load_documents_dir};
+use crate::profile::{
+    CvContent, EducationEntry, ExperienceEntry, LanguageEntry, Profile, SkillGroup,
+    load as load_profile, load_documents_dir,
+};
 use sqlx::SqlitePool;
 use std::{
     fs,
@@ -46,14 +49,14 @@ impl CvTemplate {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum CvLocale {
+pub(crate) enum CvLocale {
     En,
     PtBr,
     EsUy,
 }
 
 impl CvLocale {
-    fn parse(value: &str) -> Result<Self, String> {
+    pub(crate) fn parse(value: &str) -> Result<Self, String> {
         match value.trim() {
             "en" => Ok(Self::En),
             "pt-BR" => Ok(Self::PtBr),
@@ -77,6 +80,35 @@ impl CvLocale {
             Self::EsUy => "spanish",
         }
     }
+
+    pub(crate) fn english_name(self) -> &'static str {
+        match self {
+            Self::En => "English",
+            Self::PtBr => "Brazilian Portuguese",
+            Self::EsUy => "Uruguayan Spanish",
+        }
+    }
+}
+
+pub(crate) fn resolve_cv_content(profile: &Profile, locale: CvLocale) -> CvContent {
+    let localized = profile.cv_translations.for_locale(locale);
+    if !localized.is_empty() {
+        return localized.clone();
+    }
+    let primary = profile.primary_cv_content();
+    if !primary.is_empty() {
+        return primary;
+    }
+    for candidate in [
+        &profile.cv_translations.pt_br,
+        &profile.cv_translations.en,
+        &profile.cv_translations.es_uy,
+    ] {
+        if !candidate.is_empty() {
+            return candidate.clone();
+        }
+    }
+    CvContent::default()
 }
 
 fn escape_latex(text: &str) -> String {
@@ -250,7 +282,7 @@ fn push_section(sections: &mut Vec<String>, title_macro: &str, body: String) {
     }
 }
 
-fn render_header(template: CvTemplate, profile: &Profile) -> String {
+fn render_header(template: CvTemplate, profile: &Profile, headline: &str) -> String {
     let location = join_non_empty(
         [
             profile.city.as_str(),
@@ -296,7 +328,7 @@ fn render_header(template: CvTemplate, profile: &Profile) -> String {
     format!(
         "\\resumeheader\n    {{{}}}\n    {{{}}}\n    {{{}}}",
         inline_text(&profile.name),
-        inline_text(&profile.headline),
+        inline_text(headline),
         contacts
     )
 }
@@ -433,9 +465,8 @@ fn render_resume_entry(title: &str, subtitle: &str, period: &str) -> String {
     )
 }
 
-fn render_education(template: CvTemplate, profile: &Profile) -> String {
-    profile
-        .education
+fn render_education(template: CvTemplate, education: &[EducationEntry]) -> String {
+    education
         .iter()
         .filter_map(|entry| {
             let degree = collapse_whitespace(&entry.degree);
@@ -490,9 +521,12 @@ fn render_education(template: CvTemplate, profile: &Profile) -> String {
         .join("\n\n")
 }
 
-fn render_experience(profile: &Profile, extra_docs: &[&DocumentListItem], locale: CvLocale) -> String {
-    let mut blocks: Vec<String> = profile
-        .experience
+fn render_experience(
+    experience: &[ExperienceEntry],
+    extra_docs: &[&DocumentListItem],
+    locale: CvLocale,
+) -> String {
+    let mut blocks: Vec<String> = experience
         .iter()
         .filter_map(|entry| {
             let role = collapse_whitespace(&entry.role);
@@ -744,9 +778,8 @@ fn render_certifications(documents: &[&DocumentListItem], locale: CvLocale) -> S
         .join("\n\n")
 }
 
-fn render_skills(profile: &Profile) -> String {
-    profile
-        .skills
+fn render_skills(skills: &[SkillGroup]) -> String {
+    skills
         .iter()
         .filter_map(|group| {
             let category = collapse_whitespace(&group.category);
@@ -772,9 +805,8 @@ fn render_skills(profile: &Profile) -> String {
         .join(" \\\\\n")
 }
 
-fn render_languages(profile: &Profile) -> String {
-    profile
-        .languages
+fn render_languages(languages: &[LanguageEntry]) -> String {
+    languages
         .iter()
         .filter_map(|entry| {
             let language = collapse_whitespace(&entry.language);
@@ -804,7 +836,8 @@ fn render_content_tex(
     profile: &Profile,
     documents: &[DocumentListItem],
 ) -> String {
-    let mut parts = vec![render_header(template, profile)];
+    let content = resolve_cv_content(profile, locale);
+    let mut parts = vec![render_header(template, profile, &content.headline)];
     let projects = sorted_documents_by_types(documents, &["project"]);
     let awards = sorted_documents_by_types(documents, &["award"]);
 
@@ -813,18 +846,18 @@ fn render_content_tex(
             push_section(
                 &mut parts,
                 "academicprofiletitle",
-                escape_paragraphs(&profile.academic_summary),
+                escape_paragraphs(&content.academic_summary),
             );
             push_section(
                 &mut parts,
                 "academiceducationtitle",
-                render_education(template, profile),
+                render_education(template, &content.education),
             );
             let monitoring = sorted_documents_by_types(documents, &["monitoring"]);
             push_section(
                 &mut parts,
                 "researchexperiencetitle",
-                render_experience(profile, &monitoring, locale),
+                render_experience(&content.experience, &monitoring, locale),
             );
             push_section(
                 &mut parts,
@@ -845,32 +878,32 @@ fn render_content_tex(
                 "scholarshipsawardstitle",
                 render_awards(&awards, locale),
             );
-            push_section(&mut parts, "researchskillstitle", render_skills(profile));
-            push_section(&mut parts, "languagestitle", render_languages(profile));
+            push_section(&mut parts, "researchskillstitle", render_skills(&content.skills));
+            push_section(&mut parts, "languagestitle", render_languages(&content.languages));
         }
         CvTemplate::Professional => {
             push_section(
                 &mut parts,
                 "summarytitle",
-                escape_paragraphs(&profile.professional_summary),
+                escape_paragraphs(&content.professional_summary),
             );
             push_section(
                 &mut parts,
                 "educationtitle",
-                render_education(template, profile),
+                render_education(template, &content.education),
             );
             let internships = sorted_documents_by_types(documents, &["internship"]);
             push_section(
                 &mut parts,
                 "experiencetitle",
-                render_experience(profile, &internships, locale),
+                render_experience(&content.experience, &internships, locale),
             );
             push_section(
                 &mut parts,
                 "projectstitle",
                 render_projects(&projects, locale),
             );
-            push_section(&mut parts, "skillstitle", render_skills(profile));
+            push_section(&mut parts, "skillstitle", render_skills(&content.skills));
             let certifications =
                 sorted_documents_by_types(documents, &["certificate", "course"]);
             push_section(
@@ -879,7 +912,7 @@ fn render_content_tex(
                 render_certifications(&certifications, locale),
             );
             let mut additional_blocks = Vec::new();
-            let info = escape_paragraphs(&profile.additional_info);
+            let info = escape_paragraphs(&content.additional_info);
             if !info.is_empty() {
                 additional_blocks.push(info);
             }
@@ -892,7 +925,7 @@ fn render_content_tex(
                 "additionalinfotitle",
                 additional_blocks.join("\n\n"),
             );
-            push_section(&mut parts, "languagestitle", render_languages(profile));
+            push_section(&mut parts, "languagestitle", render_languages(&content.languages));
         }
     }
 
@@ -1019,7 +1052,9 @@ pub(crate) async fn generate_cv_pdf(
 mod tests {
     use super::*;
     use crate::document::PersonInput;
-    use crate::profile::{EducationEntry, ExperienceEntry, LanguageEntry, SkillGroup};
+    use crate::profile::{
+        CvTranslations, EducationEntry, ExperienceEntry, LanguageEntry, SkillGroup,
+    };
 
     fn sample_profile() -> Profile {
         Profile {
@@ -1076,6 +1111,7 @@ mod tests {
                     proficiency: "Fluent".into(),
                 },
             ],
+            cv_translations: CvTranslations::default(),
         }
     }
 
@@ -1443,5 +1479,105 @@ mod tests {
 
             fs::remove_dir_all(&root).unwrap();
         }
+    }
+
+    #[test]
+    fn resolves_locale_specific_cv_content_and_falls_back_when_empty() {
+        let mut profile = Profile {
+            name: "Ada Lovelace".into(),
+            headline: "Primary Headline".into(),
+            professional_summary: "Primary professional summary".into(),
+            academic_summary: "Primary academic summary".into(),
+            additional_info: "Primary additional info".into(),
+            education: vec![EducationEntry {
+                degree: "Primary Degree".into(),
+                institution: "Primary University".into(),
+                location: "Pelotas".into(),
+                period: "2022".into(),
+                details: String::new(),
+            }],
+            experience: vec![ExperienceEntry {
+                role: "Primary Role".into(),
+                organization: "Primary Lab".into(),
+                period: "2024".into(),
+                highlights: vec!["Primary highlight".into()],
+            }],
+            skills: vec![SkillGroup {
+                category: "Primary Skills".into(),
+                items: vec!["Rust".into()],
+            }],
+            languages: vec![LanguageEntry {
+                language: "Portuguese".into(),
+                proficiency: "Native".into(),
+            }],
+            cv_translations: CvTranslations {
+                pt_br: CvContent {
+                    headline: "Engenheira de Software".into(),
+                    professional_summary: "Resumo em português".into(),
+                    academic_summary: "Pesquisadora em sistemas locais".into(),
+                    additional_info: "Mentora de código aberto".into(),
+                    education: vec![EducationEntry {
+                        degree: "Tecnologia em ADS".into(),
+                        institution: "IFSul".into(),
+                        location: "Pelotas".into(),
+                        period: "2022".into(),
+                        details: String::new(),
+                    }],
+                    experience: Vec::new(),
+                    skills: Vec::new(),
+                    languages: Vec::new(),
+                },
+                en: CvContent {
+                    headline: "  ".into(),
+                    professional_summary: String::new(),
+                    academic_summary: String::new(),
+                    additional_info: String::new(),
+                    education: vec![EducationEntry::default()],
+                    experience: vec![ExperienceEntry {
+                        role: " ".into(),
+                        organization: String::new(),
+                        period: String::new(),
+                        highlights: vec!["   ".into()],
+                    }],
+                    skills: Vec::new(),
+                    languages: Vec::new(),
+                },
+                es_uy: CvContent {
+                    headline: "Ingeniera de Software".into(),
+                    professional_summary: "Resumen en español".into(),
+                    ..CvContent::default()
+                },
+            },
+            ..Profile::default()
+        };
+
+        let pt_content = render_content_tex(CvTemplate::Academic, CvLocale::PtBr, &profile, &[]);
+        assert!(pt_content.contains("Engenheira de Software"));
+        assert!(pt_content.contains("Pesquisadora em sistemas locais"));
+        assert!(pt_content.contains("Tecnologia em ADS"));
+        assert!(!pt_content.contains("Primary Headline"));
+
+        let es_content = render_content_tex(CvTemplate::Professional, CvLocale::EsUy, &profile, &[]);
+        assert!(es_content.contains("Ingeniera de Software"));
+        assert!(es_content.contains("Resumen en español"));
+        assert!(!es_content.contains("Primary professional summary"));
+
+        let en_fallback = render_content_tex(CvTemplate::Professional, CvLocale::En, &profile, &[]);
+        assert!(en_fallback.contains("Primary Headline"));
+        assert!(en_fallback.contains("Primary professional summary"));
+        assert!(en_fallback.contains("Primary Degree"));
+        assert!(en_fallback.contains("Primary Role"));
+
+        profile.headline.clear();
+        profile.professional_summary.clear();
+        profile.academic_summary.clear();
+        profile.additional_info.clear();
+        profile.education.clear();
+        profile.experience.clear();
+        profile.skills.clear();
+        profile.languages.clear();
+
+        let en_cross_locale_fallback = resolve_cv_content(&profile, CvLocale::En);
+        assert_eq!(en_cross_locale_fallback.headline, "Engenheira de Software");
     }
 }

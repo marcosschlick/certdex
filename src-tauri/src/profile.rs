@@ -8,7 +8,7 @@ use std::{
 };
 use tauri::{Manager, State};
 
-#[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub(crate) struct EducationEntry {
     pub(crate) degree: String,
@@ -18,7 +18,17 @@ pub(crate) struct EducationEntry {
     pub(crate) details: String,
 }
 
-#[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
+impl EducationEntry {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.degree.trim().is_empty()
+            && self.institution.trim().is_empty()
+            && self.location.trim().is_empty()
+            && self.period.trim().is_empty()
+            && self.details.trim().is_empty()
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub(crate) struct ExperienceEntry {
     pub(crate) role: String,
@@ -27,18 +37,85 @@ pub(crate) struct ExperienceEntry {
     pub(crate) highlights: Vec<String>,
 }
 
-#[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
+impl ExperienceEntry {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.role.trim().is_empty()
+            && self.organization.trim().is_empty()
+            && self.period.trim().is_empty()
+            && !self.highlights.iter().any(|item| !item.trim().is_empty())
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub(crate) struct SkillGroup {
     pub(crate) category: String,
     pub(crate) items: Vec<String>,
 }
 
-#[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
+impl SkillGroup {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.category.trim().is_empty() && !self.items.iter().any(|item| !item.trim().is_empty())
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub(crate) struct LanguageEntry {
     pub(crate) language: String,
     pub(crate) proficiency: String,
+}
+
+impl LanguageEntry {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.language.trim().is_empty() && self.proficiency.trim().is_empty()
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub(crate) struct CvContent {
+    pub(crate) headline: String,
+    pub(crate) professional_summary: String,
+    pub(crate) academic_summary: String,
+    pub(crate) additional_info: String,
+    pub(crate) education: Vec<EducationEntry>,
+    pub(crate) experience: Vec<ExperienceEntry>,
+    pub(crate) skills: Vec<SkillGroup>,
+    pub(crate) languages: Vec<LanguageEntry>,
+}
+
+impl CvContent {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.headline.trim().is_empty()
+            && self.professional_summary.trim().is_empty()
+            && self.academic_summary.trim().is_empty()
+            && self.additional_info.trim().is_empty()
+            && self.education.iter().all(EducationEntry::is_empty)
+            && self.experience.iter().all(ExperienceEntry::is_empty)
+            && self.skills.iter().all(SkillGroup::is_empty)
+            && self.languages.iter().all(LanguageEntry::is_empty)
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub(crate) struct CvTranslations {
+    pub(crate) en: CvContent,
+    #[serde(rename = "pt-BR")]
+    pub(crate) pt_br: CvContent,
+    #[serde(rename = "es-UY")]
+    pub(crate) es_uy: CvContent,
+}
+
+impl CvTranslations {
+    pub(crate) fn for_locale(&self, locale: crate::cv::CvLocale) -> &CvContent {
+        match locale {
+            crate::cv::CvLocale::En => &self.en,
+            crate::cv::CvLocale::PtBr => &self.pt_br,
+            crate::cv::CvLocale::EsUy => &self.es_uy,
+        }
+    }
 }
 
 #[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
@@ -71,6 +148,23 @@ pub(crate) struct Profile {
     pub(crate) skills: Vec<SkillGroup>,
     #[serde(default)]
     pub(crate) languages: Vec<LanguageEntry>,
+    #[serde(default)]
+    pub(crate) cv_translations: CvTranslations,
+}
+
+impl Profile {
+    pub(crate) fn primary_cv_content(&self) -> CvContent {
+        CvContent {
+            headline: self.headline.clone(),
+            professional_summary: self.professional_summary.clone(),
+            academic_summary: self.academic_summary.clone(),
+            additional_info: self.additional_info.clone(),
+            education: self.education.clone(),
+            experience: self.experience.clone(),
+            skills: self.skills.clone(),
+            languages: self.languages.clone(),
+        }
+    }
 }
 
 #[derive(FromRow)]
@@ -95,6 +189,7 @@ struct ProfileRow {
     experience: String,
     skills: String,
     languages: String,
+    cv_translations: String,
 }
 
 fn parse_json_list<T: DeserializeOwned>(raw: &str) -> Vec<T> {
@@ -107,6 +202,18 @@ fn parse_json_list<T: DeserializeOwned>(raw: &str) -> Vec<T> {
 
 fn serialize_json_list<T: Serialize>(items: &[T]) -> Result<String, String> {
     serde_json::to_string(items).map_err(|_| "database.error".to_string())
+}
+
+fn parse_cv_translations(raw: &str) -> CvTranslations {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return CvTranslations::default();
+    }
+    serde_json::from_str(trimmed).unwrap_or_default()
+}
+
+fn serialize_cv_translations(translations: &CvTranslations) -> Result<String, String> {
+    serde_json::to_string(translations).map_err(|_| "database.error".to_string())
 }
 
 impl From<ProfileRow> for Profile {
@@ -132,6 +239,7 @@ impl From<ProfileRow> for Profile {
             experience: parse_json_list(&row.experience),
             skills: parse_json_list(&row.skills),
             languages: parse_json_list(&row.languages),
+            cv_translations: parse_cv_translations(&row.cv_translations),
         }
     }
 }
@@ -180,7 +288,8 @@ pub(crate) async fn load(pool: &SqlitePool) -> Result<Profile, sqlx::Error> {
             COALESCE(education, '') AS education,
             COALESCE(experience, '') AS experience,
             COALESCE(skills, '') AS skills,
-            COALESCE(languages, '') AS languages
+            COALESCE(languages, '') AS languages,
+            COALESCE(cv_translations, '') AS cv_translations
         FROM profile WHERE id = 1",
     )
     .fetch_optional(pool)
@@ -208,13 +317,14 @@ async fn save(pool: &SqlitePool, home: &Path, profile: &Profile) -> Result<(), S
     let experience = serialize_json_list(&profile.experience)?;
     let skills = serialize_json_list(&profile.skills)?;
     let languages = serialize_json_list(&profile.languages)?;
+    let cv_translations = serialize_cv_translations(&profile.cv_translations)?;
     sqlx::query(
         "INSERT INTO profile (
             id, name, email, phone, city, state, country, github, linkedin, orcid, website,
             professional_summary, academic_summary, documents_dir, headline, google_scholar,
-            additional_info, education, experience, skills, languages
+            additional_info, education, experience, skills, languages, cv_translations
         )
-        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET name = excluded.name, email = excluded.email,
             phone = excluded.phone, city = excluded.city, state = excluded.state,
             country = excluded.country, github = excluded.github, linkedin = excluded.linkedin,
@@ -224,7 +334,8 @@ async fn save(pool: &SqlitePool, home: &Path, profile: &Profile) -> Result<(), S
             documents_dir = excluded.documents_dir, headline = excluded.headline,
             google_scholar = excluded.google_scholar, additional_info = excluded.additional_info,
             education = excluded.education, experience = excluded.experience,
-            skills = excluded.skills, languages = excluded.languages",
+            skills = excluded.skills, languages = excluded.languages,
+            cv_translations = excluded.cv_translations",
     )
     .bind(&profile.name)
     .bind(&profile.email)
@@ -246,6 +357,7 @@ async fn save(pool: &SqlitePool, home: &Path, profile: &Profile) -> Result<(), S
     .bind(&experience)
     .bind(&skills)
     .bind(&languages)
+    .bind(&cv_translations)
     .execute(pool)
     .await.map_err(|_| "database.error".to_string())?;
     Ok(())
@@ -507,6 +619,7 @@ mod tests {
                     language: "Portuguese".into(),
                     proficiency: "Native".into(),
                 }],
+                cv_translations: CvTranslations::default(),
             };
             save(&pool, &home, &profile).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), profile);
@@ -820,6 +933,128 @@ mod tests {
 
             save(&pool, &std::env::temp_dir(), &updated).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), updated);
+        });
+    }
+
+    #[test]
+    fn migrates_existing_cv_columns_without_loss_and_persists_cv_translations() {
+        tauri::async_runtime::block_on(async {
+            let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+            sqlx::query(
+                "CREATE TABLE profile (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    name TEXT,
+                    email TEXT,
+                    phone TEXT,
+                    city TEXT,
+                    state TEXT,
+                    country TEXT,
+                    github TEXT,
+                    linkedin TEXT,
+                    orcid TEXT,
+                    website TEXT,
+                    professional_summary TEXT,
+                    academic_summary TEXT,
+                    photo_path TEXT,
+                    documents_dir TEXT,
+                    headline TEXT,
+                    google_scholar TEXT,
+                    additional_info TEXT,
+                    education TEXT,
+                    experience TEXT,
+                    skills TEXT,
+                    languages TEXT
+                )",
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+            sqlx::query(
+                "INSERT INTO profile (
+                    id, name, email, phone, city, state, country,
+                    headline, professional_summary, academic_summary, additional_info,
+                    education, experience, skills, languages
+                ) VALUES (
+                    1, 'Ada', 'ada@example.com', '555', 'Pelotas', 'RS', 'Brazil',
+                    'Engenheira de Software', 'Resumo profissional', 'Resumo acadêmico', 'Info extra',
+                    '[{\"degree\":\"ADS\",\"institution\":\"IFSul\",\"location\":\"Pelotas\",\"period\":\"2022\",\"details\":\"TCC\"}]',
+                    '[{\"role\":\"Dev\",\"organization\":\"Lab\",\"period\":\"2024\",\"highlights\":[\"Sistema local\"]}]',
+                    '[{\"category\":\"Linguagens\",\"items\":[\"Rust\"]}]',
+                    '[{\"language\":\"Português\",\"proficiency\":\"Nativo\"}]'
+                )",
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+
+            crate::database::create_tables(&pool).await.unwrap();
+            let mut loaded = load(&pool).await.unwrap();
+            assert_eq!(loaded.headline, "Engenheira de Software");
+            assert_eq!(loaded.professional_summary, "Resumo profissional");
+            assert_eq!(loaded.academic_summary, "Resumo acadêmico");
+            assert_eq!(loaded.additional_info, "Info extra");
+            assert_eq!(loaded.education.len(), 1);
+            assert_eq!(loaded.experience.len(), 1);
+            assert_eq!(loaded.skills.len(), 1);
+            assert_eq!(loaded.languages.len(), 1);
+            assert_eq!(loaded.cv_translations, CvTranslations::default());
+
+            sqlx::query("UPDATE profile SET cv_translations = '{invalid-json' WHERE id = 1")
+                .execute(&pool)
+                .await
+                .unwrap();
+            assert_eq!(load(&pool).await.unwrap().cv_translations, CvTranslations::default());
+
+            loaded.cv_translations = CvTranslations {
+                pt_br: CvContent {
+                    headline: "Engenheira de Software".into(),
+                    professional_summary: "Resumo em português".into(),
+                    academic_summary: String::new(),
+                    additional_info: String::new(),
+                    education: vec![EducationEntry {
+                        degree: "Tecnólogo em ADS".into(),
+                        institution: "IFSul".into(),
+                        location: "Pelotas".into(),
+                        period: "2022 - 2026".into(),
+                        details: String::new(),
+                    }],
+                    experience: Vec::new(),
+                    skills: Vec::new(),
+                    languages: Vec::new(),
+                },
+                en: CvContent {
+                    headline: "Software Engineer".into(),
+                    professional_summary: "English summary".into(),
+                    academic_summary: "Academic summary".into(),
+                    additional_info: "Open source".into(),
+                    education: Vec::new(),
+                    experience: vec![ExperienceEntry {
+                        role: "Researcher".into(),
+                        organization: "IFSul".into(),
+                        period: "2024".into(),
+                        highlights: vec!["Built search".into()],
+                    }],
+                    skills: vec![SkillGroup {
+                        category: "Backend".into(),
+                        items: vec!["Rust".into()],
+                    }],
+                    languages: vec![LanguageEntry {
+                        language: "English".into(),
+                        proficiency: "Fluent".into(),
+                    }],
+                },
+                es_uy: CvContent {
+                    headline: "Ingeniera de Software".into(),
+                    ..CvContent::default()
+                },
+            };
+
+            save(&pool, &std::env::temp_dir(), &loaded).await.unwrap();
+            let reloaded = load(&pool).await.unwrap();
+            assert_eq!(reloaded, loaded);
+            assert_eq!(reloaded.cv_translations.pt_br.headline, "Engenheira de Software");
+            assert_eq!(reloaded.cv_translations.en.headline, "Software Engineer");
+            assert_eq!(reloaded.cv_translations.es_uy.headline, "Ingeniera de Software");
         });
     }
 }

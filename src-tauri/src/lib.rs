@@ -31,6 +31,7 @@ pub fn run() {
             pdf::read_selected_document,
             ollama::check_ollama,
             ollama::analyze_pdf_text,
+            ollama::translate_cv_content,
             document::open_document,
             document::reveal_document,
             document::save_report_pdf,

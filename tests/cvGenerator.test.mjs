@@ -163,3 +163,32 @@ test("disables CV controls when parent form is saving without triggering generat
   await generateButton.props.onClick();
   assert.equal(invocations, 0);
 });
+
+test("displays a discrete fallback notice only when the selected CV language has empty content", () => {
+  for (const [locale, expectedNotice] of [
+    ["en", "This language has no saved content yet. The PDF will use your primary resume content as a fallback."],
+    ["pt-BR", "Este idioma ainda não tem conteúdo salvo. O PDF usará o conteúdo principal do currículo como fallback."],
+    ["es-UY", "Este idioma todavía no tiene contenido guardado. El PDF usará el contenido principal del currículum como respaldo."],
+  ]) {
+    const view = createComponent(
+      "components/CvGenerator.tsx",
+      () => Promise.resolve("/tmp/cv.pdf"),
+      false,
+      { fallbackLocales: ["en", "es-UY"] },
+      { navigator: { languages: [locale] } },
+    );
+
+    const buttonByText = (text) => view.find((node) => node.type === "button" && labelText(node) === text);
+    const notice = () => view.find((node) => node.type === "p" && node.props.role === "note");
+
+    if (locale === "pt-BR") {
+      assert.equal(notice(), undefined);
+      buttonByText("Inglês").props.onClick();
+      assert.equal(notice().props.children, expectedNotice);
+      buttonByText("Português").props.onClick();
+      assert.equal(notice(), undefined);
+    } else {
+      assert.equal(notice().props.children, expectedNotice);
+    }
+  }
+});

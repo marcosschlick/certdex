@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyCvTranslationsToTopLevel,
+  emptyCvContentForm,
   emptyEducationEntry,
   emptyExperienceEntry,
   emptyLanguageEntry,
   emptySkillGroup,
+  getCvFallbackLocales,
   hasProfileChanges,
   hasResumeChanges,
   parseCommaList,
@@ -13,6 +16,7 @@ import {
   toProfileCvPayload,
   toProfileFormData,
   toProfileSavePayload,
+  updateProfileLocaleCv,
 } from "../src/profileCv.ts";
 import { createComponent } from "./componentHarness.mjs";
 
@@ -204,4 +208,43 @@ test("detects profile and resume changes independently without cross-triggering"
 
   const saved = toProfileSavePayload(skillsChanged);
   assert.deepEqual(saved.skills, [{ category: "Core", items: ["Rust", "TypeScript"] }]);
+});
+
+test("seeds legacy CV content into fallback locale, tracks per-locale changes, and identifies fallback locales", () => {
+  const seeded = toProfileFormData({
+    name: "Ada",
+    email: "ada@example.com",
+    phone: "123",
+    city: "Pelotas",
+    state: "RS",
+    country: "Brazil",
+    github: "",
+    linkedin: "",
+    orcid: "",
+    website: "",
+    professional_summary: "Resumo legado",
+    academic_summary: "",
+    documents_dir: "",
+    headline: "Engenheira",
+  }, "pt-BR");
+
+  assert.equal(seeded.cv_translations["pt-BR"].headline, "Engenheira");
+  assert.equal(seeded.cv_translations["pt-BR"].professional_summary, "Resumo legado");
+  assert.equal(seeded.cv_translations.en.headline, "");
+  assert.deepEqual(getCvFallbackLocales(seeded), ["en", "es-UY"]);
+
+  const editedEn = updateProfileLocaleCv(
+    seeded,
+    "en",
+    { ...emptyCvContentForm(), headline: "Engineer", professional_summary: "Legacy summary" },
+    "pt-BR",
+  );
+  assert.equal(hasResumeChanges(editedEn, seeded), true);
+  assert.equal(editedEn.headline, "Engenheira");
+  assert.deepEqual(getCvFallbackLocales(editedEn), ["es-UY"]);
+
+  const synced = applyCvTranslationsToTopLevel(editedEn, "en");
+  assert.equal(synced.headline, "Engineer");
+  assert.equal(toProfileSavePayload(synced).cv_translations.en.headline, "Engineer");
+  assert.equal(toProfileSavePayload(synced).cv_translations["pt-BR"].headline, "Engenheira");
 });

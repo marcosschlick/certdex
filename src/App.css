@@ -658,6 +658,42 @@ select option:checked {
   margin-top: 12px;
 }
 
+.cv-fallback-notice {
+  margin: 12px 0 0;
+  padding: 9px 12px;
+  border: 1px solid color-mix(in srgb, var(--purple) 34%, transparent);
+  border-radius: var(--radius-sm);
+  background: var(--panel-fill);
+  color: var(--text-muted);
+  font-size: 13px;
+  animation: page-enter 180ms var(--ease-out);
+}
+
+.resume-locale-bar {
+  margin-bottom: 20px;
+  padding: 16px 20px;
+}
+
+.resume-locale-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px 16px;
+}
+
+.resume-translate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.resume-translate-button {
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
 .profile-actions [role="status"],
 .profile-actions [role="alert"] {
   margin: 0;
@@ -1260,6 +1296,15 @@ textarea:disabled {
     align-items: stretch;
   }
 
+  .resume-locale-bar {
+    padding: 14px 16px;
+  }
+
+  .resume-locale-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
   .cv-segmented {
     width: 100%;
   }
@@ -1346,6 +1391,7 @@ textarea:disabled {
   .chat-message,
   .chat-result-card,
   .surface-notice,
+  .cv-fallback-notice,
   .delete-actions,
   :is([role="dialog"], [role="menu"]) {
     animation-name: fade-enter;

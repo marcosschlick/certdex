@@ -127,6 +127,46 @@ test("edits resume fields and CV lists, normalizes payload, and preserves profil
     languages: [
       { language: "Portuguese", proficiency: "Native" },
     ],
+    cv_translations: {
+      en: {
+        headline: "Software Engineer | Researcher",
+        professional_summary: "Builds local-first tools.",
+        academic_summary: "Researches document indexing.",
+        additional_info: "Open source contributor",
+        education: [
+          { degree: "B.S. in Systems Analysis", institution: "IFSul", location: "Pelotas", period: "2022 - 2026", details: "" },
+        ],
+        experience: [
+          { role: "Researcher", organization: "IFSul Lab", period: "2024 - 2026", highlights: ["Built PDF pipeline", "Integrated local LLM"] },
+        ],
+        skills: [
+          { category: "Languages", items: ["Rust", "TypeScript"] },
+        ],
+        languages: [
+          { language: "Portuguese", proficiency: "Native" },
+        ],
+      },
+      "pt-BR": {
+        headline: "",
+        professional_summary: "",
+        academic_summary: "",
+        additional_info: "",
+        education: [],
+        experience: [],
+        skills: [],
+        languages: [],
+      },
+      "es-UY": {
+        headline: "",
+        professional_summary: "",
+        academic_summary: "",
+        additional_info: "",
+        education: [],
+        experience: [],
+        skills: [],
+        languages: [],
+      },
+    },
   });
   assert.equal("highlightsText" in savedProfile.experience[0], false);
   assert.equal("itemsText" in savedProfile.skills[0], false);
@@ -177,4 +217,135 @@ test("shows sticky save bar only when resume has unsaved changes and retains it 
   await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
   assert.equal(stickyBar(), undefined);
   assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Resume saved.");
+});
+
+test("edits language tabs independently, translates via Ollama into editable fields before saving, and passes fallback locales", async () => {
+  const calls = [];
+  let savedProfile;
+  let resolveTranslation;
+  let translationCalls = 0;
+
+  const view = createComponent("Resume", (command, args) => {
+    calls.push({ command, args });
+    if (command === "get_profile") {
+      return Promise.resolve({
+        ...baseProfile,
+        cv_translations: {
+          "pt-BR": {
+            headline: "Engenheira de Software",
+            professional_summary: "Construindo ferramentas locais.",
+            academic_summary: "",
+            additional_info: "",
+            education: [{ degree: "ADS", institution: "IFSul", location: "Pelotas", period: "2022 - 2026", details: "" }],
+            experience: [],
+            skills: [{ category: "Linguagens", items: ["Rust"] }],
+            languages: [{ language: "Português", proficiency: "Nativo" }],
+          },
+          en: {
+            headline: "",
+            professional_summary: "",
+            academic_summary: "",
+            additional_info: "",
+            education: [],
+            experience: [],
+            skills: [],
+            languages: [],
+          },
+          "es-UY": {
+            headline: "",
+            professional_summary: "",
+            academic_summary: "",
+            additional_info: "",
+            education: [],
+            experience: [],
+            skills: [],
+            languages: [],
+          },
+        },
+      });
+    }
+    if (command === "translate_cv_content") {
+      translationCalls += 1;
+      if (translationCalls === 1) {
+        return new Promise((resolve) => {
+          resolveTranslation = resolve;
+        });
+      }
+      return Promise.reject("ollama.model_missing");
+    }
+    if (command === "save_profile") {
+      savedProfile = args.profile;
+      return Promise.resolve();
+    }
+    throw new Error(command);
+  }, true, {}, { navigator: { languages: ["pt-BR"] } });
+
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  const tabButton = (label) => view.find((node) => node.type === "button" && node.props.role === "tab" && node.props.children === label);
+  const buttonText = (node) => Array.isArray(node.props.children)
+    ? node.props.children.map((child) => (typeof child === "string" ? child : child?.props?.children ?? "")).join("")
+    : node.props.children;
+  const buttonByText = (text) => view.find((node) => node.type === "button" && buttonText(node) === text);
+  const field = (label) => view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === label).props.children[1];
+  const cvGen = () => view.find((node) => node.type?.name === "CvGenerator");
+
+  assert.equal(tabButton("Português").props["aria-selected"], true);
+  assert.equal(field("Título profissional").props.value, "Engenheira de Software");
+  assert.deepEqual(JSON.parse(JSON.stringify(cvGen().props.fallbackLocales)), ["en", "es-UY"]);
+  assert.equal(buttonByText("Traduzir com IA").props.disabled, true);
+
+  tabButton("English").props.onClick();
+  assert.equal(tabButton("English").props["aria-selected"], true);
+  assert.equal(field("Título profissional").props.value, "");
+
+  const translateBtn = buttonByText("Traduzir com IA a partir de Português");
+  assert.equal(translateBtn.props.disabled, false);
+
+  const pending = translateBtn.props.onClick();
+  const loadingBtn = buttonByText("Traduzindo…");
+  assert.ok(loadingBtn);
+  assert.equal(loadingBtn.props.disabled, true);
+  assert.equal(cvGen().props.disabled, true);
+
+  resolveTranslation({
+    headline: "Software Engineer",
+    professional_summary: "Building local-first tools.",
+    academic_summary: "",
+    additional_info: "",
+    education: [{ degree: "B.S. in Systems Analysis", institution: "IFSul", location: "Pelotas", period: "2022 - 2026", details: "" }],
+    experience: [],
+    skills: [{ category: "Languages", items: ["Rust"] }],
+    languages: [{ language: "Portuguese", proficiency: "Native" }],
+  });
+  await pending;
+
+  assert.equal(savedProfile, undefined);
+  assert.equal(field("Título profissional").props.value, "Software Engineer");
+  assert.equal(field("Resumo profissional").props.value, "Building local-first tools.");
+  assert.deepEqual(JSON.parse(JSON.stringify(cvGen().props.fallbackLocales)), ["es-UY"]);
+  assert.ok(view.find((node) => node.type === "span" && node.props.className === "sticky-save-label"));
+  assert.equal(
+    view.find((node) => node.type === "p" && node.props.role === "status" && node.props.children === "Conteúdo traduzido. Revise os campos antes de salvar as alterações.").props.children,
+    "Conteúdo traduzido. Revise os campos antes de salvar as alterações.",
+  );
+
+  field("Título profissional").props.onChange({ target: { value: "Senior Software Engineer" } });
+  tabButton("Español").props.onClick();
+  await buttonByText("Traduzir com IA a partir de Português").props.onClick();
+  assert.equal(
+    view.find((node) => node.type === "p" && node.props.role === "alert").props.children,
+    "O modelo qwen3:1.7b não está instalado no Ollama.",
+  );
+
+  field("Título profissional").props.onChange({ target: { value: "Ingeniera de Software" } });
+  assert.deepEqual(JSON.parse(JSON.stringify(cvGen().props.fallbackLocales)), []);
+
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+  assert.equal(savedProfile.cv_translations["pt-BR"].headline, "Engenheira de Software");
+  assert.equal(savedProfile.cv_translations.en.headline, "Senior Software Engineer");
+  assert.equal(savedProfile.cv_translations["es-UY"].headline, "Ingeniera de Software");
+  assert.equal(calls.find((call) => call.command === "translate_cv_content").args.sourceLocale, "pt-BR");
+  assert.equal(calls.find((call) => call.command === "translate_cv_content").args.targetLocale, "en");
 });

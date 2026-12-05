@@ -43,6 +43,7 @@ pub(crate) async fn create_tables(pool: &SqlitePool) -> Result<(), sqlx::Error> 
         "experience",
         "skills",
         "languages",
+        "cv_translations",
     ] {
         if !columns.iter().any(|existing| existing == column) {
             sqlx::query(sqlx::AssertSqlSafe(format!(
@@ -160,6 +161,7 @@ mod tests {
                 "experience",
                 "skills",
                 "languages",
+                "cv_translations",
             ] {
                 assert!(columns.iter().any(|existing| existing == column));
                 let value: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(

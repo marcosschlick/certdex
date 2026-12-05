@@ -145,6 +145,38 @@ test("edits links and documents folder while preserving existing CV data on save
     google_scholar: "https://scholar.example.com/user",
     website: "https://ada.example.com",
     documents_dir: "~/Archive",
+    cv_translations: {
+      en: {
+        headline: profile.headline,
+        professional_summary: profile.professional_summary,
+        academic_summary: profile.academic_summary,
+        additional_info: profile.additional_info,
+        education: profile.education,
+        experience: profile.experience,
+        skills: profile.skills,
+        languages: profile.languages,
+      },
+      "pt-BR": {
+        headline: "",
+        professional_summary: "",
+        academic_summary: "",
+        additional_info: "",
+        education: [],
+        experience: [],
+        skills: [],
+        languages: [],
+      },
+      "es-UY": {
+        headline: "",
+        professional_summary: "",
+        academic_summary: "",
+        additional_info: "",
+        education: [],
+        experience: [],
+        skills: [],
+        languages: [],
+      },
+    },
   });
   assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Profile saved.");
 });
