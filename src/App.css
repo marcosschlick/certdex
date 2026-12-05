@@ -11,6 +11,11 @@
   box-sizing: border-box;
 }
 
+html {
+  background-color: var(--bg);
+  overscroll-behavior-y: none;
+}
+
 body {
   margin: 0;
   overflow-x: clip;
@@ -57,6 +62,8 @@ body {
   overflow-y: auto;
   margin: 16px 0 16px 16px;
   padding: 24px 16px;
+  isolation: isolate;
+  transform: translateZ(0);
 }
 
 .brand {
@@ -553,6 +560,8 @@ select option:checked {
   justify-content: space-between;
   padding: 10px 16px;
   border-radius: var(--radius-md);
+  isolation: isolate;
+  transform: translateZ(0);
   transform-origin: bottom center;
   animation: save-bar-enter 180ms var(--ease-out);
 }

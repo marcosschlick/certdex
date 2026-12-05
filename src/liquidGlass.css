@@ -27,15 +27,30 @@
   --glass-accent-border: rgb(110 168 254 / 42%);
 }
 
+html {
+  background-color: var(--bg);
+  overscroll-behavior-y: none;
+}
+
 .liquid-glass-backdrop {
+  position: relative;
+  isolation: isolate;
   min-height: 100vh;
   min-height: 100dvh;
+  background-color: var(--bg);
   color: var(--text);
+}
+
+.liquid-glass-backdrop::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
     radial-gradient(ellipse at 6% 8%, rgb(110 168 254 / 24%), transparent 46%),
     radial-gradient(ellipse at 98% 80%, rgb(187 154 247 / 17%), transparent 50%),
     var(--bg);
-  background-attachment: fixed;
 }
 
 .surface-panel {
@@ -134,7 +149,8 @@
     --glass-edge: rgb(248 248 248 / 36%);
   }
 
-  .liquid-glass-backdrop {
+  .liquid-glass-backdrop,
+  .liquid-glass-backdrop::before {
     background: var(--bg);
   }
 
