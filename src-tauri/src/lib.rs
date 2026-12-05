@@ -1,4 +1,5 @@
 mod chat;
+mod cv;
 mod database;
 mod document;
 pub mod document_analysis;
@@ -33,6 +34,7 @@ pub fn run() {
             document::open_document,
             document::reveal_document,
             document::save_report_pdf,
+            cv::generate_cv_pdf,
             chat::reply_to_chat
         ])
         .setup(|app| {

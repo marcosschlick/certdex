@@ -43,34 +43,34 @@ pub(crate) struct LanguageEntry {
 
 #[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
 pub(crate) struct Profile {
-    name: String,
-    email: String,
-    phone: String,
-    city: String,
-    state: String,
-    country: String,
-    github: String,
-    linkedin: String,
-    orcid: String,
-    website: String,
-    professional_summary: String,
-    academic_summary: String,
+    pub(crate) name: String,
+    pub(crate) email: String,
+    pub(crate) phone: String,
+    pub(crate) city: String,
+    pub(crate) state: String,
+    pub(crate) country: String,
+    pub(crate) github: String,
+    pub(crate) linkedin: String,
+    pub(crate) orcid: String,
+    pub(crate) website: String,
+    pub(crate) professional_summary: String,
+    pub(crate) academic_summary: String,
     #[serde(default)]
-    documents_dir: String,
+    pub(crate) documents_dir: String,
     #[serde(default)]
-    headline: String,
+    pub(crate) headline: String,
     #[serde(default)]
-    google_scholar: String,
+    pub(crate) google_scholar: String,
     #[serde(default)]
-    additional_info: String,
+    pub(crate) additional_info: String,
     #[serde(default)]
-    education: Vec<EducationEntry>,
+    pub(crate) education: Vec<EducationEntry>,
     #[serde(default)]
-    experience: Vec<ExperienceEntry>,
+    pub(crate) experience: Vec<ExperienceEntry>,
     #[serde(default)]
-    skills: Vec<SkillGroup>,
+    pub(crate) skills: Vec<SkillGroup>,
     #[serde(default)]
-    languages: Vec<LanguageEntry>,
+    pub(crate) languages: Vec<LanguageEntry>,
 }
 
 #[derive(FromRow)]
@@ -164,7 +164,7 @@ pub(crate) async fn load_documents_dir(pool: &SqlitePool, home: &Path) -> Result
     resolve_documents_dir(home, configured.as_deref().unwrap_or(""))
 }
 
-async fn load(pool: &SqlitePool) -> Result<Profile, sqlx::Error> {
+pub(crate) async fn load(pool: &SqlitePool) -> Result<Profile, sqlx::Error> {
     Ok(sqlx::query_as::<_, ProfileRow>(
         "SELECT COALESCE(name, '') AS name, COALESCE(email, '') AS email,
             COALESCE(phone, '') AS phone, COALESCE(city, '') AS city,

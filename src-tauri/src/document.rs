@@ -115,27 +115,27 @@ async fn hash_exists(
 
 #[derive(serde::Serialize, sqlx::FromRow)]
 pub(crate) struct DocumentListItem {
-    id: i64,
-    title: Option<String>,
-    r#type: String,
-    issue_date: Option<String>,
-    workload_hours: Option<f64>,
-    role: Option<String>,
-    start_date: Option<String>,
-    end_date: Option<String>,
-    city: Option<String>,
-    country: Option<String>,
-    validation_code: Option<String>,
-    validation_url: Option<String>,
-    organization: Option<String>,
-    event: Option<String>,
+    pub(crate) id: i64,
+    pub(crate) title: Option<String>,
+    pub(crate) r#type: String,
+    pub(crate) issue_date: Option<String>,
+    pub(crate) workload_hours: Option<f64>,
+    pub(crate) role: Option<String>,
+    pub(crate) start_date: Option<String>,
+    pub(crate) end_date: Option<String>,
+    pub(crate) city: Option<String>,
+    pub(crate) country: Option<String>,
+    pub(crate) validation_code: Option<String>,
+    pub(crate) validation_url: Option<String>,
+    pub(crate) organization: Option<String>,
+    pub(crate) event: Option<String>,
     #[sqlx(skip)]
-    people: Vec<PersonInput>,
+    pub(crate) people: Vec<PersonInput>,
     #[sqlx(skip)]
-    tags: Vec<String>,
+    pub(crate) tags: Vec<String>,
 }
 
-async fn load_documents(pool: &SqlitePool) -> Result<Vec<DocumentListItem>, sqlx::Error> {
+pub(crate) async fn load_documents(pool: &SqlitePool) -> Result<Vec<DocumentListItem>, sqlx::Error> {
     let mut documents: Vec<DocumentListItem> = sqlx::query_as(
         "SELECT d.id, d.title, d.type, d.issue_date, d.workload_hours, d.role, d.start_date, d.end_date, d.city, d.country, d.validation_code, d.validation_url, o.name AS organization, e.name AS event FROM documents d LEFT JOIN organizations o ON o.id = d.organization_id LEFT JOIN events e ON e.id = d.event_id ORDER BY d.id DESC",
     ).fetch_all(pool).await?;
@@ -214,7 +214,7 @@ async fn document_file_path(
     Ok(path)
 }
 
-fn open_file_in_os(path: &Path) -> Result<(), String> {
+pub(crate) fn open_file_in_os(path: &Path) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     let program = "explorer";
     #[cfg(target_os = "macos")]
@@ -530,9 +530,9 @@ struct StoredDocument {
 }
 
 #[derive(serde::Deserialize, serde::Serialize, sqlx::FromRow)]
-struct PersonInput {
-    name: String,
-    role: String,
+pub(crate) struct PersonInput {
+    pub(crate) name: String,
+    pub(crate) role: String,
 }
 
 async fn save_associations(
