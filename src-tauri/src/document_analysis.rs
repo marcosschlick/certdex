@@ -1,3 +1,4 @@
+use crate::entities::normalize_name;
 use serde::{Deserialize, Serialize};
 
 pub const DOCUMENT_ANALYSIS_SCHEMA: &str = include_str!("document_analysis.schema.json");
@@ -34,6 +35,8 @@ pub struct RegexDocumentAnalysis {
     pub start_date: Option<String>,
     pub end_date: Option<String>,
     pub workload_hours: Option<f64>,
+    pub city: Option<String>,
+    pub country: Option<String>,
     pub validation_code: Option<String>,
     pub validation_url: Option<String>,
 }
@@ -56,6 +59,29 @@ pub struct DocumentAnalysis {
     pub validation_url: Option<String>,
 }
 
+fn clean_llm_text(value: Option<String>) -> Option<String> {
+    value.map(|value| value.trim().to_string()).filter(|value| {
+        let normalized = normalize_name(value);
+        !normalized.is_empty() && normalized != "null" && normalized != "n/a"
+    })
+}
+
+fn ground_llm_text(value: Option<String>, normalized_text: &str) -> Option<String> {
+    clean_llm_text(value).filter(|value| normalized_text.contains(&normalize_name(value)))
+}
+
+pub(crate) fn ground_llm_analysis(
+    mut analysis: LlmDocumentAnalysis,
+    text: &str,
+) -> LlmDocumentAnalysis {
+    let normalized_text = normalize_name(text);
+    analysis.title = ground_llm_text(analysis.title, &normalized_text);
+    analysis.role = clean_llm_text(analysis.role);
+    analysis.organization = ground_llm_text(analysis.organization, &normalized_text);
+    analysis.event = ground_llm_text(analysis.event, &normalized_text);
+    analysis
+}
+
 pub fn combine_analysis(
     regex: RegexDocumentAnalysis,
     llm: LlmDocumentAnalysis,
@@ -70,8 +96,8 @@ pub fn combine_analysis(
         start_date: regex.start_date,
         end_date: regex.end_date,
         workload_hours: regex.workload_hours,
-        city: None,
-        country: None,
+        city: regex.city,
+        country: regex.country,
         validation_code: regex.validation_code,
         validation_url: regex.validation_url,
     }
@@ -140,6 +166,8 @@ mod tests {
             start_date: Some("2025-09-20".into()),
             end_date: Some("2025-09-25".into()),
             workload_hours: Some(20.0),
+            city: Some("Pelotas".into()),
+            country: Some("Brasil".into()),
             validation_code: Some("ABC-1234".into()),
             validation_url: Some("https://valida.ifsul.edu.br/check".into()),
         };
@@ -160,12 +188,45 @@ mod tests {
         assert_eq!(combined.start_date.as_deref(), Some("2025-09-20"));
         assert_eq!(combined.end_date.as_deref(), Some("2025-09-25"));
         assert_eq!(combined.workload_hours, Some(20.0));
+        assert_eq!(combined.city.as_deref(), Some("Pelotas"));
+        assert_eq!(combined.country.as_deref(), Some("Brasil"));
         assert_eq!(combined.validation_code.as_deref(), Some("ABC-1234"));
         assert_eq!(
             combined.validation_url.as_deref(),
             Some("https://valida.ifsul.edu.br/check")
         );
-        assert_eq!(combined.city, None);
-        assert_eq!(combined.country, None);
+    }
+
+    #[test]
+    fn grounds_llm_text_fields_against_extracted_text() {
+        let text =
+            "Certificamos que Maria Silva participou do Workshop de Rust no IFSul, em Pelotas.";
+        let grounded = ground_llm_analysis(
+            LlmDocumentAnalysis {
+                r#type: Some(DocumentType::Certificate),
+                title: Some("  Workshop de Rust  ".into()),
+                role: Some("  Participant  ".into()),
+                organization: Some("IFSul".into()),
+                event: Some("Tech Week".into()),
+            },
+            text,
+        );
+        assert_eq!(grounded.r#type, Some(DocumentType::Certificate));
+        assert_eq!(grounded.title.as_deref(), Some("Workshop de Rust"));
+        assert_eq!(grounded.role.as_deref(), Some("Participant"));
+        assert_eq!(grounded.organization.as_deref(), Some("IFSul"));
+        assert_eq!(grounded.event, None);
+
+        let cleaned = ground_llm_analysis(
+            LlmDocumentAnalysis {
+                r#type: None,
+                title: Some("null".into()),
+                role: Some("N/A".into()),
+                organization: Some("   ".into()),
+                event: Some(String::new()),
+            },
+            text,
+        );
+        assert_eq!(cleaned, LlmDocumentAnalysis::default());
     }
 }

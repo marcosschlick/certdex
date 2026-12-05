@@ -19,7 +19,7 @@
 
 ## Project Context
 
-- Certdex is an offline desktop app that catalogs certificates and documents in PDF. It extracts the PDF text and uses a local LLM (Ollama, qwen3:1.7b) to fill in type, title, role, dates, workload, city, country, code and validation URL.
+- Certdex is an offline desktop app that catalogs certificates and documents in PDF. It extracts the PDF text and uses a local LLM (Ollama, qwen3:1.7b by default) to fill in type, title, role, organization and event, while regex extraction handles dates, workload, city, country, code and validation URL.
 - Name: "cert" (certificate) + "dex" (from Pokedex), a Pokedex of certificates. Write it as Certdex, without hyphen.
 - Stack: Tauri 2 (Rust), React 19, TypeScript, Vite, local database.
 - Structure: src/ (frontend), src-tauri/src/ (Rust backend: database, document, pdf, ollama, profile), tests/ (.mjs tests).

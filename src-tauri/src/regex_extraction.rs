@@ -3,6 +3,34 @@ use crate::document_analysis::RegexDocumentAnalysis;
 use regex::Regex;
 use std::sync::LazyLock;
 
+#[derive(serde::Deserialize)]
+struct Country {
+    name: String,
+    aliases: Vec<String>,
+}
+
+static COUNTRIES: LazyLock<Vec<Country>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("../../public/locations/countries.json")).unwrap_or_default()
+});
+
+static COUNTRY_RE: LazyLock<Regex> = LazyLock::new(|| {
+    let mut names: Vec<&str> = COUNTRIES
+        .iter()
+        .flat_map(|country| {
+            std::iter::once(country.name.as_str()).chain(country.aliases.iter().map(String::as_str))
+        })
+        .map(|name| name.trim_matches(|character: char| !character.is_alphanumeric()))
+        .filter(|name| !name.is_empty())
+        .collect();
+    names.sort_unstable_by_key(|name| std::cmp::Reverse(name.chars().count()));
+    let pattern = names
+        .iter()
+        .map(|name| regex::escape(name))
+        .collect::<Vec<_>>()
+        .join("|");
+    Regex::new(&format!(r"(?i)\b(?:{pattern})\b")).unwrap()
+});
+
 const MONTH_NAMES: &[(&str, u16)] = &[
     ("janeiro", 1),
     ("january", 1),
@@ -99,17 +127,15 @@ static PT_SAME_MONTH_RANGE_RE: LazyLock<Regex> = LazyLock::new(|| {
     .unwrap()
 });
 
-static DATE_RANGE_CONNECTOR_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)^\s*(?:al|a|até|hasta|e|y|to|until|-|–)\s*$").unwrap()
-});
+static DATE_RANGE_CONNECTOR_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^\s*(?:al|a|até|hasta|e|y|to|until|-|–)\s*$").unwrap());
 
 static ISSUE_CONTEXT_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)(?:emitid[oa]\s+(?:em|el)|emiss[ãa]o|emisi[óo]n|expedid[oa]\s+(?:em|el)|expedi[çc][ãa]o|expedici[óo]n|data\s+de\s+emiss[ãa]o|fecha\s+de\s+emisi[óo]n|issued\s+on|date\s+of\s+issue|issued)\s*:?\s*$").unwrap()
 });
 
-static CITY_LINE_CONTEXT_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?:^|\n)[^\n]{2,50},[ \t]*$").unwrap()
-});
+static CITY_LINE_CONTEXT_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?:^|\n)[^\n]{2,50},[ \t]*$").unwrap());
 
 static LABELED_WORKLOAD_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?i)\b(?:carga\s+hor[áa]ria(?:\s+total)?|workload|dura[çc][ãa]o|duraci[óo]n|duration|totalizando|total\s+of|ch)\s*(?:de|:|=)?\s*(\d+(?:[.,]\d+)?)\s*(?:horas?|hours?|hrs?|hs?|h)\b").unwrap()
@@ -126,7 +152,10 @@ static URL_RE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"https?://[^\s<>()\[\]{}]+").unwrap());
 
 static VALIDATION_URL_KEYWORD_RE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?i)(?:valid|verif|autentic|certificad|consulta|confer|check|c[óo]digo|code|hash|qr)").unwrap()
+    Regex::new(
+        r"(?i)(?:valid|verif|autentic|certificad|consulta|confer|check|c[óo]digo|code|hash|qr)",
+    )
+    .unwrap()
 });
 
 static VALIDATION_CODE_RE: LazyLock<Regex> = LazyLock::new(|| {
@@ -238,10 +267,7 @@ fn collect_dates(text: &str) -> Vec<DateMatch> {
     matches.sort_by_key(|m| (m.start, m.end));
     let mut deduped: Vec<DateMatch> = Vec::new();
     for item in matches {
-        if deduped
-            .last()
-            .is_some_and(|prev| item.start < prev.end)
-        {
+        if deduped.last().is_some_and(|prev| item.start < prev.end) {
             continue;
         }
         deduped.push(item);
@@ -249,7 +275,35 @@ fn collect_dates(text: &str) -> Vec<DateMatch> {
     deduped
 }
 
-fn extract_dates(text: &str) -> (Option<String>, Option<String>, Option<String>) {
+fn city_from_date_line(text: &str, date_start: usize) -> Option<String> {
+    let line_start = text[..date_start].rfind('\n').map_or(0, |index| index + 1);
+    let prefix = &text[line_start..date_start];
+    if !CITY_LINE_CONTEXT_RE.is_match(prefix) {
+        return None;
+    }
+    let city = prefix
+        .trim()
+        .trim_end_matches(',')
+        .split(',')
+        .next()?
+        .trim();
+    (!city.is_empty()).then(|| city.to_string())
+}
+
+fn extract_country(text: &str) -> Option<String> {
+    COUNTRY_RE
+        .find(text)
+        .map(|found| found.as_str().to_string())
+}
+
+fn extract_dates(
+    text: &str,
+) -> (
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+) {
     let dates = collect_dates(text);
     let mut start_date = None;
     let mut end_date = None;
@@ -299,17 +353,12 @@ fn extract_dates(text: &str) -> (Option<String>, Option<String>, Option<String>)
         ISSUE_CONTEXT_RE.is_match(prefix) || CITY_LINE_CONTEXT_RE.is_match(prefix)
     });
 
-    let issue_date = if let Some(found) = contextual_issue {
-        Some(found.date.clone())
-    } else {
-        dates
-            .iter()
-            .rev()
-            .find(|item| !is_in_range(item))
-            .map(|item| item.date.clone())
-    };
+    let issue_match =
+        contextual_issue.or_else(|| dates.iter().rev().find(|item| !is_in_range(item)));
+    let issue_date = issue_match.map(|item| item.date.clone());
+    let city = issue_match.and_then(|item| city_from_date_line(text, item.start));
 
-    (issue_date, start_date, end_date)
+    (issue_date, start_date, end_date, city)
 }
 
 fn parse_hours(raw: &str) -> Option<f64> {
@@ -365,13 +414,8 @@ fn extract_validation_url(text: &str) -> Option<String> {
 
 fn extract_validation_code(text: &str) -> Option<String> {
     for cap in VALIDATION_CODE_RE.captures_iter(text) {
-        let candidate = cap[1]
-            .trim_end_matches(['.', ',', ';', ')', ']', '"', '\'']);
-        if candidate.len() >= 4
-            && candidate
-                .chars()
-                .any(|c| c.is_ascii_digit() || c == '-')
-        {
+        let candidate = cap[1].trim_end_matches(['.', ',', ';', ')', ']', '"', '\'']);
+        if candidate.len() >= 4 && candidate.chars().any(|c| c.is_ascii_digit() || c == '-') {
             return Some(candidate.to_string());
         }
     }
@@ -379,12 +423,14 @@ fn extract_validation_code(text: &str) -> Option<String> {
 }
 
 pub(crate) fn extract_with_regex(text: &str) -> RegexDocumentAnalysis {
-    let (issue_date, start_date, end_date) = extract_dates(text);
+    let (issue_date, start_date, end_date, city) = extract_dates(text);
     RegexDocumentAnalysis {
         issue_date,
         start_date,
         end_date,
         workload_hours: extract_workload_hours(text),
+        city,
+        country: extract_country(text),
         validation_code: extract_validation_code(text),
         validation_url: extract_validation_url(text),
     }
@@ -402,6 +448,8 @@ mod tests {
         assert_eq!(extracted.end_date.as_deref(), Some("2025-11-12"));
         assert_eq!(extracted.issue_date.as_deref(), Some("2025-11-15"));
         assert_eq!(extracted.workload_hours, Some(20.5));
+        assert_eq!(extracted.city.as_deref(), Some("Pelotas"));
+        assert_eq!(extracted.country, None);
         assert_eq!(extracted.validation_code.as_deref(), Some("CERT-2025-9981"));
         assert_eq!(
             extracted.validation_url.as_deref(),
@@ -474,6 +522,21 @@ mod tests {
         let non_city_comma = "Certificamos que Maria, aluna regular,\nparticipou em 01/03/2025.\nEmitido em 15/03/2025.";
         let extracted_non_city = extract_with_regex(non_city_comma);
         assert_eq!(extracted_non_city.issue_date.as_deref(), Some("2025-03-15"));
+    }
+
+    #[test]
+    fn extracts_city_from_location_line_and_country_only_when_literal() {
+        let text = "Certificamos que Maria Silva participou do evento.\nPelotas, Brasil, 15 de novembro de 2025.";
+        let extracted = extract_with_regex(text);
+        assert_eq!(extracted.issue_date.as_deref(), Some("2025-11-15"));
+        assert_eq!(extracted.city.as_deref(), Some("Pelotas"));
+        assert_eq!(extracted.country.as_deref(), Some("Brasil"));
+
+        let without_country =
+            "Certificamos que Maria Silva participou do evento.\nPelotas, 15 de novembro de 2025.";
+        let extracted = extract_with_regex(without_country);
+        assert_eq!(extracted.city.as_deref(), Some("Pelotas"));
+        assert_eq!(extracted.country, None);
     }
 
     #[test]

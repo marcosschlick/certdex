@@ -9,6 +9,8 @@ use std::{
     sync::atomic::{AtomicU64, Ordering},
 };
 
+const MIN_TEXT_CHARS: usize = 80;
+
 #[derive(serde::Serialize)]
 pub struct ExtractedText {
     pub text: String,
@@ -95,7 +97,9 @@ fn extract_ocr(path: &Path) -> Result<String, String> {
     );
     match fs::remove_dir_all(&directory) {
         Ok(()) => result,
-        Err(_) => Err(result.err().unwrap_or_else(|| "document.temp_dir_failed".into())),
+        Err(_) => Err(result
+            .err()
+            .unwrap_or_else(|| "document.temp_dir_failed".into())),
     }
 }
 
@@ -152,7 +156,9 @@ fn with_pdf_file<T>(
         .and_then(|()| operation(&path));
     match fs::remove_dir_all(&directory) {
         Ok(()) => result,
-        Err(_) => Err(result.err().unwrap_or_else(|| "document.temp_dir_failed".into())),
+        Err(_) => Err(result
+            .err()
+            .unwrap_or_else(|| "document.temp_dir_failed".into())),
     }
 }
 
@@ -161,16 +167,14 @@ pub(crate) async fn validate_document_file(data: &[u8]) -> Result<(), String> {
         return validate_pdf(data).await;
     }
     let data = data.to_vec();
-    tauri::async_runtime::spawn_blocking(move || {
-        decode_supported_image(&data).map(|_| ())
-    })
-    .await
-    .map_err(|_| "document.invalid_image".to_string())?
+    tauri::async_runtime::spawn_blocking(move || decode_supported_image(&data).map(|_| ()))
+        .await
+        .map_err(|_| "document.invalid_image".to_string())?
 }
 
 fn decode_supported_image(data: &[u8]) -> Result<DynamicImage, String> {
-    let format = image::guess_format(data)
-        .map_err(|_| "document.unsupported_file_type".to_string())?;
+    let format =
+        image::guess_format(data).map_err(|_| "document.unsupported_file_type".to_string())?;
     if !matches!(format, ImageFormat::Png | ImageFormat::Jpeg) {
         return Err("document.unsupported_file_type".into());
     }
@@ -178,8 +182,8 @@ fn decode_supported_image(data: &[u8]) -> Result<DynamicImage, String> {
         .into_decoder()
         .map_err(|_| "document.invalid_image".to_string())?;
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
-    let mut image = DynamicImage::from_decoder(decoder)
-        .map_err(|_| "document.invalid_image".to_string())?;
+    let mut image =
+        DynamicImage::from_decoder(decoder).map_err(|_| "document.invalid_image".to_string())?;
     image.apply_orientation(orientation);
     Ok(image)
 }
@@ -193,16 +197,13 @@ fn read_image(data: &[u8], tesseract: &Path) -> Result<ExtractedText, String> {
         .map_err(|_| "document.ocr_prepare_failed".to_string())
         .and_then(|()| run_tesseract_ocr(&path, tesseract));
     if fs::remove_dir_all(&directory).is_err() {
-        return Err(ocr_result.err().unwrap_or_else(|| "document.temp_dir_failed".into()));
+        return Err(ocr_result
+            .err()
+            .unwrap_or_else(|| "document.temp_dir_failed".into()));
     }
     Ok(match ocr_result {
         Ok(text) => build_extracted_text(text, "ocr", true, Vec::new()),
-        Err(_) => build_extracted_text(
-            String::new(),
-            "ocr",
-            false,
-            vec!["ocr_failed".into()],
-        ),
+        Err(_) => build_extracted_text(String::new(), "ocr", false, vec!["ocr_failed".into()]),
     })
 }
 
@@ -229,6 +230,8 @@ fn run_ocr(
 ) -> Result<String, String> {
     let output = Command::new(renderer)
         .arg("-png")
+        .arg("-r")
+        .arg("300")
         .arg(path)
         .arg(directory.join("page"))
         .output()
@@ -285,9 +288,9 @@ fn run_tesseract_ocr(image: &Path, tesseract: &Path) -> Result<String, String> {
 fn has_sufficient_text(text: &str) -> bool {
     text.chars()
         .filter(|character| !character.is_whitespace())
-        .take(20)
+        .take(MIN_TEXT_CHARS)
         .count()
-        >= 20
+        >= MIN_TEXT_CHARS
 }
 
 pub fn extract_text(path: &Path) -> Result<String, String> {
@@ -343,18 +346,22 @@ mod tests {
 
     #[test]
     fn recovers_from_pdf_text_failures_and_preserves_valid_partial_text() {
-        let recovered =
-            extract_with_ocr(String::new(), Some("pdf_text_extraction_failed".into()), || {
-                Ok("Recognized text".into())
-            })
-            .unwrap();
+        let recovered = extract_with_ocr(
+            String::new(),
+            Some("pdf_text_extraction_failed".into()),
+            || Ok("Recognized text".into()),
+        )
+        .unwrap();
         assert_eq!(recovered.source, "ocr");
         assert!(recovered.used_ocr);
         assert_eq!(recovered.text, "Recognized text");
         assert_eq!(recovered.warnings, vec!["pdf_text_extraction_failed"]);
         let partial = "Valid partial text that is already sufficient";
         for (ocr, expected_warning) in [
-            (Err("document.ocr_failed".into()), "ocr_failed_using_pdf_text"),
+            (
+                Err("document.ocr_failed".into()),
+                "ocr_failed_using_pdf_text",
+            ),
             (Ok(String::new()), "ocr_empty_using_pdf_text"),
         ] {
             let result = extract_with_ocr(
@@ -452,10 +459,10 @@ mod tests {
     #[test]
     fn checks_useful_characters_without_counting_whitespace() {
         assert!(!has_sufficient_text(" \n\t"));
-        assert!(!has_sufficient_text("123456789 1234567890 \n"));
-        assert!(has_sufficient_text("1234567890 \n 1234567890"));
-        assert!(!has_sufficient_text("éééééééééé"));
-        assert!(has_sufficient_text("éééééééééééééééééééé"));
+        assert!(!has_sufficient_text(&"1234567890 ".repeat(7)));
+        assert!(has_sufficient_text(&"1234567890 ".repeat(8)));
+        assert!(!has_sufficient_text(&"é".repeat(79)));
+        assert!(has_sufficient_text(&"é".repeat(80)));
     }
 
     #[test]
@@ -486,18 +493,25 @@ mod tests {
         assert_eq!(result.warnings, vec!["ocr_failed_no_pdf_text"]);
 
         let result = extract_with_ocr("Short text".into(), None, || {
-            Ok("Recognized document text".into())
+            Ok("Recognized document text with enough characters to pass the OCR threshold safely and skip OCR.".into())
         })
         .unwrap();
-        assert_eq!(result.text, "Recognized document text");
+        assert_eq!(
+            result.text,
+            "Recognized document text with enough characters to pass the OCR threshold safely and skip OCR."
+        );
         assert_eq!(result.source, "ocr");
         assert!(result.used_ocr);
         assert!(result.has_sufficient_text);
         assert!(result.warnings.is_empty());
 
-        let result = extract_with_ocr("This text is already sufficient".into(), None, || {
-            panic!("OCR should not run")
-        })
+        let result = extract_with_ocr(
+            "This text is already sufficient and long enough to skip the OCR threshold safely and completely.".into(),
+            None,
+            || {
+                panic!("OCR should not run")
+            },
+        )
         .unwrap();
         assert_eq!(result.source, "pdf_text");
         assert!(result.warnings.is_empty());
@@ -520,7 +534,7 @@ mod tests {
         let tesseract = root.join("tesseract");
         fs::write(
             &renderer,
-            "#!/bin/sh\ntouch \"$3-10.png\" \"$3-2.png\" \"$3-1.png\"\n",
+            "#!/bin/sh\n[ \"$2\" = -r ] && [ \"$3\" = 300 ] || exit 1\ntouch \"$5-10.png\" \"$5-2.png\" \"$5-1.png\"\n",
         )
         .unwrap();
         fs::write(&tesseract, "#!/bin/sh\n[ \"$2\" = stdout ] && [ \"$3\" = -l ] && [ \"$4\" = por+eng+spa ] && [ \"$5\" = --psm ] && [ \"$6\" = 1 ] || exit 1\nprintf '%s' \"${1##*/}\"\n").unwrap();
@@ -607,7 +621,7 @@ mod tests {
         let tesseract = root.join("tesseract");
         fs::write(
             &tesseract,
-            "#!/bin/sh\n[ \"$2\" = stdout ] && [ \"$3\" = -l ] && [ \"$4\" = por+eng+spa ] && [ \"$5\" = --psm ] && [ \"$6\" = 1 ] || exit 1\nprintf 'Recognized certificate text'\n",
+            "#!/bin/sh\n[ \"$2\" = stdout ] && [ \"$3\" = -l ] && [ \"$4\" = por+eng+spa ] && [ \"$5\" = --psm ] && [ \"$6\" = 1 ] || exit 1\nprintf 'Recognized certificate text with enough characters to pass the OCR threshold safely and skip OCR.'\n",
         )
         .unwrap();
         fs::set_permissions(&tesseract, fs::Permissions::from_mode(0o700)).unwrap();
@@ -617,7 +631,10 @@ mod tests {
         assert_eq!(extracted.source, "ocr");
         assert!(extracted.used_ocr);
         assert!(extracted.has_sufficient_text);
-        assert_eq!(extracted.text, "Recognized certificate text");
+        assert_eq!(
+            extracted.text,
+            "Recognized certificate text with enough characters to pass the OCR threshold safely and skip OCR."
+        );
         assert!(extracted.warnings.is_empty());
 
         let failed = read_image(&jpeg, Path::new("/bin/false")).unwrap();

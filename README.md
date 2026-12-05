@@ -11,7 +11,7 @@ The name combines "cert" (certificate) and "dex" (from Pokedex).
 - Tauri 2 (Rust backend)
 - React 19, TypeScript, and Vite (frontend)
 - SQLite via `sqlx` (local database and FTS5 index)
-- Ollama with `qwen3:1.7b` and `nomic-embed-text` (local LLM and embeddings)
+- Ollama with `qwen3:1.7b` by default and `nomic-embed-text` (local LLM and embeddings)
 - `poppler-utils` and `tesseract` (PDF text extraction and OCR)
 - `pdflatex` (optional local LaTeX compiler for academic and professional CV PDFs)
 
@@ -31,7 +31,7 @@ For optional AI features, [install and start Ollama](https://ollama.com/download
 ollama pull qwen3:1.7b && ollama pull nomic-embed-text
 ```
 
-Certdex uses `qwen3:1.7b` for metadata suggestions and generated chat replies. It uses `nomic-embed-text` for semantic search. With both models downloaded, inference runs locally and works offline. Registration, text extraction, keyword search, exact catalog counts, PDF reports, and LaTeX CV generation (with `pdflatex`) also work without Ollama.
+Certdex uses `qwen3:1.7b` by default for metadata suggestions and generated chat replies; set `CERTDEX_OLLAMA_MODEL` to use another installed model. It uses `nomic-embed-text` for semantic search. With both models downloaded, inference runs locally and works offline. Registration, text extraction, keyword search, exact catalog counts, PDF reports, and LaTeX CV generation (with `pdflatex`) also work without Ollama.
 
 Native Tauri installers integrate with the desktop and its PDF tools. The release plan uses `.deb` on Debian-based Linux, `.msi` or a setup executable on Windows, and `.dmg` on macOS. Docker can provide a repeatable Linux build environment. Running the desktop app in a container would add display, file access and GPU configuration. Keeping Ollama and its optional model downloads separate also keeps installers smaller and allows users to reuse an existing service. A fully offline installation requires staging the installer, runtime dependencies and any desired models in advance. [Tauri distribution guide](https://v2.tauri.app/distribute/)
 
@@ -53,7 +53,7 @@ In another terminal, download the models into that instance once and launch Cert
 ```bash
 export OLLAMA_HOST=127.0.0.1:11435
 ollama pull qwen3:1.7b && ollama pull nomic-embed-text
-CERTDEX_OLLAMA_PORT=11435 certdex
+CERTDEX_OLLAMA_PORT=11435 CERTDEX_OLLAMA_MODEL=qwen3:1.7b certdex
 ```
 
 When you close Certdex, the dedicated server still applies its idle timeout. Press Ctrl+C in its terminal if you also want to stop that server. A shorter timeout can increase latency on the first AI request after a pause. The dedicated model directory uses extra disk space when the same models are installed in the shared service. [Ollama local configuration and model retention](https://docs.ollama.com/faq)
