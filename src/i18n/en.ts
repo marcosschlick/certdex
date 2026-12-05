@@ -11,6 +11,9 @@ export const en = {
   "nav.chat": "Chat",
   "nav.profile": "Profile",
 
+  "settings.title": "Settings",
+  "settings.language": "Language",
+
   "file.choose": "Choose file",
   "file.none": "No file selected",
   "form.unsavedChanges": "Unsaved changes",
@@ -24,8 +27,8 @@ export const en = {
   "profile.title": "Profile",
   "profile.setupPrompt": "Complete these fields to continue.",
   "profile.photoLabel": "Profile photo",
+  "profile.photoPreviewAlt": "Current profile photo",
   "profile.photoHint": "The photo is saved when selected.",
-  "profile.language": "Language",
   "profile.name": "Name",
   "profile.email": "Email",
   "profile.phone": "Phone",

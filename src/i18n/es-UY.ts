@@ -13,6 +13,9 @@ export const esUY: Dictionary = {
   "nav.chat": "Chat",
   "nav.profile": "Perfil",
 
+  "settings.title": "Configuración",
+  "settings.language": "Idioma",
+
   "file.choose": "Elegir archivo",
   "file.none": "Ningún archivo seleccionado",
   "form.unsavedChanges": "Cambios sin guardar",
@@ -26,8 +29,8 @@ export const esUY: Dictionary = {
   "profile.title": "Perfil",
   "profile.setupPrompt": "Completá estos campos para continuar.",
   "profile.photoLabel": "Foto de perfil",
+  "profile.photoPreviewAlt": "Foto de perfil actual",
   "profile.photoHint": "La foto se guarda al seleccionarla.",
-  "profile.language": "Idioma",
   "profile.name": "Nombre",
   "profile.email": "Correo electrónico",
   "profile.phone": "Teléfono",

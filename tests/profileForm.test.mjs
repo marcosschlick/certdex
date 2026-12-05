@@ -71,12 +71,13 @@ test("requires all basic profile fields during editing as well as setup", async 
   }
 });
 
-test("profile language selector defaults to system language, saves locally, and updates UI text", async () => {
+test("renders original photo preview when photoUrl is provided and hides photo card during setup", async () => {
   const profile = {
     name: "Name", email: "name@example.com", phone: "123", city: "City", state: "State", country: "Country",
     github: "", linkedin: "", orcid: "", website: "", professional_summary: "", academic_summary: "", documents_dir: "",
   };
-  const view = createComponent(
+
+  const withoutPhoto = createComponent(
     "Profile",
     (command) => {
       if (command === "get_profile") return Promise.resolve(profile);
@@ -84,18 +85,46 @@ test("profile language selector defaults to system language, saves locally, and 
     },
     true,
     { setup: false },
-    { navigator: { languages: ["pt-BR"] } },
   );
-  view.find(() => false);
+  withoutPhoto.find(() => false);
   await new Promise(setImmediate);
 
-  const languageSelect = () => view.find((node) => node.type === "select");
-  assert.equal(languageSelect().props.value, "pt-BR");
-  assert.equal(view.find((node) => node.type === "h1").props.children, "Perfil");
+  assert.equal(withoutPhoto.find((node) => node.type === "select"), undefined);
+  assert.equal(
+    withoutPhoto.find((node) => node.type === "svg" && node.props["aria-label"] === "No profile photo")?.type,
+    "svg",
+  );
+  assert.equal(withoutPhoto.find((node) => node.type === "img"), undefined);
 
-  languageSelect().props.onChange({ target: { value: "es-UY" } });
-  assert.equal(view.storage.getItem("certdex.locale"), "es-UY");
-  assert.equal(view.find((node) => node.type === "button" && node.props.type === "submit").props.children, "Guardar cambios");
+  const withPhoto = createComponent(
+    "Profile",
+    (command) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      throw new Error(command);
+    },
+    true,
+    { setup: false, photoUrl: "blob:saved-photo" },
+  );
+  withPhoto.find(() => false);
+  await new Promise(setImmediate);
+
+  const previewImg = withPhoto.find((node) => node.type === "img" && node.props.alt === "Current profile photo");
+  assert.ok(previewImg);
+  assert.equal(previewImg.props.src, "blob:saved-photo");
+
+  const setupView = createComponent(
+    "Profile",
+    (command) => {
+      if (command === "get_profile") return Promise.resolve(profile);
+      throw new Error(command);
+    },
+    true,
+    { setup: true, photoUrl: "blob:saved-photo" },
+  );
+  setupView.find(() => false);
+  await new Promise(setImmediate);
+
+  assert.equal(setupView.find((node) => node.props?.className === "photo-field surface-panel"), undefined);
 });
 
 test("edits links and documents folder while preserving existing CV data on save", async () => {

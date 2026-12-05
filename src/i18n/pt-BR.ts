@@ -13,6 +13,9 @@ export const ptBR: Dictionary = {
   "nav.chat": "Chat",
   "nav.profile": "Perfil",
 
+  "settings.title": "Configurações",
+  "settings.language": "Idioma",
+
   "file.choose": "Selecionar arquivo",
   "file.none": "Nenhum arquivo selecionado",
   "form.unsavedChanges": "Alterações não salvas",
@@ -26,8 +29,8 @@ export const ptBR: Dictionary = {
   "profile.title": "Perfil",
   "profile.setupPrompt": "Preencha estes campos para continuar.",
   "profile.photoLabel": "Foto de perfil",
+  "profile.photoPreviewAlt": "Foto de perfil atual",
   "profile.photoHint": "A foto é salva ao ser selecionada.",
-  "profile.language": "Idioma",
   "profile.name": "Nome",
   "profile.email": "E-mail",
   "profile.phone": "Telefone",

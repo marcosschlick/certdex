@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import SidebarSettings from "./components/SidebarSettings";
+import { type TranslationKey } from "./i18n.ts";
 import { useI18n } from "./i18nContext";
 import Chat from "./pages/Chat";
 import Documents from "./pages/Documents";
@@ -7,11 +9,53 @@ import Resume from "./pages/Resume";
 import { isProfileComplete } from "./profile";
 import "./App.css";
 
+type PageId = "documents" | "resume" | "chat" | "profile";
+
+const navItems: { id: PageId; labelKey: TranslationKey }[] = [
+  { id: "documents", labelKey: "nav.documents" },
+  { id: "resume", labelKey: "nav.resume" },
+  { id: "chat", labelKey: "nav.chat" },
+  { id: "profile", labelKey: "nav.profile" },
+];
+
+function NavIcon({ page }: { page: PageId }) {
+  if (page === "documents") {
+    return (
+      <svg className="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+      </svg>
+    );
+  }
+  if (page === "resume") {
+    return (
+      <svg className="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+        <path d="M14 3v5h5" />
+        <path d="M9 13h6" />
+        <path d="M9 17h4" />
+      </svg>
+    );
+  }
+  if (page === "chat") {
+    return (
+      <svg className="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M21 12a8.5 8.5 0 0 1-8.5 8.5 8.4 8.4 0 0 1-3.8-.9L3 21l1.4-5.7A8.4 8.4 0 0 1 3.5 12 8.5 8.5 0 1 1 21 12z" />
+      </svg>
+    );
+  }
+  return (
+    <svg className="sidebar-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M5 19.5a7 7 0 0 1 14 0" />
+    </svg>
+  );
+}
+
 function App() {
   const { t } = useI18n();
   const [setup, setSetup] = useState<"loading" | "required" | "complete" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
-  const [page, setPage] = useState<"documents" | "resume" | "chat" | "profile">("documents");
+  const [page, setPage] = useState<PageId>("documents");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoRevision, setPhotoRevision] = useState(0);
 
@@ -65,39 +109,22 @@ function App() {
           )}
         </div>
         <nav aria-label={t("app.mainNavigation")}>
-          <button
-            type="button"
-            className="glass-option"
-            aria-current={page === "documents" ? "page" : undefined}
-            onClick={() => setPage("documents")}
-          >
-            {t("nav.documents")}
-          </button>
-          <button
-            type="button"
-            className="glass-option"
-            aria-current={page === "resume" ? "page" : undefined}
-            onClick={() => setPage("resume")}
-          >
-            {t("nav.resume")}
-          </button>
-          <button
-            type="button"
-            className="glass-option"
-            aria-current={page === "chat" ? "page" : undefined}
-            onClick={() => setPage("chat")}
-          >
-            {t("nav.chat")}
-          </button>
-          <button
-            type="button"
-            className="glass-option"
-            aria-current={page === "profile" ? "page" : undefined}
-            onClick={() => setPage("profile")}
-          >
-            {t("nav.profile")}
-          </button>
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className="glass-option"
+              aria-current={page === item.id ? "page" : undefined}
+              onClick={() => setPage(item.id)}
+            >
+              <NavIcon page={item.id} />
+              <span>{t(item.labelKey)}</span>
+            </button>
+          ))}
         </nav>
+        <div className="sidebar-footer">
+          <SidebarSettings />
+        </div>
       </aside>
       <main className="content">
         <div key={page} className="page-stage">
@@ -108,7 +135,7 @@ function App() {
           ) : page === "chat" ? (
             <Chat />
           ) : (
-            <Profile onPhotoChange={() => setPhotoRevision((value) => value + 1)} />
+            <Profile photoUrl={photoUrl} onPhotoChange={() => setPhotoRevision((value) => value + 1)} />
           )}
         </div>
       </main>

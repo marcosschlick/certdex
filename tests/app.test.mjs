@@ -18,6 +18,15 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
+function buttonText(node) {
+  const children = node.props?.children;
+  if (typeof children === "string") return children;
+  if (!Array.isArray(children)) return "";
+  return children
+    .map((child) => (typeof child === "string" ? child : child?.props?.children ?? ""))
+    .join("");
+}
+
 test("gates workspace behind profile setup, retries on load error, and switches pages", async () => {
   let profileCall = 0;
   let firstRequest = deferred();
@@ -48,22 +57,24 @@ test("gates workspace behind profile setup, retries on load error, and switches 
   await new Promise(setImmediate);
 
   assert.ok(app.find((node) => node.type?.name === "Documents"));
-  assert.equal(app.find((node) => node.type === "button" && node.props.children === "Documents").props["aria-current"], "page");
+  assert.ok(app.find((node) => node.type?.name === "SidebarSettings"));
+  assert.equal(app.find((node) => node.type === "button" && buttonText(node) === "Documents").props["aria-current"], "page");
 
-  app.find((node) => node.type === "button" && node.props.children === "Resume").props.onClick();
+  app.find((node) => node.type === "button" && buttonText(node) === "Resume").props.onClick();
   assert.ok(app.find((node) => node.type?.name === "Resume"));
-  assert.equal(app.find((node) => node.type === "button" && node.props.children === "Resume").props["aria-current"], "page");
+  assert.equal(app.find((node) => node.type === "button" && buttonText(node) === "Resume").props["aria-current"], "page");
 
-  app.find((node) => node.type === "button" && node.props.children === "Chat").props.onClick();
+  app.find((node) => node.type === "button" && buttonText(node) === "Chat").props.onClick();
   assert.ok(app.find((node) => node.props?.className === "app app-chat"));
   assert.ok(app.find((node) => node.type?.name === "Chat"));
-  assert.equal(app.find((node) => node.type === "button" && node.props.children === "Chat").props["aria-current"], "page");
+  assert.equal(app.find((node) => node.type === "button" && buttonText(node) === "Chat").props["aria-current"], "page");
 
-  app.find((node) => node.type === "button" && node.props.children === "Profile").props.onClick();
+  app.find((node) => node.type === "button" && buttonText(node) === "Profile").props.onClick();
   const profileView = app.find((node) => node.type?.name === "Profile");
   assert.ok(profileView);
   assert.equal(profileView.props.setup, undefined);
-  assert.equal(app.find((node) => node.type === "button" && node.props.children === "Profile").props["aria-current"], "page");
+  assert.equal(profileView.props.photoUrl, null);
+  assert.equal(app.find((node) => node.type === "button" && buttonText(node) === "Profile").props["aria-current"], "page");
 });
 
 test("loads profile photo blob URL and revokes previous URL on refresh and unmount", async () => {
@@ -96,13 +107,16 @@ test("loads profile photo blob URL and revokes previous URL on refresh and unmou
   assert.equal(img().props.src, "blob:photo-1");
   assert.equal(created.length, 1);
 
-  app.find((node) => node.type === "button" && node.props.children === "Profile").props.onClick();
-  app.find((node) => node.type?.name === "Profile").props.onPhotoChange();
+  app.find((node) => node.type === "button" && buttonText(node) === "Profile").props.onClick();
+  const initialProfile = app.find((node) => node.type?.name === "Profile");
+  assert.equal(initialProfile.props.photoUrl, "blob:photo-1");
+  initialProfile.props.onPhotoChange();
   app.find(() => false);
   await new Promise(setImmediate);
 
   assert.deepEqual(revoked, ["blob:photo-1"]);
   assert.equal(img().props.src, "blob:photo-2");
+  assert.equal(app.find((node) => node.type?.name === "Profile").props.photoUrl, "blob:photo-2");
 
   app.unmount();
   assert.deepEqual(revoked, ["blob:photo-1", "blob:photo-2"]);

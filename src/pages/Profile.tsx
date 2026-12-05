@@ -2,7 +2,7 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import FilePicker from "../components/FilePicker";
 import ProfileLocation from "../components/ProfileLocation";
 import { invalidFieldMessage } from "../formValidation";
-import { isSupportedLocale, localeLabels, supportedLocales, type TranslationKey } from "../i18n.ts";
+import { type TranslationKey } from "../i18n.ts";
 import { useI18n } from "../i18nContext";
 import { isProfileComplete, requiredProfileFields } from "../profile";
 import {
@@ -37,7 +37,7 @@ type ProfileField = {
 };
 
 const identityFields: ProfileField[] = [
-  { name: "name", labelKey: "profile.name" },
+  { name: "name", labelKey: "profile.name", wide: true },
   { name: "email", labelKey: "profile.email" },
   { name: "phone", labelKey: "profile.phone" },
 ];
@@ -57,8 +57,18 @@ const linkFields: ProfileField[] = [
   { name: "website", labelKey: "profile.website", wide: true },
 ];
 
-function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean; onComplete?: () => void; onPhotoChange?: () => void }) {
-  const { locale, setLocale, t, tError } = useI18n();
+function Profile({
+  setup = false,
+  photoUrl = null,
+  onComplete,
+  onPhotoChange,
+}: {
+  setup?: boolean;
+  photoUrl?: string | null;
+  onComplete?: () => void;
+  onPhotoChange?: () => void;
+}) {
+  const { locale, t, tError } = useI18n();
   const [profile, setProfile] = useState<ProfileFormData | null>(null);
   const [savedProfile, setSavedProfile] = useState<ProfileFormData | null>(null);
   const [message, setMessage] = useState<ProfileMessage>(null);
@@ -164,33 +174,29 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
         }}>
           {!setup && (
             <div className="photo-field surface-panel">
-              <FilePicker
-                label={t("profile.photoLabel")}
-                accept="image/png,image/jpeg,image/gif,image/webp"
-                fileName={photoName}
-                disabled={saving}
-                onSelect={handlePhotoChange}
-              />
-              <span className="photo-hint">{t("profile.photoHint")}</span>
+              <div className="photo-preview">
+                {photoUrl ? (
+                  <img src={photoUrl} alt={t("profile.photoPreviewAlt")} />
+                ) : (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" role="img" aria-label={t("app.noProfilePhoto")}>
+                    <circle cx="12" cy="8" r="3.25" />
+                    <path d="M5.5 19a6.5 6.5 0 0 1 13 0" />
+                  </svg>
+                )}
+              </div>
+              <div className="photo-controls">
+                <FilePicker
+                  label={t("profile.photoLabel")}
+                  accept="image/png,image/jpeg,image/gif,image/webp"
+                  fileName={photoName}
+                  disabled={saving}
+                  onSelect={handlePhotoChange}
+                />
+                <span className="photo-hint">{t("profile.photoHint")}</span>
+              </div>
             </div>
           )}
           <fieldset disabled={saving} className="profile-fields surface-panel">
-            <label>
-              <span>{t("profile.language")}</span>
-              <select
-                value={locale}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  if (isSupportedLocale(next)) setLocale(next);
-                }}
-              >
-                {supportedLocales.map((code) => (
-                  <option key={code} value={code}>
-                    {localeLabels[code]}
-                  </option>
-                ))}
-              </select>
-            </label>
             {identityFields.map(renderField)}
             <ProfileLocation
               value={{ country: profile.country, state: profile.state, city: profile.city }}
