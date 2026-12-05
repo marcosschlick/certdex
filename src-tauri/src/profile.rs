@@ -1,5 +1,5 @@
 use crate::managed_file::{commit_file_change, discard_file, resolve_managed_file};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sqlx::{FromRow, SqlitePool};
 use std::{
     fs,
@@ -8,7 +8,40 @@ use std::{
 };
 use tauri::{Manager, State};
 
-#[derive(Debug, Default, Deserialize, Serialize, FromRow, PartialEq)]
+#[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub(crate) struct EducationEntry {
+    pub(crate) degree: String,
+    pub(crate) institution: String,
+    pub(crate) location: String,
+    pub(crate) period: String,
+    pub(crate) details: String,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub(crate) struct ExperienceEntry {
+    pub(crate) role: String,
+    pub(crate) organization: String,
+    pub(crate) period: String,
+    pub(crate) highlights: Vec<String>,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub(crate) struct SkillGroup {
+    pub(crate) category: String,
+    pub(crate) items: Vec<String>,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
+#[serde(default)]
+pub(crate) struct LanguageEntry {
+    pub(crate) language: String,
+    pub(crate) proficiency: String,
+}
+
+#[derive(Debug, Default, Deserialize, Serialize, PartialEq)]
 pub(crate) struct Profile {
     name: String,
     email: String,
@@ -24,6 +57,83 @@ pub(crate) struct Profile {
     academic_summary: String,
     #[serde(default)]
     documents_dir: String,
+    #[serde(default)]
+    headline: String,
+    #[serde(default)]
+    google_scholar: String,
+    #[serde(default)]
+    additional_info: String,
+    #[serde(default)]
+    education: Vec<EducationEntry>,
+    #[serde(default)]
+    experience: Vec<ExperienceEntry>,
+    #[serde(default)]
+    skills: Vec<SkillGroup>,
+    #[serde(default)]
+    languages: Vec<LanguageEntry>,
+}
+
+#[derive(FromRow)]
+struct ProfileRow {
+    name: String,
+    email: String,
+    phone: String,
+    city: String,
+    state: String,
+    country: String,
+    github: String,
+    linkedin: String,
+    orcid: String,
+    website: String,
+    professional_summary: String,
+    academic_summary: String,
+    documents_dir: String,
+    headline: String,
+    google_scholar: String,
+    additional_info: String,
+    education: String,
+    experience: String,
+    skills: String,
+    languages: String,
+}
+
+fn parse_json_list<T: DeserializeOwned>(raw: &str) -> Vec<T> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    serde_json::from_str(trimmed).unwrap_or_default()
+}
+
+fn serialize_json_list<T: Serialize>(items: &[T]) -> Result<String, String> {
+    serde_json::to_string(items).map_err(|_| "database.error".to_string())
+}
+
+impl From<ProfileRow> for Profile {
+    fn from(row: ProfileRow) -> Self {
+        Self {
+            name: row.name,
+            email: row.email,
+            phone: row.phone,
+            city: row.city,
+            state: row.state,
+            country: row.country,
+            github: row.github,
+            linkedin: row.linkedin,
+            orcid: row.orcid,
+            website: row.website,
+            professional_summary: row.professional_summary,
+            academic_summary: row.academic_summary,
+            documents_dir: row.documents_dir,
+            headline: row.headline,
+            google_scholar: row.google_scholar,
+            additional_info: row.additional_info,
+            education: parse_json_list(&row.education),
+            experience: parse_json_list(&row.experience),
+            skills: parse_json_list(&row.skills),
+            languages: parse_json_list(&row.languages),
+        }
+    }
 }
 
 pub(crate) fn resolve_documents_dir(home: &Path, configured: &str) -> Result<PathBuf, String> {
@@ -55,7 +165,7 @@ pub(crate) async fn load_documents_dir(pool: &SqlitePool, home: &Path) -> Result
 }
 
 async fn load(pool: &SqlitePool) -> Result<Profile, sqlx::Error> {
-    Ok(sqlx::query_as::<_, Profile>(
+    Ok(sqlx::query_as::<_, ProfileRow>(
         "SELECT COALESCE(name, '') AS name, COALESCE(email, '') AS email,
             COALESCE(phone, '') AS phone, COALESCE(city, '') AS city,
             COALESCE(state, '') AS state, COALESCE(country, '') AS country,
@@ -63,11 +173,19 @@ async fn load(pool: &SqlitePool) -> Result<Profile, sqlx::Error> {
             COALESCE(orcid, '') AS orcid, COALESCE(website, '') AS website,
             COALESCE(professional_summary, '') AS professional_summary,
             COALESCE(academic_summary, '') AS academic_summary,
-            COALESCE(documents_dir, '') AS documents_dir
+            COALESCE(documents_dir, '') AS documents_dir,
+            COALESCE(headline, '') AS headline,
+            COALESCE(google_scholar, '') AS google_scholar,
+            COALESCE(additional_info, '') AS additional_info,
+            COALESCE(education, '') AS education,
+            COALESCE(experience, '') AS experience,
+            COALESCE(skills, '') AS skills,
+            COALESCE(languages, '') AS languages
         FROM profile WHERE id = 1",
     )
     .fetch_optional(pool)
     .await?
+    .map(Profile::from)
     .unwrap_or_default())
 }
 
@@ -86,15 +204,27 @@ async fn save(pool: &SqlitePool, home: &Path, profile: &Profile) -> Result<(), S
         return Err("profile.required_fields".into());
     }
     resolve_documents_dir(home, &profile.documents_dir)?;
+    let education = serialize_json_list(&profile.education)?;
+    let experience = serialize_json_list(&profile.experience)?;
+    let skills = serialize_json_list(&profile.skills)?;
+    let languages = serialize_json_list(&profile.languages)?;
     sqlx::query(
-        "INSERT INTO profile (id, name, email, phone, city, state, country, github, linkedin, orcid, website, professional_summary, academic_summary, documents_dir)
-        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        "INSERT INTO profile (
+            id, name, email, phone, city, state, country, github, linkedin, orcid, website,
+            professional_summary, academic_summary, documents_dir, headline, google_scholar,
+            additional_info, education, experience, skills, languages
+        )
+        VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(id) DO UPDATE SET name = excluded.name, email = excluded.email,
             phone = excluded.phone, city = excluded.city, state = excluded.state,
             country = excluded.country, github = excluded.github, linkedin = excluded.linkedin,
             orcid = excluded.orcid, website = excluded.website,
-            professional_summary = excluded.professional_summary, academic_summary = excluded.academic_summary,
-            documents_dir = excluded.documents_dir",
+            professional_summary = excluded.professional_summary,
+            academic_summary = excluded.academic_summary,
+            documents_dir = excluded.documents_dir, headline = excluded.headline,
+            google_scholar = excluded.google_scholar, additional_info = excluded.additional_info,
+            education = excluded.education, experience = excluded.experience,
+            skills = excluded.skills, languages = excluded.languages",
     )
     .bind(&profile.name)
     .bind(&profile.email)
@@ -109,6 +239,13 @@ async fn save(pool: &SqlitePool, home: &Path, profile: &Profile) -> Result<(), S
     .bind(&profile.professional_summary)
     .bind(&profile.academic_summary)
     .bind(profile.documents_dir.trim())
+    .bind(&profile.headline)
+    .bind(&profile.google_scholar)
+    .bind(&profile.additional_info)
+    .bind(&education)
+    .bind(&experience)
+    .bind(&skills)
+    .bind(&languages)
     .execute(pool)
     .await.map_err(|_| "database.error".to_string())?;
     Ok(())
@@ -343,10 +480,42 @@ mod tests {
                 professional_summary: "Professional".into(),
                 academic_summary: "Academic".into(),
                 documents_dir: "~/CustomCerts".into(),
+                headline: "Software Engineer | Researcher".into(),
+                google_scholar: "https://scholar.google.com/citations?user=test".into(),
+                additional_info: "Open source maintainer".into(),
+                education: vec![EducationEntry {
+                    degree: "B.S. in Computer Science".into(),
+                    institution: "IFSul".into(),
+                    location: "Pelotas, RS".into(),
+                    period: "2020 -- 2024".into(),
+                    details: "Thesis on document cataloging".into(),
+                }],
+                experience: vec![ExperienceEntry {
+                    role: "Software Developer".into(),
+                    organization: "Certdex Lab".into(),
+                    period: "2023 -- Present".into(),
+                    highlights: vec![
+                        "Built desktop cataloging pipelines".into(),
+                        "Integrated local LLM extraction".into(),
+                    ],
+                }],
+                skills: vec![SkillGroup {
+                    category: "Languages".into(),
+                    items: vec!["Rust".into(), "TypeScript".into()],
+                }],
+                languages: vec![LanguageEntry {
+                    language: "Portuguese".into(),
+                    proficiency: "Native".into(),
+                }],
             };
             save(&pool, &home, &profile).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), profile);
             profile.name = "Updated".into();
+            profile.headline = "Principal Engineer".into();
+            profile.languages.push(LanguageEntry {
+                language: "English".into(),
+                proficiency: "Fluent".into(),
+            });
             save(&pool, &home, &profile).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), profile);
             let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM profile")
@@ -503,6 +672,154 @@ mod tests {
             loaded.city = "Rio Grande".into();
             save(&pool, &std::env::temp_dir(), &loaded).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), loaded);
+        });
+    }
+
+    #[test]
+    fn deserializes_legacy_profile_json_without_optional_cv_fields() {
+        tauri::async_runtime::block_on(async {
+            let legacy_json = serde_json::json!({
+                "name": "Legacy JSON User",
+                "email": "legacy@example.com",
+                "phone": "555-0100",
+                "city": "Pelotas",
+                "state": "RS",
+                "country": "Brazil",
+                "github": "github.com/legacy",
+                "linkedin": "",
+                "orcid": "",
+                "website": "",
+                "professional_summary": "Summary",
+                "academic_summary": ""
+            });
+            let profile: Profile = serde_json::from_value(legacy_json).unwrap();
+            assert!(profile.documents_dir.is_empty());
+            assert!(profile.headline.is_empty());
+            assert!(profile.google_scholar.is_empty());
+            assert!(profile.additional_info.is_empty());
+            assert!(profile.education.is_empty());
+            assert!(profile.experience.is_empty());
+            assert!(profile.skills.is_empty());
+            assert!(profile.languages.is_empty());
+
+            let partial_entries_json = serde_json::json!({
+                "name": "Partial Entries User",
+                "email": "partial@example.com",
+                "phone": "555-0101",
+                "city": "Pelotas",
+                "state": "RS",
+                "country": "Brazil",
+                "github": "",
+                "linkedin": "",
+                "orcid": "",
+                "website": "",
+                "professional_summary": "",
+                "academic_summary": "",
+                "education": [{ "degree": "M.Sc.", "institution": "IFSul" }],
+                "experience": [{ "role": "Researcher" }],
+                "skills": [{ "category": "Backend" }],
+                "languages": [{ "language": "Spanish" }]
+            });
+            let partial: Profile = serde_json::from_value(partial_entries_json).unwrap();
+            assert_eq!(partial.education[0].details, "");
+            assert_eq!(partial.experience[0].highlights, Vec::<String>::new());
+            assert_eq!(partial.skills[0].items, Vec::<String>::new());
+            assert_eq!(partial.languages[0].proficiency, "");
+
+            let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+            crate::database::create_tables(&pool).await.unwrap();
+            save(&pool, &std::env::temp_dir(), &profile).await.unwrap();
+            assert_eq!(load(&pool).await.unwrap(), profile);
+        });
+    }
+
+    #[test]
+    fn migrates_pre_cv_profile_and_handles_empty_or_malformed_json_lists() {
+        tauri::async_runtime::block_on(async {
+            let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+            sqlx::query(
+                "CREATE TABLE profile (
+                    id INTEGER PRIMARY KEY CHECK (id = 1),
+                    name TEXT,
+                    email TEXT,
+                    phone TEXT,
+                    city TEXT,
+                    state TEXT,
+                    country TEXT,
+                    github TEXT,
+                    linkedin TEXT,
+                    orcid TEXT,
+                    website TEXT,
+                    professional_summary TEXT,
+                    academic_summary TEXT,
+                    photo_path TEXT,
+                    documents_dir TEXT
+                )",
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+            sqlx::query(
+                "INSERT INTO profile (id, name, email, phone, city, state, country, github, professional_summary)
+                 VALUES (1, 'Pre CV User', 'pre@example.com', '555-0199', 'Pelotas', 'RS', 'Brazil', 'gh/pre', 'Existing summary')",
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+
+            crate::database::create_tables(&pool).await.unwrap();
+            let loaded = load(&pool).await.unwrap();
+            assert_eq!(loaded.name, "Pre CV User");
+            assert_eq!(loaded.github, "gh/pre");
+            assert_eq!(loaded.professional_summary, "Existing summary");
+            assert!(loaded.headline.is_empty());
+            assert!(loaded.google_scholar.is_empty());
+            assert!(loaded.additional_info.is_empty());
+            assert!(loaded.education.is_empty());
+            assert!(loaded.experience.is_empty());
+            assert!(loaded.skills.is_empty());
+            assert!(loaded.languages.is_empty());
+
+            sqlx::query(
+                "UPDATE profile SET education = '', experience = '   ', skills = '{not-json', languages = 'null' WHERE id = 1",
+            )
+            .execute(&pool)
+            .await
+            .unwrap();
+            let fallback = load(&pool).await.unwrap();
+            assert!(fallback.education.is_empty());
+            assert!(fallback.experience.is_empty());
+            assert!(fallback.skills.is_empty());
+            assert!(fallback.languages.is_empty());
+
+            let mut updated = loaded;
+            updated.headline = "Research Engineer".into();
+            updated.google_scholar = "scholar.example.com/pre".into();
+            updated.additional_info = "Volunteer mentor".into();
+            updated.education = vec![EducationEntry {
+                degree: "B.S. in Systems Analysis".into(),
+                institution: "IFSul".into(),
+                location: "Pelotas, RS".into(),
+                period: "2022 -- 2026".into(),
+                details: "Advisor: Prof. Ada".into(),
+            }];
+            updated.experience = vec![ExperienceEntry {
+                role: "Research Assistant".into(),
+                organization: "IFSul Lab".into(),
+                period: "2024 -- 2026".into(),
+                highlights: vec!["Built Rust PDF indexer".into()],
+            }];
+            updated.skills = vec![SkillGroup {
+                category: "Tools".into(),
+                items: vec!["Rust".into(), "SQLite".into()],
+            }];
+            updated.languages = vec![LanguageEntry {
+                language: "English".into(),
+                proficiency: "Fluent".into(),
+            }];
+
+            save(&pool, &std::env::temp_dir(), &updated).await.unwrap();
+            assert_eq!(load(&pool).await.unwrap(), updated);
         });
     }
 }
