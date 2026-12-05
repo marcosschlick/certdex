@@ -515,6 +515,77 @@ select option:checked {
   margin-top: 0;
 }
 
+.cv-generator {
+  margin: 0 0 16px;
+  padding: 16px 20px;
+  transform-origin: top right;
+  animation: cv-panel-enter 180ms var(--ease-out);
+}
+
+.cv-generator-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.cv-control-group {
+  display: grid;
+  gap: 6px;
+}
+
+.cv-control-label {
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+}
+
+.cv-segmented {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--field-fill);
+}
+
+.cv-segment {
+  padding: 6px 12px;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cv-segment[aria-pressed="true"] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.cv-generate-button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.cv-spinner {
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgb(248 248 248 / 28%);
+  border-top-color: var(--text);
+  border-radius: 50%;
+  animation: cv-spin 650ms linear infinite;
+}
+
+.cv-feedback {
+  margin-top: 12px;
+}
+
 .profile-actions [role="status"],
 .profile-actions [role="alert"] {
   margin: 0;
@@ -562,7 +633,7 @@ select option:checked {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :is(.sidebar nav button, .glass-cta, .glass-secondary, .open-pdf, .delete-confirm, .cv-remove, .chat-action-open, .chat-action-reveal):active:not(:disabled) {
+  :is(.sidebar nav button, .glass-cta, .glass-secondary, .open-pdf, .delete-confirm, .cv-remove, .cv-segment, .chat-action-open, .chat-action-reveal):active:not(:disabled) {
     transform: scale(0.97);
   }
 }
@@ -572,6 +643,7 @@ select option:checked {
 .open-pdf:disabled,
 .delete-confirm:disabled,
 .cv-remove:disabled,
+.cv-segment:disabled,
 .chat-action-open:disabled,
 .chat-action-reveal:disabled,
 input:disabled,
@@ -584,6 +656,7 @@ textarea:disabled {
 .sidebar nav button:focus-visible,
 .glass-cta:focus-visible,
 .glass-secondary:focus-visible,
+.cv-segment:focus-visible,
 .profile-fields input:focus-visible,
 .profile-fields textarea:focus-visible,
 .profile-fields select:focus-visible,
@@ -605,7 +678,8 @@ textarea:disabled {
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .sidebar nav button:not([aria-current="page"]):hover {
+  .sidebar nav button:not([aria-current="page"]):hover,
+  .cv-segment:not([aria-pressed="true"]):hover:not(:disabled) {
     color: var(--text);
   }
 
@@ -1095,6 +1169,25 @@ textarea:disabled {
     align-items: stretch;
   }
 
+  .cv-generator {
+    padding: 14px 16px;
+    transform-origin: top center;
+  }
+
+  .cv-generator-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cv-segmented {
+    width: 100%;
+  }
+
+  .cv-segment {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+
   .workload-chip {
     align-self: flex-start;
   }
@@ -1145,9 +1238,23 @@ textarea:disabled {
   }
 }
 
+@keyframes cv-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+}
+
+@keyframes cv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .page-stage,
   .documents-stage,
+  .cv-generator,
   .chat-message,
   .chat-result-card,
   .surface-notice,
@@ -1156,6 +1263,11 @@ textarea:disabled {
     animation-duration: 150ms;
     animation-timing-function: ease;
     animation-delay: 0ms;
+  }
+
+  .cv-spinner {
+    animation: none;
+    border-top-color: var(--blue);
   }
 
   .open-pdf,

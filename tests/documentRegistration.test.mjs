@@ -563,3 +563,29 @@ test("toggles between list and form views while preserving active filters and pl
   assert.equal(view.find((node) => node.type === "form"), undefined);
   assert.equal(searchInput().props.value, "rust");
 });
+
+test("toggles CV generator panel in documents toolbar with matching aria attributes", async () => {
+  const view = createDocuments((command) => {
+    if (command === "list_documents") return Promise.resolve([]);
+    if (command === "list_academic_options") return Promise.resolve({ organizations: [], events: [], people: [], tags: [] });
+    throw new Error(command);
+  }, true);
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  const toggleButton = () => view.find((node) => node.type === "button" && node.props.children === "Generate CV");
+  assert.equal(toggleButton().props["aria-expanded"], false);
+  assert.equal(toggleButton().props["aria-pressed"], false);
+  assert.equal(toggleButton().props["aria-controls"], "cv-generator-panel");
+  assert.equal(view.find((node) => node.type?.name === "CvGenerator"), undefined);
+
+  toggleButton().props.onClick();
+  assert.equal(toggleButton().props["aria-expanded"], true);
+  assert.equal(toggleButton().props["aria-pressed"], true);
+  assert.ok(view.find((node) => node.type?.name === "CvGenerator"));
+
+  toggleButton().props.onClick();
+  assert.equal(toggleButton().props["aria-expanded"], false);
+  assert.equal(toggleButton().props["aria-pressed"], false);
+  assert.equal(view.find((node) => node.type?.name === "CvGenerator"), undefined);
+});

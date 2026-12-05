@@ -97,6 +97,7 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
   vm.runInNewContext(source("../src/profileLocation.ts"), { exports: locationModule.exports, fetch: options.fetch });
   const validationModule = { exports: {} };
   vm.runInNewContext(source("../src/formValidation.ts"), { exports: validationModule.exports });
+  const CvGenerator = function CvGenerator() {};
   const FilePicker = function FilePicker() {};
   const ProfileCvSections = function ProfileCvSections() {};
   const ProfileLocation = function ProfileLocation() {};
@@ -131,6 +132,7 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
     require(id) {
       if (id === "react") return react;
       if (id === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
+      if (id === "../components/CvGenerator") return { __esModule: true, default: CvGenerator };
       if (id === "../components/FilePicker") return { __esModule: true, default: FilePicker };
       if (id === "../components/ProfileCvSections") return { __esModule: true, default: ProfileCvSections };
       if (id === "../components/ProfileLocation") return { __esModule: true, default: ProfileLocation };
