@@ -60,6 +60,7 @@ body {
   top: 16px;
   height: calc(100dvh - 32px);
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   margin: 16px 0 16px 16px;
   padding: 24px 16px;
   isolation: isolate;
@@ -214,8 +215,14 @@ h1 {
   animation: popover-enter 160ms var(--ease-out);
 }
 
-:is([role="dialog"], [role="menu"]) {
+[role="dialog"] {
+  transform-origin: center;
   animation: popover-enter 180ms var(--ease-out);
+}
+
+[role="menu"] {
+  transform-origin: var(--transform-origin, top right);
+  animation: popover-enter 160ms var(--ease-out);
 }
 
 .surface-notice {
@@ -328,7 +335,7 @@ h1 {
   font-size: 14px;
   font-weight: 400;
   line-height: 1.4;
-  transition: border-color 160ms ease, background-color 160ms ease;
+  transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
 }
 
 .profile-fields input:not([type="file"]):focus,
@@ -464,6 +471,7 @@ textarea::placeholder {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--glass-control);
+  animation: page-enter 180ms var(--ease-out);
 }
 
 .cv-entry-grid {
@@ -486,6 +494,7 @@ textarea::placeholder {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
   align-items: end;
   gap: 12px 14px;
+  animation: page-enter 180ms var(--ease-out);
 }
 
 .cv-remove {
@@ -499,7 +508,7 @@ textarea::placeholder {
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+  transition: transform 140ms var(--ease-out), color 150ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
 }
 
 select {
@@ -728,7 +737,7 @@ select option:checked {
   font-size: 13px;
   white-space: nowrap;
   cursor: pointer;
-  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
+  transition: transform 140ms var(--ease-out), color 150ms var(--ease-out), background-color 150ms var(--ease-out), border-color 150ms var(--ease-out);
 }
 
 .open-pdf,
@@ -754,7 +763,13 @@ button:not(.liquid-glass-chip, .glass-option, .open-pdf, .delete-confirm, .cv-re
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  button:active:not(:disabled) {
+  html,
+  .sidebar,
+  .chat-messages {
+    scroll-behavior: smooth;
+  }
+
+  :is(button, .liquid-glass-chip, .glass-option):active:not(:disabled, [aria-disabled="true"]) {
     transform: scale(0.97);
   }
 }
@@ -828,6 +843,18 @@ textarea:disabled {
     text-underline-offset: 4px;
   }
 
+  .open-pdf:hover:not(:disabled),
+  .chat-action-open:hover:not(:disabled),
+  .chat-action-reveal:hover:not(:disabled) {
+    background-color: var(--glass-control);
+  }
+
+  .delete-confirm:hover:not(:disabled),
+  .cv-remove:hover:not(:disabled) {
+    background-color: rgb(242 116 116 / 16%);
+    border-color: rgb(242 116 116 / 45%);
+  }
+
   .chat-action-reveal:hover:not(:disabled) {
     color: var(--text);
   }
@@ -883,7 +910,7 @@ textarea:disabled {
 }
 
 .documents-table tbody tr {
-  transition: background-color 150ms ease;
+  transition: background-color 140ms var(--ease-out);
 }
 
 .documents-table th {
@@ -940,6 +967,7 @@ textarea:disabled {
   border: 0;
   background: transparent;
   box-shadow: inset 0 1px 0 var(--glass-divider);
+  animation: page-enter 180ms var(--ease-out);
 }
 
 .person-row label {
@@ -978,6 +1006,7 @@ textarea:disabled {
   min-height: 0;
   gap: 16px;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   margin-inline: -16px;
   padding: 8px 16px 16px;
 }
@@ -1088,7 +1117,7 @@ textarea:disabled {
   gap: 10px;
   padding: 6px 6px 6px 18px;
   border-radius: var(--radius-full);
-  transition: border-color 160ms ease, box-shadow 180ms var(--ease-out);
+  transition: border-color 160ms var(--ease-out), background-color 160ms var(--ease-out);
 }
 
 .chat-form:has(.chat-input-label input:focus) {
@@ -1349,7 +1378,7 @@ textarea:disabled {
 @keyframes page-enter {
   from {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(6px) scale(0.985);
   }
 }
 
@@ -1402,7 +1431,11 @@ textarea:disabled {
   .surface-notice,
   .cv-fallback-notice,
   .delete-actions,
-  :is([role="dialog"], [role="menu"]) {
+  .cv-entry,
+  .cv-row,
+  .person-row,
+  [role="dialog"],
+  [role="menu"] {
     animation-name: fade-enter;
     animation-duration: 150ms;
     animation-timing-function: ease;
