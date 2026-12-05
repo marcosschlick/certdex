@@ -1080,6 +1080,7 @@
                 <span class="stack-chip">SQLite + FTS5</span>
                 <span class="stack-chip">Ollama qwen3:1.7b</span>
                 <span class="stack-chip">nomic-embed-text</span>
+                <span class="stack-chip">LaTeX (pdflatex)</span>
               </div>
 
               <div class="hero-actions">
@@ -1124,6 +1125,7 @@
             <button type="button" class="glass-option chip-button" role="tab" data-usage="register" aria-selected="false" data-i18n="usage.tabRegister"></button>
             <button type="button" class="glass-option chip-button" role="tab" data-usage="search" aria-selected="false" data-i18n="usage.tabSearch"></button>
             <button type="button" class="glass-option chip-button" role="tab" data-usage="report" aria-selected="false" data-i18n="usage.tabReport"></button>
+            <button type="button" class="glass-option chip-button" role="tab" data-usage="cv" aria-selected="false" data-i18n="usage.tabCv"></button>
           </div>
 
           <div class="surface-panel usage-card">
@@ -1378,19 +1380,20 @@
             "hero.ctaScreens": "Explore screens",
             "hero.ctaSetup": "Setup commands",
             "hero.shotAlt": "Certdex Documents screen showing search filters, workload chip, and registered certificates",
-            "hero.shotCaption": "Documents catalog: text search, type/year/tag filters, workload sum, and PDF report export.",
+            "hero.shotCaption": "Documents catalog: text search, type/year/tag filters, workload sum, PDF reports, and LaTeX CV export.",
             "facts.localTitle": "Local files and database",
             "facts.localBody": "Documents are hashed, copied into your configured folder (~/Certdex by default), and indexed in SQLite app.db.",
             "facts.typesTitle": "11 document types",
             "facts.typesBody": "Certificate, course, article, proceedings, presentation, event, award, project, internship, monitoring, and other.",
             "facts.languagesTitle": "3 built-in languages",
-            "facts.languagesBody": "English, Brazilian Portuguese, and Uruguayan Spanish across interface labels, chat answers, and PDF reports.",
+            "facts.languagesBody": "English, Brazilian Portuguese, and Uruguayan Spanish across interface labels, chat answers, PDF reports, and generated CVs.",
             "usage.title": "Usage guide",
-            "usage.intro": "Follow the day-to-day workflows from initial profile setup to catalog search, chat lookup, and PDF report generation.",
+            "usage.intro": "Follow the day-to-day workflows from initial profile setup to catalog search, chat lookup, PDF reports, and LaTeX CV generation.",
             "usage.tabSetup": "Profile & residence",
             "usage.tabRegister": "Register & edit",
             "usage.tabSearch": "Search & Chat",
             "usage.tabReport": "PDF reports",
+            "usage.tabCv": "LaTeX CVs",
             "screens.title": "Inside the app",
             "screens.intro": "Certdex has three views in the main sidebar. Switch tabs below to see each screen and what it handles.",
             "screens.tabDocuments": "Documents",
@@ -1418,7 +1421,7 @@
             "arch.tabLocation": "Residence catalog",
             "setup.eyebrow": "Local Setup",
             "setup.title": "Setup and commands",
-            "setup.intro": "On Debian or Ubuntu, install the native Tauri package with APT to obtain the PDF and OCR dependencies. Install Ollama and download the models once if you want local AI. Source builds additionally require Node.js, Rust and the Tauri development dependencies.",
+            "setup.intro": "On Debian or Ubuntu, install the native Tauri package with APT to obtain the PDF and OCR dependencies. Install Ollama and download the models once if you want local AI, and install pdflatex (such as TeX Live) separately if you want optional LaTeX CV PDF generation. Source builds additionally require Node.js, Rust and the Tauri development dependencies.",
             "setup.nativeTitle": "Install the Debian package from the build output",
             "setup.cmd1Title": "PDF and OCR tools (Debian / Ubuntu)",
             "setup.cmd2Title": "Optional models with Ollama running",
@@ -1426,7 +1429,7 @@
             "setup.cmd4Title": "Build and run frontend and Rust tests",
             "setup.copy": "Copy",
             "setup.copied": "Copied",
-            "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5, and local Ollama."
+            "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5, local Ollama, and LaTeX."
           },
           "pt-BR": {
             "meta.title": "Documentação do Certdex",
@@ -1457,19 +1460,20 @@
             "hero.ctaScreens": "Ver telas",
             "hero.ctaSetup": "Comandos de instalação",
             "hero.shotAlt": "Tela de Documentos do Certdex mostrando filtros, carga horária total e tabela de registros",
-            "hero.shotCaption": "Catálogo de Documentos: busca textual, filtros por tipo/ano/tag, soma de carga horária e relatório em PDF.",
+            "hero.shotCaption": "Catálogo de Documentos: busca textual, filtros por tipo/ano/tag, carga horária, relatório em PDF e currículos em LaTeX.",
             "facts.localTitle": "Arquivos e banco locais",
             "facts.localBody": "Cada arquivo recebe hash SHA-256, vai para a pasta configurada (~/Certdex por padrão) e fica indexado no SQLite app.db.",
             "facts.typesTitle": "11 tipos de documento",
             "facts.typesBody": "Certificado, curso, artigo, anais, apresentação, evento, prêmio, projeto, estágio, monitoria e outro.",
             "facts.languagesTitle": "3 idiomas integrados",
-            "facts.languagesBody": "Português do Brasil, Inglês e Espanhol do Uruguai na interface, nas respostas do chat e nos relatórios em PDF.",
+            "facts.languagesBody": "Português do Brasil, Inglês e Espanhol do Uruguai na interface, nas respostas do chat, nos relatórios em PDF e nos currículos.",
             "usage.title": "Guia de uso",
-            "usage.intro": "Veja passo a passo como configurar seu perfil inicial, cadastrar certificados, pesquisar no catálogo ou no Chat e exportar relatórios em PDF.",
+            "usage.intro": "Veja passo a passo como configurar o perfil inicial, cadastrar certificados, pesquisar no catálogo ou no Chat e exportar relatórios em PDF ou currículos em LaTeX.",
             "usage.tabSetup": "Perfil e residência",
             "usage.tabRegister": "Cadastro e edição",
             "usage.tabSearch": "Busca e Chat",
             "usage.tabReport": "Relatórios PDF",
+            "usage.tabCv": "Currículos LaTeX",
             "screens.title": "Por dentro do aplicativo",
             "screens.intro": "O Certdex divide a navegação lateral em três telas. Troque de aba abaixo para ver cada tela e o que ela faz.",
             "screens.tabDocuments": "Documentos",
@@ -1497,7 +1501,7 @@
             "arch.tabLocation": "Catálogo de localidades",
             "setup.eyebrow": "Ambiente Local",
             "setup.title": "Instalação e comandos",
-            "setup.intro": "No Debian ou Ubuntu, instale o pacote nativo do Tauri com o APT para obter as dependências de PDF e OCR. Para usar IA local, instale o Ollama e baixe os modelos uma vez. Para compilar a partir do código, instale também Node.js, Rust e as dependências de desenvolvimento do Tauri.",
+            "setup.intro": "No Debian ou Ubuntu, instale o pacote nativo do Tauri com o APT para obter as dependências de PDF e OCR. Para usar IA local, instale o Ollama e baixe os modelos uma vez; para gerar currículos em LaTeX opcionalmente, instale o pdflatex (como o TeX Live) à parte. Para compilar a partir do código, instale também Node.js, Rust e as dependências de desenvolvimento do Tauri.",
             "setup.nativeTitle": "Instalar o pacote Debian gerado pelo build",
             "setup.cmd1Title": "Ferramentas de PDF e OCR (Debian / Ubuntu)",
             "setup.cmd2Title": "Modelos opcionais com o Ollama ativo",
@@ -1505,7 +1509,7 @@
             "setup.cmd4Title": "Compilar e rodar testes do frontend e do Rust",
             "setup.copy": "Copiar",
             "setup.copied": "Copiado",
-            "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5 e Ollama local."
+            "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5, Ollama local e LaTeX."
           },
           "es-UY": {
             "meta.title": "Documentación de Certdex",
@@ -1536,19 +1540,20 @@
             "hero.ctaScreens": "Ver pantallas",
             "hero.ctaSetup": "Comandos de instalación",
             "hero.shotAlt": "Pantalla Documentos de Certdex mostrando filtros, carga horaria total y registros",
-            "hero.shotCaption": "Catálogo de Documentos: búsqueda de texto, filtros por tipo/año/etiqueta, suma de horas y reporte en PDF.",
+            "hero.shotCaption": "Catálogo de Documentos: búsqueda de texto, filtros por tipo/año/etiqueta, suma de horas, reporte en PDF y currículums LaTeX.",
             "facts.localTitle": "Archivos y base locales",
             "facts.localBody": "Cada archivo obtiene su hash SHA-256, se copia a tu carpeta configurada (~/Certdex por defecto) y se indexa en SQLite app.db.",
             "facts.typesTitle": "11 tipos de documento",
             "facts.typesBody": "Certificado, curso, artículo, actas, presentación, evento, premio, proyecto, pasantía, tutoría y otro.",
             "facts.languagesTitle": "3 idiomas integrados",
-            "facts.languagesBody": "Español de Uruguay, Inglés y Portugués de Brasil en la interfaz, las respuestas del chat y los informes en PDF.",
+            "facts.languagesBody": "Español de Uruguay, Inglés y Portugués de Brasil en la interfaz, las respuestas del chat, los informes en PDF y los currículums.",
             "usage.title": "Guía de uso",
-            "usage.intro": "Repasá paso a paso cómo configurar tu perfil inicial, registrar certificados, buscar en la lista o en el Chat y exportar informes PDF.",
+            "usage.intro": "Repasá paso a paso cómo configurar tu perfil inicial, registrar certificados, buscar en la lista o en el Chat y exportar informes PDF o currículums en LaTeX.",
             "usage.tabSetup": "Perfil y residencia",
             "usage.tabRegister": "Registro y edición",
             "usage.tabSearch": "Búsqueda y Chat",
             "usage.tabReport": "Informes PDF",
+            "usage.tabCv": "Currículums LaTeX",
             "screens.title": "Por dentro de la aplicación",
             "screens.intro": "Certdex organiza la barra lateral en tres vistas. Cambiá de pestaña abajo para ver cada pantalla y lo que hace.",
             "screens.tabDocuments": "Documentos",
@@ -1576,7 +1581,7 @@
             "arch.tabLocation": "Catálogo de localidades",
             "setup.eyebrow": "Entorno Local",
             "setup.title": "Instalación y comandos",
-            "setup.intro": "En Debian o Ubuntu, instalá el paquete nativo de Tauri con APT para obtener las dependencias de PDF y OCR. Para usar IA local, instalá Ollama y descargá los modelos una vez. Para compilar desde el código fuente, instalá también Node.js, Rust y las dependencias de desarrollo de Tauri.",
+            "setup.intro": "En Debian o Ubuntu, instalá el paquete nativo de Tauri con APT para obtener las dependencias de PDF y OCR. Para usar IA local, instalá Ollama y descargá los modelos una vez; para generar currículums en LaTeX de forma opcional, instalá pdflatex (como TeX Live) por separado. Para compilar desde el código fuente, instalá también Node.js, Rust y las dependencias de desarrollo de Tauri.",
             "setup.nativeTitle": "Instalar el paquete Debian generado al compilar",
             "setup.cmd1Title": "Herramientas PDF y OCR (Debian / Ubuntu)",
             "setup.cmd2Title": "Modelos opcionales con Ollama activo",
@@ -1584,7 +1589,7 @@
             "setup.cmd4Title": "Compilar y correr pruebas del frontend y Rust",
             "setup.copy": "Copiar",
             "setup.copied": "Copiado",
-            "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5 y Ollama local."
+            "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5, Ollama local y LaTeX."
           }
         };
 
@@ -1593,31 +1598,34 @@
             en: {
               kicker: "First launch & settings",
               heading: "Initial profile setup and residence",
-              summary: "On first launch, Certdex asks you to complete your profile before opening the main workspace. After saving, you can switch between Documents, Chat, and Profile from the sidebar.",
-              note: "Profile photo accepts PNG, JPEG, GIF, or WebP. You can update contact info, documents folder, language, or photo at any time.",
+              summary: "On first launch, Certdex asks you to complete your required contact and residence fields before opening the main workspace. After saving, full Profile editing unlocks optional links, summaries, and CV details.",
+              note: "Profile photo accepts PNG, JPEG, GIF, or WebP. Full edit mode adds headline, Google Scholar, additional info, education, experience, skills, and languages for CV generation.",
               steps: [
-                ["Complete required fields", "Fill in your contact details and location, then save to unlock Documents and Chat."],
-                ["Select residence offline", "Pick a country, then a state or department, then a city from the bundled offline catalogs."]
+                ["Complete required fields", "Fill in name, email, phone, and location, then save to unlock Documents and Chat."],
+                ["Select residence offline", "Pick a country, then a state or department, then a city from the bundled offline catalogs."],
+                ["Optional CV details later", "Open Profile anytime to add social links, summaries, headline, education, experience, skills, and languages."]
               ]
             },
             "pt-BR": {
               kicker: "Primeiro acesso e ajustes",
               heading: "Configuração inicial do perfil e residência",
-              summary: "Na primeira abertura, o Certdex pede os dados obrigatórios do perfil antes de liberar a área principal. Depois de salvar, você alterna entre Documentos, Chat e Perfil pela barra lateral.",
-              note: "A foto de perfil aceita PNG, JPEG, GIF ou WebP. Você pode atualizar contato, pasta de documentos, idioma ou foto quando quiser.",
+              summary: "Na primeira abertura, o Certdex pede os campos obrigatórios de contato e residência antes de liberar a área principal. Depois de salvar, a edição completa do Perfil libera links, resumos e dados opcionais de currículo.",
+              note: "A foto de perfil aceita PNG, JPEG, GIF ou WebP. O modo completo adiciona título profissional, Google Scholar, informações adicionais, formação, experiência, habilidades e idiomas para os currículos.",
               steps: [
-                ["Preencha os campos obrigatórios", "Informe seus dados de contato e localização e salve para liberar Documentos e Chat."],
-                ["Escolha a residência offline", "Selecione país, depois estado ou departamento e depois cidade a partir dos catálogos locais."]
+                ["Preencha os campos obrigatórios", "Informe nome, e-mail, telefone e localização e salve para liberar Documentos e Chat."],
+                ["Escolha a residência offline", "Selecione país, depois estado ou departamento e depois cidade a partir dos catálogos locais."],
+                ["Dados opcionais de currículo", "Abra Perfil quando quiser para incluir links, resumos, título profissional, formação, experiência, habilidades e idiomas."]
               ]
             },
             "es-UY": {
               kicker: "Primer inicio y ajustes",
               heading: "Configuración inicial del perfil y residencia",
-              summary: "Al abrir la aplicación por primera vez, Certdex pide completar el perfil antes de habilitar el espacio principal. Luego podés cambiar entre Documentos, Chat y Perfil desde la barra lateral.",
-              note: "La foto de perfil acepta PNG, JPEG, GIF o WebP. Podés editar datos de contacto, carpeta de documentos, idioma o foto en cualquier momento.",
+              summary: "Al abrir la aplicación por primera vez, Certdex pide los campos obligatorios de contacto y residencia antes de habilitar el espacio principal. Luego, la edición completa de Perfil habilita enlaces, resúmenes y datos opcionales del currículum.",
+              note: "La foto de perfil acepta PNG, JPEG, GIF o WebP. El modo completo suma titular, Google Scholar, información adicional, educación, experiencia, habilidades e idiomas para generar currículums.",
               steps: [
-                ["Completá los campos obligatorios", "Ingresá tus datos de contacto y ubicación y guardá para habilitar Documentos y Chat."],
-                ["Elegí tu residencia offline", "Seleccioná país, luego departamento o estado y después ciudad desde los catálogos locales."]
+                ["Completá los campos obligatorios", "Ingresá nombre, correo, teléfono y ubicación y guardá para habilitar Documentos y Chat."],
+                ["Elegí tu residencia offline", "Seleccioná país, luego departamento o estado y después ciudad desde los catálogos locales."],
+                ["Datos opcionales del CV después", "Abrí Perfil en cualquier momento para sumar enlaces, resúmenes, titular, educación, experiencia, habilidades e idiomas."]
               ]
             }
           },
@@ -1734,6 +1742,44 @@
                 ["Tabla y carga horaria total", "Lista título, institución, fecha y horas de cada fila visible y calcula la suma total de carga horaria."]
               ]
             }
+          },
+          cv: {
+            en: {
+              kicker: "LaTeX export",
+              heading: "Generating academic and professional CVs",
+              summary: "Compile a formatted PDF CV offline by combining your saved Profile details with matching records from your SQLite document catalog.",
+              note: "Requires a local pdflatex installation (such as TeX Live). Works completely offline without Ollama and shows a clear notice if pdflatex is not available.",
+              steps: [
+                ["Fill optional CV sections in Profile", "Add headline, academic/professional summaries, Google Scholar, additional info, education, experience, skills, and languages."],
+                ["Open the CV generator panel", "On Documents, click Generate CV next to Generate PDF report to expand the inline controls."],
+                ["Choose template and language", "Select Academic (monitoring, project, article, proceedings, presentation, event, award) or Professional (internship, project, certificate, course, award) and pick en, pt-BR, or es-UY (defaulting to the app language)."],
+                ["Generate CV PDF", "Click Generate CV PDF: Certdex populates embedded LaTeX templates, escapes special characters, omits empty sections, compiles via pdflatex, saves <documents_dir>/cv/cv-<template>-<locale>.pdf, and opens the PDF."]
+              ]
+            },
+            "pt-BR": {
+              kicker: "Exportação LaTeX",
+              heading: "Gerar currículos acadêmico e profissional",
+              summary: "Compile um currículo em PDF offline combinando os dados salvos no Perfil com os registros correspondentes do catálogo no SQLite.",
+              note: "Requer o pdflatex instalado localmente (como o TeX Live). Funciona totalmente offline sem o Ollama e exibe um aviso claro se o pdflatex estiver ausente.",
+              steps: [
+                ["Preencha os campos opcionais no Perfil", "Adicione título profissional, resumos acadêmico e profissional, Google Scholar, informações adicionais, formação, experiência, habilidades e idiomas."],
+                ["Abra o painel do gerador", "Em Documentos, clique em Gerar currículo ao lado de Gerar relatório em PDF."],
+                ["Escolha o modelo e o idioma", "Selecione Acadêmico (monitoria, projeto, artigo, anais, apresentação, evento e prêmio) ou Profissional (estágio, projeto, certificado, curso e prêmio) e escolha en, pt-BR ou es-UY (padrão do idioma ativo)."],
+                ["Gerar PDF do currículo", "Clique em Gerar PDF do currículo: o Certdex preenche os templates LaTeX embutidos, escapa caracteres especiais, omite seções vazias, compila com pdflatex, salva <documents_dir>/cv/cv-<template>-<locale>.pdf e abre o PDF."]
+              ]
+            },
+            "es-UY": {
+              kicker: "Exportación LaTeX",
+              heading: "Generar currículums académico y profesional",
+              summary: "Compilá un currículum en PDF offline combinando los datos guardados en Perfil con los registros correspondientes del catálogo SQLite.",
+              note: "Requiere tener pdflatex instalado localmente (como TeX Live). Funciona sin conexión y sin Ollama, y muestra un aviso claro si falta pdflatex.",
+              steps: [
+                ["Completá los datos opcionales en Perfil", "Agregá titular, resúmenes académico y profesional, Google Scholar, información adicional, educación, experiencia, habilidades e idiomas."],
+                ["Abrí el panel del generador", "En Documentos, presioná Generar currículum junto a Generar informe en PDF."],
+                ["Elegí el modelo y el idioma", "Seleccioná Académico (tutoría, proyecto, artículo, actas, presentación, evento y premio) o Profesional (pasantía, proyecto, certificado, curso y premio) y elegí en, pt-BR o es-UY (por defecto el idioma activo)."],
+                ["Generar PDF del currículum", "Presioná Generar PDF del currículum: Certdex completa las plantillas LaTeX integradas, escapa caracteres especiales, omite secciones vacías, compila con pdflatex, guarda <documents_dir>/cv/cv-<template>-<locale>.pdf y abre el archivo."]
+              ]
+            }
           }
         };
 
@@ -1745,11 +1791,12 @@
               heading: "Documents catalog, filters, and PDF export",
               caption: "Desktop view of Documents: search bar, type/year/tag filters, workload badge, and action table.",
               alt: "Certdex Documents screen showing 5 cataloged documents and filters",
-              summary: "Browse all saved certificates, narrow down by type, year, or tag, and register new files without losing edits you already typed.",
+              summary: "Browse all saved certificates, filter by type, year, or tag, switch into the dedicated form sub-view via New document or Edit, and export PDF reports or LaTeX CVs.",
               points: [
-                ["Live filtering and workload sum", "Totals recalculate automatically across visible rows, and tables collapse into labeled cards below 680 px."],
-                ["Safe registration and editing", "Duplicate hashes block accidental double imports, and edited form fields stay locked against late AI overwrites."],
-                ["Filtered PDF reports", "Generates certdex-report-YYYY-MM-DD.pdf via jsPDF using your profile details, active filters, and hour total."]
+                ["Live filtering and workload sum", "Totals recalculate automatically across visible rows, active filters stay intact across form sub-views, and tables collapse into labeled cards below 680 px."],
+                ["Dedicated sub-view & safe editing", "New document and Edit open a dedicated form (returning via Back to documents), duplicate SHA-256 hashes stop imports early, and edited fields stay locked against late AI overwrites."],
+                ["Filtered PDF reports", "Generates certdex-report-YYYY-MM-DD.pdf via jsPDF using your profile details, active filters, and hour total."],
+                ["LaTeX CV generator panel", "Generate CV opens toolbar controls for Academic or Professional templates across en, pt-BR, and es-UY, compiling via pdflatex to <documents_dir>/cv/cv-<template>-<locale>.pdf."]
               ]
             },
             "pt-BR": {
@@ -1757,11 +1804,12 @@
               heading: "Catálogo de documentos, filtros e exportação em PDF",
               caption: "Visão de Documentos: barra de busca, filtros por tipo/ano/tag, carga horária total e tabela de ações.",
               alt: "Tela Documentos do Certdex com cinco registros listados e barra de filtros",
-              summary: "Consulte todos os certificados salvos, filtre por tipo, ano ou tag e registre novos arquivos sem perder o que você já digitou.",
+              summary: "Consulte os certificados salvos, filtre por tipo, ano ou tag, acesse o formulário dedicado em Novo documento ou Editar e exporte relatórios ou currículos em PDF.",
               points: [
-                ["Filtros rápidos e soma de horas", "O total de horas acompanha os resultados visíveis, e a tabela vira cartões com rótulos abaixo de 680 px."],
-                ["Cadastro e edição protegidos", "O hash SHA-256 evita duplicados, e campos alterados manualmente não são sobrescritos pela IA."],
-                ["Relatórios em PDF filtrados", "Gera certdex-report-YYYY-MM-DD.pdf via jsPDF com seus dados do perfil, filtros ativos e soma das horas."]
+                ["Filtros rápidos e soma de horas", "O total de horas acompanha os resultados visíveis, os filtros permanecem ativos ao voltar do formulário e a tabela vira cartões abaixo de 680 px."],
+                ["Subtela de formulário protegida", "Novo documento e Editar abrem uma visualização separada (Voltar aos documentos retorna à lista), o hash SHA-256 bloqueia duplicados e campos editados não são sobrescritos."],
+                ["Relatórios em PDF filtrados", "Gera certdex-report-YYYY-MM-DD.pdf via jsPDF com seus dados do perfil, filtros ativos e soma das horas."],
+                ["Gerador de currículos LaTeX", "Gerar currículo abre controles na barra para os modelos Acadêmico e Profissional em en, pt-BR e es-UY, compilando com pdflatex para <documents_dir>/cv/cv-<template>-<locale>.pdf."]
               ]
             },
             "es-UY": {
@@ -1769,11 +1817,12 @@
               heading: "Catálogo de documentos, filtros y exportación a PDF",
               caption: "Vista de Documentos: buscador, filtros por tipo/año/etiqueta, total de horas y tabla de acciones.",
               alt: "Pantalla Documentos de Certdex con cinco certificados catalogados y filtros",
-              summary: "Recorré todos los certificados guardados, filtrá por tipo, año o etiqueta y registrá archivos nuevos sin pisar tus ediciones.",
+              summary: "Recorré los certificados guardados, filtrá por tipo, año o etiqueta, abrí la vista de formulario con Nuevo documento o Editar y exportá informes PDF o currículums LaTeX.",
               points: [
-                ["Filtros en vivo y suma horaria", "El total de horas se actualiza según los registros visibles y la tabla pasa a tarjetas debajo de 680 px."],
-                ["Registro y edición cuidados", "El hash SHA-256 frena archivos repetidos y los campos que editaste manualmente no se sobrescriben."],
-                ["Informes PDF filtrados", "Genera certdex-report-YYYY-MM-DD.pdf con jsPDF usando tu perfil, los filtros activos y el total de horas."]
+                ["Filtros en vivo y suma horaria", "El total de horas acompaña las filas visibles, los filtros se conservan al volver del formulario y la tabla pasa a tarjetas debajo de 680 px."],
+                ["Subvista dedicada y edición segura", "Nuevo documento y Editar abren un formulario separado (Volver a documentos regresa a la lista), el hash SHA-256 frena repetidos y tus cambios no se sobrescriben."],
+                ["Informes PDF filtrados", "Genera certdex-report-YYYY-MM-DD.pdf con jsPDF usando tu perfil, los filtros activos y el total de horas."],
+                ["Generador de currículums LaTeX", "Generar currículum despliega controles para los modelos Académico y Profesional en en, pt-BR y es-UY, compilando con pdflatex a <documents_dir>/cv/cv-<template>-<locale>.pdf."]
               ]
             }
           },
@@ -1823,10 +1872,11 @@
               heading: "Profile, documents folder, and offline residence catalog",
               caption: "Profile view showing language selector, contact fields, and country/state/city lookup.",
               alt: "Certdex Profile screen showing language selector, contact info, and Brazil residence fields",
-              summary: "First-time setup blocks the workspace until required contact and residence fields are saved. All fields stay editable later.",
+              summary: "First-time setup blocks the workspace until required contact and residence fields are saved. Full editing mode unlocks links, summaries, and optional CV details.",
               points: [
                 ["Offline location catalogs", "Country, state/department, and city lists load from bundled JSON assets in public/locations without network access."],
-                ["Automatic file organization", "Changing Documents folder or switching languages in Profile updates the workspace and report formatting immediately."]
+                ["Automatic file organization", "Changing Documents folder or switching languages in Profile updates the workspace and report formatting immediately."],
+                ["Optional CV details", "Full edit mode unlocks headline, Google Scholar, additional info, education, experience, skills, and languages used when compiling CVs."]
               ]
             },
             "pt-BR": {
@@ -1834,10 +1884,11 @@
               heading: "Perfil, pasta de documentos e catálogo de residência",
               caption: "Tela Perfil mostrando seletor de idioma, contato e consulta de país, estado e cidade.",
               alt: "Tela Perfil do Certdex exibindo idioma, dados de contato e endereço em Pelotas, Brasil",
-              summary: "No primeiro acesso, o aplicativo pede os campos obrigatórios antes de liberar o restante do sistema. Tudo pode ser editado depois.",
+              summary: "No primeiro acesso, o aplicativo pede os campos obrigatórios antes de liberar o restante do sistema. A edição completa libera links, resumos e campos opcionais de currículo.",
               points: [
                 ["Listas de localidades offline", "Países, estados ou departamentos e cidades vêm dos arquivos locais em public/locations, sem exigir internet."],
-                ["Pasta e idioma imediatos", "Trocar a pasta de documentos organiza os arquivos salvos, e mudar o idioma atualiza interface, chat e PDF na hora."]
+                ["Pasta e idioma imediatos", "Trocar a pasta de documentos organiza os arquivos salvos, e mudar o idioma atualiza interface, chat e PDF na hora."],
+                ["Dados opcionais de currículo", "O modo completo libera título profissional, Google Scholar, informações adicionais, formação, experiência, habilidades e idiomas para os currículos."]
               ]
             },
             "es-UY": {
@@ -1845,10 +1896,11 @@
               heading: "Perfil, carpeta de documentos y catálogo de residencia",
               caption: "Pantalla Perfil con selector de idioma, datos de contacto y búsqueda de país, departamento y ciudad.",
               alt: "Pantalla Perfil de Certdex mostrando selector de idioma, contacto y residencia en Brasil",
-              summary: "En el primer inicio pide los campos obligatorios antes de abrir el espacio principal. Después podés editar todo en cualquier momento.",
+              summary: "En el primer inicio pide los campos obligatorios antes de abrir el espacio principal. La edición completa habilita enlaces, resúmenes y datos opcionales del currículum.",
               points: [
                 ["Catálogos de localidades offline", "Países, departamentos o estados y ciudades cargan desde archivos JSON locales en public/locations."],
-                ["Carpeta e idioma al instante", "Cambiar la carpeta reorganiza los archivos guardados y elegir idioma actualiza interfaz, chat y reportes PDF."]
+                ["Carpeta e idioma al instante", "Cambiar la carpeta reorganiza los archivos guardados y elegir idioma actualiza interfaz, chat y reportes PDF."],
+                ["Datos opcionales del currículum", "El modo completo habilita titular, Google Scholar, información adicional, educación, experiencia, habilidades e idiomas para generar currículums."]
               ]
             }
           }
@@ -1892,15 +1944,15 @@
             code: "Regex fields: issue_date, start_date, end_date,\nworkload_hours, validation_code, validation_url",
             en: {
               heading: "Prefill structured patterns immediately",
-              body: "Regular expressions extract dates (YYYY-MM-DD), workload hours, verification codes, and URLs right after text extraction, even when Ollama is offline. Only untouched form fields are updated."
+              body: "Regular expressions support Portuguese, English, and Spanish certificates to extract dates (YYYY-MM-DD), workload hours, verification codes, and URLs right after text extraction, even when Ollama is offline. Only untouched form fields are updated."
             },
             "pt-BR": {
               heading: "Preencher padrões determinísticos na hora",
-              body: "Expressões regulares extraem datas (YYYY-MM-DD), carga horária, código de validação e URL logo após a leitura do texto, mesmo com o Ollama desligado. Só campos ainda não editados são preenchidos."
+              body: "Expressões regulares cobrem certificados em português, inglês e espanhol para extrair datas (YYYY-MM-DD), carga horária, código de validação e URL logo após a leitura do texto, mesmo com o Ollama desligado. Só campos ainda não editados são preenchidos."
             },
             "es-UY": {
               heading: "Completar patrones fijos al instante",
-              body: "Las expresiones regulares extraen fechas (YYYY-MM-DD), carga horaria, código de validación y URL apenas sale el texto, incluso sin Ollama. Solo se completan campos que todavía no editaste."
+              body: "Las expresiones regulares cubren certificados en portugués, inglés y español para extraer fechas (YYYY-MM-DD), carga horaria, código de validación y URL apenas sale el texto, incluso sin Ollama. Solo se completan campos que todavía no editaste."
             }
           },
           {
@@ -1973,7 +2025,7 @@
           "ollama-off": {
             en: {
               leftTitle: "Everything that works without Ollama",
-              leftBody: "Document registration, PDF text extraction, Tesseract OCR, deterministic regex autofill (dates, hours, codes, URLs), editing, deletion, catalog filters, and PDF report generation run 100% locally without Ollama.",
+              leftBody: "Document registration, PDF text extraction, Tesseract OCR, deterministic regex autofill (dates, hours, codes, URLs), editing, deletion, catalog filters, PDF report generation, and LaTeX CV export (when pdflatex is installed) run 100% locally without Ollama.",
               rightTitle: "Fallback behavior in Chat",
               rightBody: "FTS5 keyword search and exact catalog counts use the local database.",
               weights: [
@@ -1983,7 +2035,7 @@
             },
             "pt-BR": {
               leftTitle: "Tudo que funciona sem o Ollama",
-              leftBody: "Cadastro de arquivos, leitura de PDF, Tesseract OCR, preenchimento via regex (datas, horas, códigos e URLs), edição, exclusão, filtros e geração de relatório em PDF rodam sem depender do Ollama.",
+              leftBody: "Cadastro de arquivos, leitura de PDF, Tesseract OCR, preenchimento via regex (datas, horas, códigos e URLs), edição, exclusão, filtros, geração de relatório em PDF e exportação de currículos em LaTeX (com o pdflatex instalado) rodam sem depender do Ollama.",
               rightTitle: "Comportamento de fallback no Chat",
               rightBody: "A busca por palavras-chave no FTS5 e as contagens exatas consultam o banco local.",
               weights: [
@@ -1993,7 +2045,7 @@
             },
             "es-UY": {
               leftTitle: "Todo lo que funciona sin Ollama",
-              leftBody: "Registro de archivos, lectura de PDF, Tesseract OCR, autocompletado con regex (fechas, horas, códigos y URLs), edición, borrado, filtros e informes PDF funcionan por completo sin Ollama.",
+              leftBody: "Registro de archivos, lectura de PDF, Tesseract OCR, autocompletado con regex (fechas, horas, códigos y URLs), edición, borrado, filtros, informes PDF y generación de currículums en LaTeX (con pdflatex instalado) funcionan por completo sin Ollama.",
               rightTitle: "Respaldo automático en Chat",
               rightBody: "La búsqueda por palabras clave en FTS5 y los recuentos exactos usan la base local.",
               weights: [
@@ -2009,7 +2061,7 @@
             en: {
               cols: ["Table", "Role", "Key details"],
               rows: [
-                ["profile", "User identity", "Single row (id = 1) for name, email, phone, residence, links, photo_path, and documents_dir."],
+                ["profile", "User identity", "Single row (id = 1) for name, email, phone, residence, links (including google_scholar), summaries, headline, additional_info, photo_path, documents_dir, and JSON-serialized education, experience, skills, and languages lists."],
                 ["documents", "Core catalog", "Stores type (11 CHECK values), dates, workload_hours, validation fields, file_hash, file_path, and extracted_text."],
                 ["organizations", "Normalized issuers", "Deduplicated by normalized_name (accent-stripped lowercase) and referenced via organization_id."],
                 ["events", "Normalized events", "Deduplicated by normalized_name and linked to documents via event_id."],
@@ -2022,7 +2074,7 @@
             "pt-BR": {
               cols: ["Tabela", "Função", "Detalhes principais"],
               rows: [
-                ["profile", "Identidade", "Linha única (id = 1) com nome, e-mail, telefone, residência, links, photo_path e documents_dir."],
+                ["profile", "Identidade", "Linha única (id = 1) com nome, e-mail, telefone, residência, links (incluindo google_scholar), resumos, headline, additional_info, photo_path, documents_dir e listas education, experience, skills e languages em JSON."],
                 ["documents", "Catálogo central", "Guarda type (11 valores no CHECK), datas, workload_hours, validação, file_hash, file_path e extracted_text."],
                 ["organizations", "Emissores únicos", "Evita duplicação com normalized_name (minúsculas sem acento) via organization_id."],
                 ["events", "Eventos únicos", "Deduplicados por normalized_name e ligados ao documento via event_id."],
@@ -2035,7 +2087,7 @@
             "es-UY": {
               cols: ["Tabla", "Rol", "Detalles clave"],
               rows: [
-                ["profile", "Identidad", "Fila única (id = 1) para nombre, correo, teléfono, residencia, enlaces, photo_path y documents_dir."],
+                ["profile", "Identidad", "Fila única (id = 1) para nombre, correo, teléfono, residencia, enlaces (incluido google_scholar), resúmenes, headline, additional_info, photo_path, documents_dir y listas education, experience, skills y languages en JSON."],
                 ["documents", "Catálogo central", "Guarda type (11 valores en CHECK), fechas, workload_hours, validación, file_hash, file_path y extracted_text."],
                 ["organizations", "Emisores", "Deduplicados por normalized_name (minúsculas sin tildes) y referenciados con organization_id."],
                 ["events", "Eventos", "Deduplicados por normalized_name y vinculados mediante event_id."],
@@ -2052,12 +2104,15 @@
               rows: [
                 ["src/App.tsx", "Frontend shell", "Profile completion gate, sticky sidebar navigation, and active view switching."],
                 ["src/liquidGlass.css", "UI material", "Shared palette, translucent navigation, and legible content surfaces in the app and documentation."],
-                ["src/pages/Documents.tsx", "Documents view", "Search, multi-filter bar, CRUD form, duplicate SHA-256 check, and report trigger."],
+                ["src/pages/Documents.tsx", "Documents view", "Search, multi-filter bar, separate list/form sub-views, duplicate SHA-256 check, report trigger, and CV generator toggle."],
+                ["src/components/CvGenerator.tsx", "CV controls", "Inline Liquid Glass panel selecting Academic or Professional templates and CV language to invoke generate_cv_pdf."],
                 ["src/pages/Chat.tsx", "Chat view", "3-turn history payload, assistant/fallback rendering, and file action cards."],
-                ["src/pages/Profile.tsx", "Profile view", "Required setup form, photo upload, language switcher, and location selector."],
+                ["src/pages/Profile.tsx", "Profile view", "Required setup form, optional full-edit links and CV fields, photo upload, language switcher, and location selector."],
+                ["src/components/ProfileCvSections.tsx & src/profileCv.ts", "CV profile forms", "Repeatable education, experience, skill group, and language editors with payload normalization helpers."],
                 ["src/i18n.ts & src/i18n/*", "Localization", "System locale detection, certdex.locale storage, Intl formatting, and en/pt-BR/es-UY keys."],
                 ["src/report.ts", "PDF reports", "Formats profile header, active filter summary, document table, and hour sum via jsPDF."],
                 ["src-tauri/src/lib.rs & database.rs", "Tauri core", "Command registration, app.db migrations, startup file reorganization, and the background embedding worker."],
+                ["src-tauri/src/cv.rs & cv/", "CV generator", "Embedded Academic and Professional LaTeX templates, character escaping, document mapping, pdflatex compilation, and output saving."],
                 ["src-tauri/src/pdf.rs & regex_extraction.rs", "Extraction", "pdftotext, pdftoppm + Tesseract OCR, EXIF fix, and deterministic regex parsing."],
                 ["src-tauri/src/ollama.rs & document_analysis.rs", "Local LLM", "Structured qwen3:1.7b extraction and merge helper for DocumentAnalysis."],
                 ["src-tauri/src/search.rs & chat.rs", "Catalog search", "FTS5, semantic fallback, background embeddings, exact counts, and chat routing."]
@@ -2068,12 +2123,15 @@
               rows: [
                 ["src/App.tsx", "Shell React", "Bloqueio inicial do perfil, barra lateral fixa e troca entre telas."],
                 ["src/liquidGlass.css", "Visual Liquid Glass", "Paleta compartilhada, navegação translúcida e superfícies de leitura no app e na documentação."],
-                ["src/pages/Documents.tsx", "Tela Documentos", "Busca, filtros combinados, formulário com validação, checagem de hash e exportação PDF."],
+                ["src/pages/Documents.tsx", "Tela Documentos", "Busca, filtros combinados, subtelas separadas de lista e formulário, checagem de hash, relatório PDF e alternador do gerador de currículo."],
+                ["src/components/CvGenerator.tsx", "Controles de CV", "Painel Liquid Glass compacto para escolher modelo Acadêmico ou Profissional e idioma do currículo chamando generate_cv_pdf."],
                 ["src/pages/Chat.tsx", "Tela Chat", "Histórico de até 3 turnos, renderização de respostas e botões de ação nos cartões."],
-                ["src/pages/Profile.tsx", "Tela Perfil", "Cadastro obrigatório, foto de perfil, troca de idioma e seleção de residência."],
+                ["src/pages/Profile.tsx", "Tela Perfil", "Cadastro obrigatório inicial, links e campos opcionais de currículo na edição completa, foto de perfil, idioma e residência."],
+                ["src/components/ProfileCvSections.tsx e src/profileCv.ts", "Listas do currículo", "Editores repetíveis de formação, experiência, habilidades e idiomas com helpers de serialização."],
                 ["src/i18n.ts e src/i18n/*", "Localização", "Detecção automática, persistência em certdex.locale, Intl e dicionários en/pt-BR/es-UY."],
                 ["src/report.ts", "Relatórios PDF", "Monta cabeçalho do perfil, filtros ativos, tabela e carga horária total com jsPDF."],
-                ["src-tauri/src/lib.rs e database.rs", "Núcleo Tauri", "Registro de comandos, criação das tabelas em app.db e inicialização da indexação em segundo plano."],
+                ["src-tauri/src/lib.rs e database.rs", "Núcleo Tauri", "Registro de comandos, criação e migração das tabelas em app.db e indexação em segundo plano."],
+                ["src-tauri/src/cv.rs e cv/", "Gerador de CV", "Templates LaTeX Acadêmico e Profissional embutidos, escape de caracteres, mapeamento de documentos, compilação via pdflatex e salvamento do PDF."],
                 ["src-tauri/src/pdf.rs e regex_extraction.rs", "Extração", "pdftotext, pdftoppm + Tesseract OCR, rotação EXIF e regex para datas e códigos."],
                 ["src-tauri/src/ollama.rs e document_analysis.rs", "LLM local", "Extração em JSON com qwen3:1.7b e mescla com os campos de regex."],
                 ["src-tauri/src/search.rs e chat.rs", "Busca no catálogo", "FTS5, busca semântica, indexação em segundo plano, contagens exatas e roteamento do chat."]
@@ -2084,12 +2142,15 @@
               rows: [
                 ["src/App.tsx", "Shell React", "Puerta de configuración inicial, barra lateral fija y cambio entre vistas."],
                 ["src/liquidGlass.css", "Estilo Liquid Glass", "Paleta compartida, navegación translúcida y superficies de lectura en la app y en la documentación."],
-                ["src/pages/Documents.tsx", "Vista Documentos", "Buscador, filtros múltiples, formulario validado, chequeo de hash y reporte PDF."],
+                ["src/pages/Documents.tsx", "Vista Documentos", "Buscador, filtros múltiples, subvistas separadas de lista y formulario, chequeo de hash, reporte PDF y botón para abrir el generador de CV."],
+                ["src/components/CvGenerator.tsx", "Controles de CV", "Panel Liquid Glass para elegir plantilla Académica o Profesional e idioma del currículum llamando a generate_cv_pdf."],
                 ["src/pages/Chat.tsx", "Vista Chat", "Historial de hasta 3 turnos, respuestas con respaldo y tarjetas con botones de archivo."],
-                ["src/pages/Profile.tsx", "Vista Perfil", "Formulario inicial, foto de perfil, selector de idioma y residencia offline."],
+                ["src/pages/Profile.tsx", "Vista Perfil", "Formulario inicial obligatorio, enlaces y datos opcionales del CV en edición completa, foto de perfil, idioma y residencia offline."],
+                ["src/components/ProfileCvSections.tsx y src/profileCv.ts", "Secciones del CV", "Editores repetibles de educación, experiencia, habilidades e idiomas con helpers de normalización."],
                 ["src/i18n.ts y src/i18n/*", "Localización", "Detección de idioma, guardado en certdex.locale, formato Intl y diccionarios en/pt-BR/es-UY."],
                 ["src/report.ts", "Informes PDF", "Arma encabezado de perfil, filtros activos, tabla de documentos y total horario con jsPDF."],
-                ["src-tauri/src/lib.rs y database.rs", "Núcleo Tauri", "Registro de comandos, esquema en app.db, reorganización de carpeta e inicio de la indexación en segundo plano."],
+                ["src-tauri/src/lib.rs y database.rs", "Núcleo Tauri", "Registro de comandos, esquema y migraciones en app.db, reorganización de carpeta e indexación en segundo plano."],
+                ["src-tauri/src/cv.rs y cv/", "Generador de CV", "Plantillas LaTeX Académica y Profesional integradas, escape de caracteres, mapeo de documentos, compilación con pdflatex y guardado del PDF."],
                 ["src-tauri/src/pdf.rs y regex_extraction.rs", "Extracción", "pdftotext, pdftoppm + Tesseract OCR, corrección EXIF y patrones regex."],
                 ["src-tauri/src/ollama.rs y document_analysis.rs", "LLM local", "Extracción JSON con qwen3:1.7b y fusión con los campos determinísticos."],
                 ["src-tauri/src/search.rs y chat.rs", "Búsqueda en el catálogo", "FTS5, búsqueda semántica, indexación en segundo plano, recuentos exactos y enrutamiento del chat."]

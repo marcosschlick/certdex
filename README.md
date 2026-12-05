@@ -1,8 +1,8 @@
 # Certdex
 
-Certdex is an offline desktop app for cataloging PDF and image certificates. It extracts text from each file, runs a local LLM through Ollama to fill in metadata, and stores everything in a local SQLite database.
+Certdex is an offline desktop app for cataloging PDF and image certificates. It extracts text from each file, runs a local LLM through Ollama to fill in metadata, stores everything in a local SQLite database, and exports filtered PDF reports and LaTeX CVs.
 
-The interface, document types, chat search replies, and PDF reports support three languages: English (`en`), Brazilian Portuguese (`pt-BR`), and Uruguayan Spanish (`es-UY`). Certdex defaults to your system language (falling back to English) and lets you switch languages anytime in Profile.
+The interface, document types, chat search replies, PDF reports, and generated CVs support three languages: English (`en`), Brazilian Portuguese (`pt-BR`), and Uruguayan Spanish (`es-UY`). Certdex defaults to your system language (falling back to English) and lets you switch languages anytime in Profile.
 
 The name combines "cert" (certificate) and "dex" (from Pokedex).
 
@@ -13,6 +13,7 @@ The name combines "cert" (certificate) and "dex" (from Pokedex).
 - SQLite via `sqlx` (local database and FTS5 index)
 - Ollama with `qwen3:1.7b` and `nomic-embed-text` (local LLM and embeddings)
 - `poppler-utils` and `tesseract` (PDF text extraction and OCR)
+- `pdflatex` (optional local LaTeX compiler for academic and professional CV PDFs)
 
 ## Native installation
 
@@ -30,11 +31,13 @@ For optional AI features, [install and start Ollama](https://ollama.com/download
 ollama pull qwen3:1.7b && ollama pull nomic-embed-text
 ```
 
-Certdex uses `qwen3:1.7b` for metadata suggestions and generated chat replies. It uses `nomic-embed-text` for semantic search. With both models downloaded, inference runs locally and works offline. Registration, text extraction, keyword search and exact catalog counts also work without Ollama.
+Certdex uses `qwen3:1.7b` for metadata suggestions and generated chat replies. It uses `nomic-embed-text` for semantic search. With both models downloaded, inference runs locally and works offline. Registration, text extraction, keyword search, exact catalog counts, PDF reports, and LaTeX CV generation (with `pdflatex`) also work without Ollama.
 
 Native Tauri installers integrate with the desktop and its PDF tools. The release plan uses `.deb` on Debian-based Linux, `.msi` or a setup executable on Windows, and `.dmg` on macOS. Docker can provide a repeatable Linux build environment. Running the desktop app in a container would add display, file access and GPU configuration. Keeping Ollama and its optional model downloads separate also keeps installers smaller and allows users to reuse an existing service. A fully offline installation requires staging the installer, runtime dependencies and any desired models in advance. [Tauri distribution guide](https://v2.tauri.app/distribute/)
 
 The Debian package declares its OCR and PDF dependencies. Windows and macOS still need packaging and clean-machine verification for Poppler, Tesseract and the OCR language files, along with installer signing for distribution.
+
+Optional CV PDF generation requires a local LaTeX installation providing `pdflatex` and the packages used by the templates (`geometry`, `babel` with English, Brazilian Portuguese, and Spanish support, `xcolor`, `hyperref`, `titlesec`, and `enumitem`), such as TeX Live (`texlive-latex-base`, `texlive-latex-extra`, `texlive-lang-portuguese`, and `texlive-lang-spanish` on Debian or Ubuntu). TeX Live is not declared in the Debian package dependencies, and Certdex shows a localized error if `pdflatex` is missing.
 
 ## Optional isolated Ollama
 
@@ -57,9 +60,18 @@ When you close Certdex, the dedicated server still applies its idle timeout. Pre
 
 ## Document registration and chat
 
-You can edit fields while Certdex reads the file. Once the file is validated and read, you can save it while Ollama is still preparing suggestions. Suggestions fill untouched fields only. Saving uses the values currently visible in the form. Certdex commits the keyword index with the document and creates semantic embeddings in the background. Pending embeddings resume on the next launch or retry while the app is running. Updated documents are searchable by keyword immediately while their vectors are refreshed.
+On the Documents screen, clicking **New document** or **Edit** opens a dedicated form sub-view and returns to the list via **Back to documents** while keeping active filters. You can edit fields while Certdex reads the file; deterministic regex extraction handles Portuguese, English, and Spanish certificate patterns before AI analysis. Once the file is validated and read, you can save it while Ollama is still preparing suggestions. Suggestions fill untouched fields only. Saving uses the values currently visible in the form. Certdex commits the keyword index with the document and creates semantic embeddings in the background. Pending embeddings resume on the next launch or retry while the app is running. Updated documents are searchable by keyword immediately while their vectors are refreshed.
 
 Questions such as “How many certificates do I have?” and “How many documents do I have from 2025?” return a SQLite count, including zero. A certificate count includes only the `certificate` type. A document count includes all types. The year uses the issue date, then the start or end date when needed. Counts are currently supported for the whole catalog or a single year. For other catalog questions, chat looks up keywords first and tries semantic search when there are no keyword matches and vectors are available.
+
+## Profile and CV generation
+
+Initial setup requires only basic contact and residence fields (`name`, `email`, `phone`, `city`, `state`, and `country`). In full editing mode, Profile unlocks optional CV fields persisted in SQLite (`headline`, `google_scholar`, `additional_info`, plus `education`, `experience`, `skills`, and `languages` lists) alongside social links, professional and academic summaries, profile photo, language, and documents folder.
+
+From the Documents toolbar, click **Generate CV** to pick a template (`academic` or `professional`) and CV language (`en`, `pt-BR`, or `es-UY`, defaulting to the active app language). Clicking **Generate CV PDF** runs the Rust `generate_cv_pdf` command, populates the templates embedded from `cv/academic/` or `cv/professional/` with profile data and matching catalog documents (escaping LaTeX special characters and omitting empty sections), compiles with `pdflatex` in a temporary directory, writes `<documents_dir>/cv/cv-<template>-<locale>.pdf`, cleans up temporary files, and opens the PDF:
+
+- **Academic template**: includes `monitoring` records (in experience), `project`, academic output (`article`, `proceedings`, `presentation`, `event`), and `award` documents.
+- **Professional template**: includes `internship` records (in experience), `project`, certifications (`certificate`, `course`), and `award` documents (in additional information).
 
 ## Build from source
 
@@ -89,4 +101,4 @@ cargo test --manifest-path src-tauri/Cargo.toml
 
 ## Documentation
 
-- [Documentation](docs/index.html) is the interactive offline guide covering initial profile setup, registering documents, search and chat, PDF reports, the extraction pipeline, local AI usage, and the SQLite schema in English, Brazilian Portuguese, and Uruguayan Spanish.
+- [Documentation](docs/index.html) is the interactive offline guide covering initial profile setup, registering documents, search and chat, PDF reports, LaTeX CV generation, the extraction pipeline, local AI usage, and the SQLite schema in English, Brazilian Portuguese, and Uruguayan Spanish.
