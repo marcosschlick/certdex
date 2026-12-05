@@ -16,13 +16,13 @@ const PROFESSIONAL_PREAMBLE: &str = include_str!("../../cv/professional/preamble
 const PROFESSIONAL_SECTIONS: &str = include_str!("../../cv/professional/sections.tex");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CvTemplate {
+enum CvTemplate {
     Academic,
     Professional,
 }
 
 impl CvTemplate {
-    pub(crate) fn parse(value: &str) -> Result<Self, String> {
+    fn parse(value: &str) -> Result<Self, String> {
         match value.trim() {
             "academic" => Ok(Self::Academic),
             "professional" => Ok(Self::Professional),
@@ -30,7 +30,7 @@ impl CvTemplate {
         }
     }
 
-    pub(crate) fn slug(self) -> &'static str {
+    fn slug(self) -> &'static str {
         match self {
             Self::Academic => "academic",
             Self::Professional => "professional",
@@ -46,14 +46,14 @@ impl CvTemplate {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum CvLocale {
+enum CvLocale {
     En,
     PtBr,
     EsUy,
 }
 
 impl CvLocale {
-    pub(crate) fn parse(value: &str) -> Result<Self, String> {
+    fn parse(value: &str) -> Result<Self, String> {
         match value.trim() {
             "en" => Ok(Self::En),
             "pt-BR" => Ok(Self::PtBr),
@@ -62,7 +62,7 @@ impl CvLocale {
         }
     }
 
-    pub(crate) fn code(self) -> &'static str {
+    fn code(self) -> &'static str {
         match self {
             Self::En => "en",
             Self::PtBr => "pt-BR",
@@ -70,7 +70,7 @@ impl CvLocale {
         }
     }
 
-    pub(crate) fn babel_name(self) -> &'static str {
+    fn babel_name(self) -> &'static str {
         match self {
             Self::En => "english",
             Self::PtBr => "brazilian",
@@ -79,7 +79,7 @@ impl CvLocale {
     }
 }
 
-pub(crate) fn escape_latex(text: &str) -> String {
+fn escape_latex(text: &str) -> String {
     let mut escaped = String::with_capacity(text.len());
     for ch in text.chars() {
         match ch {
@@ -144,6 +144,15 @@ fn join_non_empty<'a>(parts: impl IntoIterator<Item = &'a str>, separator: &str)
         .join(separator)
 }
 
+fn join_escaped_bar<'a>(parts: impl IntoIterator<Item = &'a str>) -> String {
+    parts
+        .into_iter()
+        .map(inline_text)
+        .filter(|part| !part.is_empty())
+        .collect::<Vec<_>>()
+        .join(" \\textbar\\ ")
+}
+
 fn strip_url_scheme(value: &str) -> &str {
     let lower = value.to_ascii_lowercase();
     if lower.starts_with("https://") {
@@ -171,22 +180,26 @@ fn format_email_link(raw: &str) -> Option<String> {
     Some(format_link(trimmed, &format!("mailto:{trimmed}")))
 }
 
-fn format_web_link(raw: &str, prefix: Option<&str>) -> Option<String> {
+fn normalize_web_url(raw: &str, prefix: Option<&str>) -> Option<String> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return None;
     }
     let lower = trimmed.to_ascii_lowercase();
-    let full_url = if lower.starts_with("https://") || lower.starts_with("http://") {
-        trimmed.to_string()
+    if lower.starts_with("https://") || lower.starts_with("http://") {
+        Some(trimmed.to_string())
     } else if let Some(base) = prefix
         && !trimmed.contains('.')
         && !trimmed.contains('/')
     {
-        format!("{base}{}", trimmed.trim_start_matches('@'))
+        Some(format!("{base}{}", trimmed.trim_start_matches('@')))
     } else {
-        format!("https://{trimmed}")
-    };
+        Some(format!("https://{trimmed}"))
+    }
+}
+
+fn format_web_link(raw: &str, prefix: Option<&str>) -> Option<String> {
+    let full_url = normalize_web_url(raw, prefix)?;
     let label = strip_url_scheme(&full_url).trim_end_matches('/');
     let visible = if label.is_empty() { &full_url } else { label };
     Some(format_link(visible, &full_url))
@@ -224,7 +237,7 @@ fn format_orcid_link(raw: &str) -> Option<String> {
     format_web_link(trimmed, None)
 }
 
-pub(crate) fn render_main_tex(locale: CvLocale) -> String {
+fn render_main_tex(locale: CvLocale) -> String {
     format!(
         "\\documentclass[10pt,a4paper]{{article}}\n\n\\input{{preamble}}\n\n\\begin{{document}}\n\n\\selectlanguage{{{}}}\n\n\\pagestyle{{empty}}\n\n\\input{{content}}\n\n\\end{{document}}\n",
         locale.babel_name()
@@ -445,16 +458,21 @@ fn render_education(template: CvTemplate, profile: &Profile) -> String {
             } else {
                 &details
             };
+            let subtitle_institution = if degree.is_empty() {
+                ""
+            } else {
+                institution.as_str()
+            };
             let (subtitle, right) = match template {
                 CvTemplate::Academic => (
-                    join_non_empty([institution.as_str(), location.as_str()], ", "),
+                    join_non_empty([subtitle_institution, location.as_str()], ", "),
                     period.clone(),
                 ),
                 CvTemplate::Professional if period.is_empty() => {
-                    (institution.clone(), location.clone())
+                    (subtitle_institution.to_string(), location.clone())
                 }
                 CvTemplate::Professional => (
-                    join_non_empty([institution.as_str(), location.as_str()], ", "),
+                    join_non_empty([subtitle_institution, location.as_str()], ", "),
                     period.clone(),
                 ),
             };
@@ -542,7 +560,9 @@ fn render_experience(profile: &Profile, extra_docs: &[&DocumentListItem], locale
             &escape_latex(&collapse_whitespace(&subtitle)),
             &escape_latex(&period),
         );
-        if let (Some(_), Some(title)) = (role_raw, title_raw) {
+        if let (Some(role), Some(title)) = (role_raw, title_raw)
+            && !role.eq_ignore_ascii_case(&title)
+        {
             block.push_str(&render_itemize(&[escape_latex(&title)]));
         }
         blocks.push(block);
@@ -572,44 +592,29 @@ fn render_projects(documents: &[&DocumentListItem], locale: CvLocale) -> String 
             let url = document
                 .validation_url
                 .as_deref()
-                .and_then(|raw| format_web_link(raw, None).map(|_| raw.trim()))
-                .filter(|raw| !raw.is_empty());
-            let mut block = if let Some(raw_url) = url {
-                let full_url = {
-                    let lower = raw_url.to_ascii_lowercase();
-                    if lower.starts_with("https://") || lower.starts_with("http://") {
-                        raw_url.to_string()
-                    } else {
-                        format!("https://{raw_url}")
-                    }
-                };
-                let subtitle = join_non_empty(
-                    [
-                        tags.as_str(),
-                        document.organization.as_deref().unwrap_or(""),
-                        document.event.as_deref().unwrap_or(""),
-                        period.as_str(),
-                    ],
-                    " | ",
-                );
+                .and_then(|raw| normalize_web_url(raw, None));
+            let mut block = if let Some(full_url) = url {
+                let subtitle = join_escaped_bar([
+                    tags.as_str(),
+                    document.organization.as_deref().unwrap_or(""),
+                    document.event.as_deref().unwrap_or(""),
+                    period.as_str(),
+                ]);
                 format!(
                     "\\resumeproject\n    {{{}}}\n    {{{}}}\n    {{{}}}",
                     escape_latex(&title),
-                    escape_latex(&collapse_whitespace(&subtitle)),
+                    subtitle,
                     escape_latex_url(&full_url)
                 )
             } else {
-                let subtitle = join_non_empty(
-                    [
-                        document.organization.as_deref().unwrap_or(""),
-                        document.event.as_deref().unwrap_or(""),
-                        tags.as_str(),
-                    ],
-                    " | ",
-                );
+                let subtitle = join_escaped_bar([
+                    document.organization.as_deref().unwrap_or(""),
+                    document.event.as_deref().unwrap_or(""),
+                    tags.as_str(),
+                ]);
                 render_resume_entry(
                     &escape_latex(&title),
-                    &escape_latex(&collapse_whitespace(&subtitle)),
+                    &subtitle,
                     &escape_latex(&period),
                 )
             };
@@ -646,6 +651,8 @@ fn render_academic_output(documents: &[&DocumentListItem], locale: CvLocale) -> 
                 .join("; ");
             let heading = if authors.is_empty() {
                 escape_latex(&title)
+            } else if authors.ends_with('.') {
+                format!("{} ``{}''", escape_latex(&authors), escape_latex(&title))
             } else {
                 format!("{}. ``{}''", escape_latex(&authors), escape_latex(&title))
             };
@@ -791,7 +798,7 @@ fn render_languages(profile: &Profile) -> String {
         .join(" \\quad\n")
 }
 
-pub(crate) fn render_content_tex(
+fn render_content_tex(
     template: CvTemplate,
     locale: CvLocale,
     profile: &Profile,
@@ -918,7 +925,7 @@ fn create_temp_directory() -> Result<PathBuf, String> {
     }
 }
 
-pub(crate) fn compile_and_save_cv(
+fn compile_and_save_cv(
     documents_dir: &Path,
     template: CvTemplate,
     locale: CvLocale,
@@ -1238,10 +1245,12 @@ mod tests {
         assert!(content.contains("Algorithms \\& Data Structures"));
         assert!(content.contains("\\resumesection{\\researchprojectstitle}"));
         assert!(content.contains("\\resumeproject\n    {Certdex Catalog}"));
+        assert!(content.contains("Rust, SQLite \\textbar\\ IFSul \\textbar\\ 2025 -- 2026"));
         assert!(content.contains("https://github.com/ada/certdex\\#v1\\_0?a=1\\&b=2\\%20"));
         assert!(content.contains("\\resumeentry\n    {Internal Parser}"));
         assert!(content.contains("\\resumesection{\\academicoutputtitle}"));
-        assert!(content.contains("Lovelace, A.; Babbage, C.. ``100\\% Safe Memory \\& Types''"));
+        assert!(content.contains("Lovelace, A.; Babbage, C. ``100\\% Safe Memory \\& Types''"));
+        assert!(!content.contains("C.. ``"));
         assert!(content.contains("Artigo científico"));
         assert!(content.contains("Publicação em anais"));
         assert!(!content.contains("Ponencia"));
@@ -1319,10 +1328,46 @@ mod tests {
         assert!(!content.contains("\\resumesection{\\certificationstitle}"));
         assert!(!content.contains("\\resumesection{\\additionalinfotitle}"));
         assert!(!content.contains("\\begin{itemize}"));
+
+        let fallback_edu = Profile {
+            name: "Maria".into(),
+            education: vec![EducationEntry {
+                degree: String::new(),
+                institution: "IFSul".into(),
+                location: "Pelotas".into(),
+                period: "2024".into(),
+                details: String::new(),
+            }],
+            ..Profile::default()
+        };
+        let same_role_title_doc = DocumentListItem {
+            role: Some("Teaching Assistant".into()),
+            organization: Some("IFSul".into()),
+            start_date: Some("2024-01-01".into()),
+            ..base_document(20, "monitoring", "teaching assistant")
+        };
+        let edge_content = render_content_tex(
+            CvTemplate::Academic,
+            CvLocale::En,
+            &fallback_edu,
+            &[same_role_title_doc],
+        );
+        assert!(edge_content.contains("\\resumeentry\n    {IFSul}\n    {Pelotas}\n    {2024}"));
+        assert!(edge_content.contains("\\resumeentry\n    {Teaching Assistant}\n    {IFSul}\n    {2024}"));
+        assert!(!edge_content.contains("\\begin{itemize}"));
     }
 
     #[test]
     fn handles_missing_pdflatex_and_compile_errors_while_cleaning_temp_dir() {
+        let temp_prefix = format!("certdex-cv-{}-", std::process::id());
+        let count_temp_cv_dirs = || {
+            fs::read_dir(std::env::temp_dir())
+                .unwrap()
+                .filter_map(|entry| entry.ok())
+                .filter(|entry| entry.file_name().to_string_lossy().starts_with(&temp_prefix))
+                .count()
+        };
+
         let root = std::env::temp_dir().join(format!(
             "certdex-cv-test-{}-{}",
             std::process::id(),
@@ -1343,6 +1388,7 @@ mod tests {
             Path::new("/nonexistent/pdflatex-binary"),
         );
         assert_eq!(missing.unwrap_err(), "cv.latex_unavailable");
+        assert_eq!(count_temp_cv_dirs(), 0);
 
         #[cfg(unix)]
         {
@@ -1355,10 +1401,12 @@ mod tests {
                 Path::new("false"),
             );
             assert_eq!(failed.unwrap_err(), "cv.compile_failed");
+            assert_eq!(count_temp_cv_dirs(), 0);
         }
 
         if Command::new("pdflatex").arg("--version").output().is_ok() {
             for (template, locale) in [
+                (CvTemplate::Academic, CvLocale::En),
                 (CvTemplate::Academic, CvLocale::PtBr),
                 (CvTemplate::Professional, CvLocale::EsUy),
             ] {
@@ -1374,7 +1422,25 @@ mod tests {
                 assert!(pdf_path.starts_with(root.join("cv")));
                 let bytes = fs::read(&pdf_path).unwrap();
                 assert!(bytes.starts_with(b"%PDF-"));
+                assert_eq!(count_temp_cv_dirs(), 0);
             }
+
+            let empty_profile = Profile::default();
+            for template in [CvTemplate::Academic, CvTemplate::Professional] {
+                let pdf_path = compile_and_save_cv(
+                    &root,
+                    template,
+                    CvLocale::En,
+                    &empty_profile,
+                    &[],
+                    Path::new("pdflatex"),
+                )
+                .unwrap();
+                let bytes = fs::read(&pdf_path).unwrap();
+                assert!(bytes.starts_with(b"%PDF-"));
+                assert_eq!(count_temp_cv_dirs(), 0);
+            }
+
             fs::remove_dir_all(&root).unwrap();
         }
     }

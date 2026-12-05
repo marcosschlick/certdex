@@ -833,7 +833,7 @@ mod tests {
             for (index, id) in ids.iter().enumerate() {
                 let weight = 1.0 - (index as f32) * 0.02;
                 save_document_embedding(
-                    &mut *pool.acquire().await.unwrap(),
+                    &mut pool.acquire().await.unwrap(),
                     *id,
                     embedding_model(),
                     &[weight, 0.2, 0.0],

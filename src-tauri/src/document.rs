@@ -1893,7 +1893,7 @@ mod tests {
                 .unwrap();
             let id = load_documents(&pool).await.unwrap()[0].id;
             crate::search::save_document_embedding(
-                &mut *pool.acquire().await.unwrap(),
+                &mut pool.acquire().await.unwrap(),
                 id,
                 "nomic-embed-text",
                 &[0.5, 0.5],
