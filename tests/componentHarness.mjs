@@ -91,11 +91,14 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
   vm.runInNewContext(source("../src/documentForm.ts"), { exports: formModule.exports });
   const profileModule = { exports: {} };
   vm.runInNewContext(source("../src/profile.ts"), { exports: profileModule.exports });
+  const profileCvModule = { exports: {} };
+  vm.runInNewContext(source("../src/profileCv.ts"), { exports: profileCvModule.exports });
   const locationModule = { exports: {} };
   vm.runInNewContext(source("../src/profileLocation.ts"), { exports: locationModule.exports, fetch: options.fetch });
   const validationModule = { exports: {} };
   vm.runInNewContext(source("../src/formValidation.ts"), { exports: validationModule.exports });
   const FilePicker = function FilePicker() {};
+  const ProfileCvSections = function ProfileCvSections() {};
   const ProfileLocation = function ProfileLocation() {};
   const Chat = function Chat() {};
   const Documents = function Documents() {};
@@ -129,6 +132,7 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
       if (id === "react") return react;
       if (id === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "fragment" };
       if (id === "../components/FilePicker") return { __esModule: true, default: FilePicker };
+      if (id === "../components/ProfileCvSections") return { __esModule: true, default: ProfileCvSections };
       if (id === "../components/ProfileLocation") return { __esModule: true, default: ProfileLocation };
       if (id === "./pages/Chat") return { __esModule: true, default: Chat };
       if (id === "./pages/Documents") return { __esModule: true, default: Documents };
@@ -136,6 +140,7 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
       if (id === "../documentForm") return formModule.exports;
       if (id === "../formValidation") return validationModule.exports;
       if (id === "../profile" || id === "./profile") return profileModule.exports;
+      if (id === "../profileCv" || id === "./profileCv" || id === "../profileCv.ts") return profileCvModule.exports;
       if (id === "../profileLocation") return locationModule.exports;
       if (id === "../report") return reportModule.exports;
       if (id === "../i18n.ts" || id === "../i18n") return i18nModule.exports;

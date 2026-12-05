@@ -274,6 +274,7 @@ h1 {
 }
 
 .profile-fields label,
+.profile-cv label,
 .document-filter {
   display: grid;
   gap: 6px;
@@ -299,6 +300,8 @@ h1 {
 .profile-fields input:not([type="file"]),
 .profile-fields textarea,
 .profile-fields select,
+.profile-cv input:not([type="file"]),
+.profile-cv textarea,
 .document-filter select,
 .document-filter input {
   width: 100%;
@@ -319,13 +322,16 @@ h1 {
 .profile-fields input:not([type="file"]):focus,
 .profile-fields textarea:focus,
 .profile-fields select:focus,
+.profile-cv input:not([type="file"]):focus,
+.profile-cv textarea:focus,
 .document-filter select:focus,
 .document-filter input:focus {
   border-color: var(--blue);
   background: var(--field-fill-hover);
 }
 
-.profile-fields textarea {
+.profile-fields textarea,
+.profile-cv textarea {
   resize: vertical;
 }
 
@@ -371,6 +377,100 @@ textarea::placeholder {
 .location-fields legend {
   padding: 0 10px 0 0;
   font-weight: 650;
+}
+
+.profile-cv {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 20px;
+}
+
+.profile-cv-header {
+  display: grid;
+  gap: 4px;
+}
+
+.profile-cv-header h2,
+.cv-section-header h3 {
+  margin: 0;
+  font-weight: 650;
+}
+
+.profile-cv-header h2 {
+  font-size: 18px;
+}
+
+.cv-hint,
+.cv-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.cv-section {
+  display: grid;
+  gap: 12px;
+  padding-top: 16px;
+  box-shadow: inset 0 1px 0 var(--glass-divider);
+}
+
+.cv-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.cv-section-header h3 {
+  font-size: 14px;
+}
+
+.cv-entry {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--glass-control);
+}
+
+.cv-entry-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+.cv-entry-grid-three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.cv-entry-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.cv-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  align-items: end;
+  gap: 12px 14px;
+}
+
+.cv-remove {
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--red);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, transform 140ms var(--ease-out);
 }
 
 select {
@@ -462,7 +562,7 @@ select option:checked {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :is(.sidebar nav button, .glass-cta, .glass-secondary, .open-pdf, .delete-confirm, .chat-action-open, .chat-action-reveal):active:not(:disabled) {
+  :is(.sidebar nav button, .glass-cta, .glass-secondary, .open-pdf, .delete-confirm, .cv-remove, .chat-action-open, .chat-action-reveal):active:not(:disabled) {
     transform: scale(0.97);
   }
 }
@@ -471,6 +571,7 @@ select option:checked {
 .glass-secondary:disabled,
 .open-pdf:disabled,
 .delete-confirm:disabled,
+.cv-remove:disabled,
 .chat-action-open:disabled,
 .chat-action-reveal:disabled,
 input:disabled,
@@ -486,6 +587,8 @@ textarea:disabled {
 .profile-fields input:focus-visible,
 .profile-fields textarea:focus-visible,
 .profile-fields select:focus-visible,
+.profile-cv input:focus-visible,
+.profile-cv textarea:focus-visible,
 .document-filter select:focus-visible,
 .document-filter input:focus-visible,
 .open-pdf:focus-visible,
@@ -495,7 +598,8 @@ textarea:disabled {
   outline-offset: 2px;
 }
 
-.delete-confirm:focus-visible {
+.delete-confirm:focus-visible,
+.cv-remove:focus-visible {
   outline: 2px solid var(--red);
   outline-offset: 2px;
 }
@@ -508,6 +612,8 @@ textarea:disabled {
   .profile-fields input:not([type="file"]):hover:not(:disabled):not(:focus),
   .profile-fields textarea:hover:not(:disabled):not(:focus),
   .profile-fields select:hover:not(:disabled):not(:focus),
+  .profile-cv input:not([type="file"]):hover:not(:disabled):not(:focus),
+  .profile-cv textarea:hover:not(:disabled):not(:focus),
   .document-filter select:hover:not(:disabled):not(:focus),
   .document-filter input:hover:not(:disabled):not(:focus) {
     border-color: var(--glass-edge);
@@ -521,7 +627,8 @@ textarea:disabled {
   .open-pdf:hover:not(:disabled),
   .chat-action-open:hover:not(:disabled),
   .chat-action-reveal:hover:not(:disabled),
-  .delete-confirm:hover:not(:disabled) {
+  .delete-confirm:hover:not(:disabled),
+  .cv-remove:hover:not(:disabled) {
     text-decoration: underline;
     text-underline-offset: 4px;
   }
@@ -956,6 +1063,20 @@ textarea:disabled {
     padding: 16px;
   }
 
+  .profile-cv {
+    padding: 16px;
+  }
+
+  .cv-entry-grid,
+  .cv-entry-grid-three,
+  .cv-row {
+    grid-template-columns: 1fr;
+  }
+
+  .cv-row .cv-remove {
+    justify-self: start;
+  }
+
   .location-fields {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1039,6 +1160,7 @@ textarea:disabled {
 
   .open-pdf,
   .delete-confirm,
+  .cv-remove,
   .chat-action-open,
   .chat-action-reveal {
     transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;

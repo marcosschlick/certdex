@@ -38,6 +38,14 @@ test("requires all basic profile fields during editing as well as setup", async 
     assert.equal(input("Email").props.type, "email");
     if (!setup) {
       input("Documents folder").props.onChange({ target: { value: "~/CustomCerts" } });
+    } else {
+      assert.equal(view.find((node) => node.type?.name === "ProfileCvSections"), undefined);
+      for (const hiddenLabel of ["Headline", "Google Scholar", "Additional information"]) {
+        assert.equal(
+          view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === hiddenLabel),
+          undefined,
+        );
+      }
     }
     await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
     assert.equal(saves, 1);
@@ -46,6 +54,13 @@ test("requires all basic profile fields during editing as well as setup", async 
     assert.equal(savedProfile.city, profile.city);
     assert.equal(savedProfile.state, profile.state);
     assert.equal(savedProfile.country, profile.country);
+    assert.equal(savedProfile.headline, "");
+    assert.equal(savedProfile.google_scholar, "");
+    assert.equal(savedProfile.additional_info, "");
+    assert.deepEqual(JSON.parse(JSON.stringify(savedProfile.education)), []);
+    assert.deepEqual(JSON.parse(JSON.stringify(savedProfile.experience)), []);
+    assert.deepEqual(JSON.parse(JSON.stringify(savedProfile.skills)), []);
+    assert.deepEqual(JSON.parse(JSON.stringify(savedProfile.languages)), []);
   }
 });
 
@@ -74,4 +89,81 @@ test("profile language selector defaults to system language, saves locally, and 
   languageSelect().props.onChange({ target: { value: "es-UY" } });
   assert.equal(view.storage.getItem("certdex.locale"), "es-UY");
   assert.equal(view.find((node) => node.type === "button" && node.props.type === "submit").props.children, "Guardar cambios");
+});
+
+test("edits optional CV fields and normalizes structured CV lists when saving profile", async () => {
+  const profile = {
+    name: "Name", email: "name@example.com", phone: "123", city: "City", state: "State", country: "Country",
+    github: "", linkedin: "", orcid: "", website: "", professional_summary: "", academic_summary: "", documents_dir: "",
+    headline: "", google_scholar: "", additional_info: "",
+    education: [], experience: [], skills: [], languages: [],
+  };
+  let savedProfile;
+  const view = createComponent("Profile", (command, args) => {
+    if (command === "get_profile") return Promise.resolve(profile);
+    if (command === "save_profile") { savedProfile = args.profile; return Promise.resolve(); }
+    throw new Error(command);
+  }, true, { setup: false });
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  const input = (label) => view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === label).props.children[1];
+  input("Headline").props.onChange({ target: { value: "Software Engineer | Researcher" } });
+  input("Google Scholar").props.onChange({ target: { value: "https://scholar.example.com/user" } });
+  input("Additional information").props.onChange({ target: { value: "Open source contributor" } });
+
+  const cvSections = () => view.find((node) => node.type?.name === "ProfileCvSections");
+  cvSections().props.onChange({
+    education: [
+      { degree: " B.S. in Systems Analysis ", institution: " IFSul ", location: "Pelotas", period: "2022 - 2026", details: "" },
+      { degree: "  ", institution: "", location: "", period: "", details: "" },
+    ],
+    experience: [
+      { role: " Researcher ", organization: "IFSul Lab", period: "2024 - 2026", highlightsText: " Built PDF pipeline \n\n Integrated local LLM " },
+    ],
+    skills: [
+      { category: " Languages ", itemsText: " Rust , TypeScript , " },
+      { category: "", itemsText: "   " },
+    ],
+    languages: [
+      { language: " Portuguese ", proficiency: " Native " },
+    ],
+  });
+
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+  assert.deepEqual(JSON.parse(JSON.stringify(savedProfile)), {
+    name: "Name",
+    email: "name@example.com",
+    phone: "123",
+    city: "City",
+    state: "State",
+    country: "Country",
+    github: "",
+    linkedin: "",
+    orcid: "",
+    website: "",
+    professional_summary: "",
+    academic_summary: "",
+    documents_dir: "",
+    headline: "Software Engineer | Researcher",
+    google_scholar: "https://scholar.example.com/user",
+    additional_info: "Open source contributor",
+    education: [
+      { degree: "B.S. in Systems Analysis", institution: "IFSul", location: "Pelotas", period: "2022 - 2026", details: "" },
+    ],
+    experience: [
+      { role: "Researcher", organization: "IFSul Lab", period: "2024 - 2026", highlights: ["Built PDF pipeline", "Integrated local LLM"] },
+    ],
+    skills: [
+      { category: "Languages", items: ["Rust", "TypeScript"] },
+    ],
+    languages: [
+      { language: "Portuguese", proficiency: "Native" },
+    ],
+  });
+  assert.equal("highlightsText" in savedProfile.experience[0], false);
+  assert.equal("itemsText" in savedProfile.skills[0], false);
+  assert.equal(cvSections().props.value.education.length, 1);
+  assert.equal(cvSections().props.value.skills.length, 1);
+  assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Profile saved.");
 });
