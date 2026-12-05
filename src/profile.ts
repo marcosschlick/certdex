@@ -1,3 +1,13 @@
+declare global {
+  interface Window {
+    __TAURI__: {
+      core: {
+        invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
+      };
+    };
+  }
+}
+
 export const requiredProfileFields = ["name", "email", "phone", "city", "state", "country"] as const;
 
 export function isProfileComplete(profile: Record<(typeof requiredProfileFields)[number], string>): boolean {

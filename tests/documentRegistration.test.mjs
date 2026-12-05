@@ -564,7 +564,7 @@ test("toggles between list and form views while preserving active filters and pl
   assert.equal(searchInput().props.value, "rust");
 });
 
-test("toggles CV generator panel in documents toolbar with matching aria attributes", async () => {
+test("keeps primary and secondary action hierarchy without CV generator controls", async () => {
   const view = createDocuments((command) => {
     if (command === "list_documents") return Promise.resolve([]);
     if (command === "list_academic_options") return Promise.resolve({ organizations: [], events: [], people: [], tags: [] });
@@ -573,19 +573,14 @@ test("toggles CV generator panel in documents toolbar with matching aria attribu
   view.find(() => false);
   await new Promise(setImmediate);
 
-  const toggleButton = () => view.find((node) => node.type === "button" && node.props.children === "Generate CV");
-  assert.equal(toggleButton().props["aria-expanded"], false);
-  assert.equal(toggleButton().props["aria-pressed"], false);
-  assert.equal(toggleButton().props["aria-controls"], "cv-generator-panel");
   assert.equal(view.find((node) => node.type?.name === "CvGenerator"), undefined);
+  assert.equal(view.find((node) => node.type === "button" && node.props.children === "Generate CV"), undefined);
 
-  toggleButton().props.onClick();
-  assert.equal(toggleButton().props["aria-expanded"], true);
-  assert.equal(toggleButton().props["aria-pressed"], true);
-  assert.ok(view.find((node) => node.type?.name === "CvGenerator"));
+  const newDocButton = view.find((node) => node.type === "button" && node.props.children === "New document");
+  const reportButton = view.find((node) => node.type === "button" && node.props.children === "Generate PDF report");
+  const workloadBadge = view.find((node) => node.type === "p" && typeof node.props.children === "string" && node.props.children.startsWith("Total workload:"));
 
-  toggleButton().props.onClick();
-  assert.equal(toggleButton().props["aria-expanded"], false);
-  assert.equal(toggleButton().props["aria-pressed"], false);
-  assert.equal(view.find((node) => node.type?.name === "CvGenerator"), undefined);
+  assert.ok(newDocButton.props.className.includes("glass-cta"));
+  assert.ok(reportButton.props.className.includes("glass-secondary"));
+  assert.equal(workloadBadge.props.className, "workload-chip");
 });

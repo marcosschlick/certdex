@@ -7,11 +7,13 @@ export const en = {
   "app.mainNavigation": "Main navigation",
 
   "nav.documents": "Documents",
+  "nav.resume": "Resume",
   "nav.chat": "Chat",
   "nav.profile": "Profile",
 
   "file.choose": "Choose file",
   "file.none": "No file selected",
+  "form.unsavedChanges": "Unsaved changes",
   "validation.required": "Fill in the highlighted field.",
   "validation.email": "Enter a valid email address.",
   "validation.url": "Enter a valid URL.",
@@ -38,6 +40,7 @@ export const en = {
   "profile.locationLoading": "Loading locations…",
   "profile.locationLoadError": "Could not load locations.",
   "profile.noCities": "The catalog has no cities for this region.",
+  "profile.links": "Links",
   "profile.github": "GitHub",
   "profile.linkedin": "LinkedIn",
   "profile.orcid": "ORCID",
@@ -86,6 +89,12 @@ export const en = {
   "profile.saveError": "Could not save the profile. Please try again.",
   "profile.photoSaved": "Profile photo saved.",
   "profile.photoSaveError": "Could not save the profile photo.",
+
+  "resume.title": "Resume",
+  "resume.loading": "Loading resume…",
+  "resume.loadError": "Could not load the resume. Please reopen this page to try again.",
+  "resume.saved": "Resume saved.",
+  "resume.saveError": "Could not save the resume. Please try again.",
 
   "documents.title": "Documents",
   "documents.newDocument": "New document",
@@ -236,7 +245,6 @@ export const en = {
   "report.totalWorkloadOne": "Total workload: {hours} hours ({count} document)",
   "report.totalWorkloadMany": "Total workload: {hours} hours ({count} documents)",
 
-  "cv.openGenerator": "Generate CV",
   "cv.panelAria": "CV generator",
   "cv.templateLabel": "Template",
   "cv.templateAcademic": "Academic",

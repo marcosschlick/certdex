@@ -9,11 +9,13 @@ export const ptBR: Dictionary = {
   "app.mainNavigation": "Navegação principal",
 
   "nav.documents": "Documentos",
+  "nav.resume": "Currículo",
   "nav.chat": "Chat",
   "nav.profile": "Perfil",
 
   "file.choose": "Selecionar arquivo",
   "file.none": "Nenhum arquivo selecionado",
+  "form.unsavedChanges": "Alterações não salvas",
   "validation.required": "Preencha o campo destacado.",
   "validation.email": "Digite um endereço de e-mail válido.",
   "validation.url": "Digite uma URL válida.",
@@ -40,6 +42,7 @@ export const ptBR: Dictionary = {
   "profile.locationLoading": "Carregando localidades…",
   "profile.locationLoadError": "Não foi possível carregar as localidades.",
   "profile.noCities": "O catálogo não tem cidades para esta região.",
+  "profile.links": "Links",
   "profile.github": "GitHub",
   "profile.linkedin": "LinkedIn",
   "profile.orcid": "ORCID",
@@ -88,6 +91,12 @@ export const ptBR: Dictionary = {
   "profile.saveError": "Não foi possível salvar o perfil. Tente novamente.",
   "profile.photoSaved": "Foto de perfil salva.",
   "profile.photoSaveError": "Não foi possível salvar a foto de perfil.",
+
+  "resume.title": "Currículo",
+  "resume.loading": "Carregando currículo…",
+  "resume.loadError": "Não foi possível carregar o currículo. Reabra esta página para tentar novamente.",
+  "resume.saved": "Currículo salvo.",
+  "resume.saveError": "Não foi possível salvar o currículo. Tente novamente.",
 
   "documents.title": "Documentos",
   "documents.newDocument": "Novo documento",
@@ -238,7 +247,6 @@ export const ptBR: Dictionary = {
   "report.totalWorkloadOne": "Carga horária total: {hours} horas ({count} documento)",
   "report.totalWorkloadMany": "Carga horária total: {hours} horas ({count} documentos)",
 
-  "cv.openGenerator": "Gerar currículo",
   "cv.panelAria": "Gerador de currículo",
   "cv.templateLabel": "Modelo",
   "cv.templateAcademic": "Acadêmico",

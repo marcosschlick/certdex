@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import CvGenerator from "../components/CvGenerator";
 import FilePicker from "../components/FilePicker";
 import { applyDocumentAnalysis, emptyDocumentForm, matchesDocumentFilters, type DocumentAnalysis, type DocumentForm } from "../documentForm";
 import { invalidFieldMessage } from "../formValidation";
@@ -69,7 +68,6 @@ function Documents() {
   const [generatingReport, setGeneratingReport] = useState(false);
   const [reportStatus, setReportStatus] = useState<UiMessage>(null);
   const [reportError, setReportError] = useState<UiMessage>(null);
-  const [cvOpen, setCvOpen] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [filter, setFilter] = useState("");
@@ -404,7 +402,7 @@ function Documents() {
               {documents && !listError && (
                 <>
                   <div className="documents-toolbar">
-                    <p className="liquid-glass-chip workload-chip">{t("documents.totalWorkload", { hours: formatNumber(totalHours) })}</p>
+                    <p className="workload-chip">{t("documents.totalWorkload", { hours: formatNumber(totalHours) })}</p>
                     <div className="profile-actions">
                       <button
                         type="button"
@@ -414,21 +412,10 @@ function Documents() {
                       >
                         {generatingReport ? t("documents.generatingReport") : t("documents.generateReport")}
                       </button>
-                      <button
-                        type="button"
-                        className="liquid-glass-chip glass-secondary glass-option"
-                        aria-expanded={cvOpen}
-                        aria-pressed={cvOpen}
-                        aria-controls="cv-generator-panel"
-                        onClick={() => setCvOpen((open) => !open)}
-                      >
-                        {t("cv.openGenerator")}
-                      </button>
-                      {reportStatus && <p role="status" className="surface-notice">{renderMessage(reportStatus)}</p>}
-                      {reportError && <p role="alert" className="surface-notice">{renderMessage(reportError)}</p>}
                     </div>
                   </div>
-                  {cvOpen && <CvGenerator />}
+                  {reportStatus && <p role="status" className="surface-notice">{renderMessage(reportStatus)}</p>}
+                  {reportError && <p role="alert" className="surface-notice">{renderMessage(reportError)}</p>}
                 </>
               )}
               {listError ? <p role="alert" className="surface-notice">{t("documents.loadError")}</p> : documents === null ? <p role="status" className="surface-notice">{t("documents.loading")}</p> : (

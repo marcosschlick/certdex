@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import {
   dictionaries,
   formatDate,
@@ -119,4 +121,23 @@ test("formats dates and numbers using Intl according to active locale", () => {
     assert.equal(formatDate(locale, null), "—");
     assert.equal(formatNumber(locale, 1234.5), expectedNumber(locale));
   }
+});
+
+test("every non-dynamic translation key is referenced in source files", () => {
+  const srcRoot = path.resolve(import.meta.dirname, "..", "src");
+  const collectSource = (dir) => {
+    let combined = "";
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = path.join(dir, entry.name);
+      if (entry.isDirectory() && entry.name !== "i18n") combined += collectSource(fullPath);
+      else if (entry.isFile() && /\.(ts|tsx)$/.test(entry.name)) combined += `\n${fs.readFileSync(fullPath, "utf8")}`;
+    }
+    return combined;
+  };
+  const sourceText = collectSource(srcRoot);
+  const unused = Object.keys(dictionaries.en).filter((key) => {
+    if (key.startsWith("docType.") || key.startsWith("error.") || key.startsWith("warning.")) return false;
+    return !sourceText.includes(`"${key}"`) && !sourceText.includes(`'${key}'`);
+  });
+  assert.deepEqual(unused, []);
 });

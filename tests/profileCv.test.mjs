@@ -5,10 +5,14 @@ import {
   emptyExperienceEntry,
   emptyLanguageEntry,
   emptySkillGroup,
+  hasProfileChanges,
+  hasResumeChanges,
   parseCommaList,
   parseLineList,
   toProfileCvForm,
   toProfileCvPayload,
+  toProfileFormData,
+  toProfileSavePayload,
 } from "../src/profileCv.ts";
 import { createComponent } from "./componentHarness.mjs";
 
@@ -157,4 +161,47 @@ test("ProfileCvSections renders localized labels and adds, edits, and removes en
     buttonByText("Remove").props.onClick();
   }
   assert.deepEqual(JSON.parse(JSON.stringify(current)), { education: [], experience: [], skills: [], languages: [] });
+});
+
+test("detects profile and resume changes independently without cross-triggering", () => {
+  const base = toProfileFormData({
+    name: "Ada",
+    email: "ada@example.com",
+    phone: "123",
+    city: "Pelotas",
+    state: "RS",
+    country: "Brazil",
+    github: "ada",
+    linkedin: "",
+    orcid: "",
+    website: "",
+    professional_summary: "Summary",
+    academic_summary: "",
+    documents_dir: "~/Certdex",
+    headline: "Engineer",
+    google_scholar: "",
+    additional_info: "",
+    education: [{ degree: "B.S.", institution: "IFSul", location: "Pelotas", period: "2024", details: "" }],
+    experience: [],
+    skills: [{ category: "Core", items: ["Rust"] }],
+    languages: [],
+  });
+
+  assert.equal(hasProfileChanges(base, base), false);
+  assert.equal(hasResumeChanges(base, base), false);
+
+  const profileChanged = { ...base, github: "ada-dev" };
+  assert.equal(hasProfileChanges(profileChanged, base), true);
+  assert.equal(hasResumeChanges(profileChanged, base), false);
+
+  const resumeChanged = { ...base, headline: "Principal Engineer" };
+  assert.equal(hasProfileChanges(resumeChanged, base), false);
+  assert.equal(hasResumeChanges(resumeChanged, base), true);
+
+  const skillsChanged = { ...base, skills: [{ category: "Core", itemsText: "Rust, TypeScript" }] };
+  assert.equal(hasProfileChanges(skillsChanged, base), false);
+  assert.equal(hasResumeChanges(skillsChanged, base), true);
+
+  const saved = toProfileSavePayload(skillsChanged);
+  assert.deepEqual(saved.skills, [{ category: "Core", items: ["Rust", "TypeScript"] }]);
 });

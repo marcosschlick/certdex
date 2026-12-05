@@ -203,7 +203,12 @@ h1 {
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  animation: fade-enter 160ms var(--ease-out);
+  transform-origin: right center;
+  animation: popover-enter 160ms var(--ease-out);
+}
+
+:is([role="dialog"], [role="menu"]) {
+  animation: popover-enter 180ms var(--ease-out);
 }
 
 .surface-notice {
@@ -379,6 +384,23 @@ textarea::placeholder {
   font-weight: 650;
 }
 
+.profile-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 20px;
+  min-width: 0;
+  margin: 8px 0 0;
+  padding: 18px 0 0;
+  border: 0;
+  background: transparent;
+  box-shadow: inset 0 1px 0 var(--glass-divider);
+}
+
+.profile-links legend {
+  padding: 0 10px 0 0;
+  font-weight: 650;
+}
+
 .profile-cv {
   display: grid;
   gap: 18px;
@@ -497,8 +519,14 @@ select option:checked {
 }
 
 .workload-chip {
+  display: inline-flex;
+  align-items: center;
   margin: 0;
-  color: var(--text);
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--panel-fill);
+  color: var(--text-muted);
   font-size: 13px;
   font-weight: 600;
 }
@@ -511,15 +539,59 @@ select option:checked {
   margin-top: 20px;
 }
 
+.sticky-save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.sticky-save-bar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 10;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-radius: var(--radius-md);
+  transform-origin: bottom center;
+  animation: save-bar-enter 180ms var(--ease-out);
+}
+
+.sticky-save-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--blue);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sticky-save-label::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.sticky-save-bar .sticky-save-actions {
+  margin-left: auto;
+}
+
+.sticky-save-bar .surface-notice {
+  order: -1;
+  margin: 0;
+  padding: 6px 10px;
+  font-size: 13px;
+}
+
 .documents-toolbar .profile-actions {
   margin-top: 0;
 }
 
 .cv-generator {
-  margin: 0 0 16px;
-  padding: 16px 20px;
-  transform-origin: top right;
-  animation: cv-panel-enter 180ms var(--ease-out);
+  margin: 20px 0 0;
+  padding: 18px 20px;
 }
 
 .cv-generator-controls {
@@ -632,8 +704,12 @@ select option:checked {
   background: rgb(242 116 116 / 10%);
 }
 
+button:not(.liquid-glass-chip, .glass-option, .open-pdf, .delete-confirm, .cv-remove, .chat-action-open, .chat-action-reveal) {
+  transition: transform 140ms var(--ease-out);
+}
+
 @media (prefers-reduced-motion: no-preference) {
-  :is(.sidebar nav button, .glass-cta, .glass-secondary, .open-pdf, .delete-confirm, .cv-remove, .cv-segment, .chat-action-open, .chat-action-reveal):active:not(:disabled) {
+  button:active:not(:disabled) {
     transform: scale(0.97);
   }
 }
@@ -1151,8 +1227,14 @@ textarea:disabled {
     justify-self: start;
   }
 
-  .location-fields {
+  .location-fields,
+  .profile-links {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sticky-save-bar {
+    bottom: 12px;
+    padding: 10px 12px;
   }
 
   .document-filters {
@@ -1171,7 +1253,6 @@ textarea:disabled {
 
   .cv-generator {
     padding: 14px 16px;
-    transform-origin: top center;
   }
 
   .cv-generator-controls {
@@ -1238,10 +1319,17 @@ textarea:disabled {
   }
 }
 
-@keyframes cv-panel-enter {
+@keyframes popover-enter {
   from {
     opacity: 0;
-    transform: translateY(-4px) scale(0.98);
+    transform: scale(0.95);
+  }
+}
+
+@keyframes save-bar-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.95);
   }
 }
 
@@ -1254,11 +1342,12 @@ textarea:disabled {
 @media (prefers-reduced-motion: reduce) {
   .page-stage,
   .documents-stage,
-  .cv-generator,
+  .sticky-save-bar,
   .chat-message,
   .chat-result-card,
   .surface-notice,
-  .delete-actions {
+  .delete-actions,
+  :is([role="dialog"], [role="menu"]) {
     animation-name: fade-enter;
     animation-duration: 150ms;
     animation-timing-function: ease;
@@ -1274,7 +1363,8 @@ textarea:disabled {
   .delete-confirm,
   .cv-remove,
   .chat-action-open,
-  .chat-action-reveal {
+  .chat-action-reveal,
+  button:not(.liquid-glass-chip, .glass-option, .open-pdf, .delete-confirm, .cv-remove, .chat-action-open, .chat-action-reveal) {
     transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease;
   }
 }

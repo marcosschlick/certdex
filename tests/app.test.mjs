@@ -50,6 +50,10 @@ test("gates workspace behind profile setup, retries on load error, and switches 
   assert.ok(app.find((node) => node.type?.name === "Documents"));
   assert.equal(app.find((node) => node.type === "button" && node.props.children === "Documents").props["aria-current"], "page");
 
+  app.find((node) => node.type === "button" && node.props.children === "Resume").props.onClick();
+  assert.ok(app.find((node) => node.type?.name === "Resume"));
+  assert.equal(app.find((node) => node.type === "button" && node.props.children === "Resume").props["aria-current"], "page");
+
   app.find((node) => node.type === "button" && node.props.children === "Chat").props.onClick();
   assert.ok(app.find((node) => node.props?.className === "app app-chat"));
   assert.ok(app.find((node) => node.type?.name === "Chat"));

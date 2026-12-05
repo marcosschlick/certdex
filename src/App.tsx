@@ -3,6 +3,7 @@ import { useI18n } from "./i18nContext";
 import Chat from "./pages/Chat";
 import Documents from "./pages/Documents";
 import Profile from "./pages/Profile";
+import Resume from "./pages/Resume";
 import { isProfileComplete } from "./profile";
 import "./App.css";
 
@@ -10,7 +11,7 @@ function App() {
   const { t } = useI18n();
   const [setup, setSetup] = useState<"loading" | "required" | "complete" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
-  const [page, setPage] = useState<"documents" | "chat" | "profile">("documents");
+  const [page, setPage] = useState<"documents" | "resume" | "chat" | "profile">("documents");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoRevision, setPhotoRevision] = useState(0);
 
@@ -75,6 +76,14 @@ function App() {
           <button
             type="button"
             className="glass-option"
+            aria-current={page === "resume" ? "page" : undefined}
+            onClick={() => setPage("resume")}
+          >
+            {t("nav.resume")}
+          </button>
+          <button
+            type="button"
+            className="glass-option"
             aria-current={page === "chat" ? "page" : undefined}
             onClick={() => setPage("chat")}
           >
@@ -94,6 +103,8 @@ function App() {
         <div key={page} className="page-stage">
           {page === "documents" ? (
             <Documents />
+          ) : page === "resume" ? (
+            <Resume />
           ) : page === "chat" ? (
             <Chat />
           ) : (

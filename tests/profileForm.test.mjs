@@ -36,11 +36,18 @@ test("requires all basic profile fields during editing as well as setup", async 
       location().props.onChange({ ...location().props.value, [field]: profile[field] });
     }
     assert.equal(input("Email").props.type, "email");
+    assert.equal(view.find((node) => node.type?.name === "ProfileCvSections"), undefined);
+    for (const cvLabel of ["Headline", "Professional summary", "Academic summary", "Additional information"]) {
+      assert.equal(
+        view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === cvLabel),
+        undefined,
+      );
+    }
     if (!setup) {
       input("Documents folder").props.onChange({ target: { value: "~/CustomCerts" } });
+      assert.ok(input("Google Scholar"));
     } else {
-      assert.equal(view.find((node) => node.type?.name === "ProfileCvSections"), undefined);
-      for (const hiddenLabel of ["Headline", "Google Scholar", "Additional information"]) {
+      for (const hiddenLabel of ["Documents folder", "Google Scholar"]) {
         assert.equal(
           view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === hiddenLabel),
           undefined,
@@ -91,12 +98,26 @@ test("profile language selector defaults to system language, saves locally, and 
   assert.equal(view.find((node) => node.type === "button" && node.props.type === "submit").props.children, "Guardar cambios");
 });
 
-test("edits optional CV fields and normalizes structured CV lists when saving profile", async () => {
+test("edits links and documents folder while preserving existing CV data on save", async () => {
   const profile = {
     name: "Name", email: "name@example.com", phone: "123", city: "City", state: "State", country: "Country",
-    github: "", linkedin: "", orcid: "", website: "", professional_summary: "", academic_summary: "", documents_dir: "",
-    headline: "", google_scholar: "", additional_info: "",
-    education: [], experience: [], skills: [], languages: [],
+    github: "old-gh", linkedin: "", orcid: "", google_scholar: "", website: "", documents_dir: "",
+    headline: "Software Engineer | Researcher",
+    professional_summary: "Existing professional summary",
+    academic_summary: "Existing academic summary",
+    additional_info: "Open source contributor",
+    education: [
+      { degree: "B.S. in Systems Analysis", institution: "IFSul", location: "Pelotas", period: "2022 - 2026", details: "" },
+    ],
+    experience: [
+      { role: "Researcher", organization: "IFSul Lab", period: "2024 - 2026", highlights: ["Built PDF pipeline"] },
+    ],
+    skills: [
+      { category: "Languages", items: ["Rust", "TypeScript"] },
+    ],
+    languages: [
+      { language: "Portuguese", proficiency: "Native" },
+    ],
   };
   let savedProfile;
   const view = createComponent("Profile", (command, args) => {
@@ -108,62 +129,63 @@ test("edits optional CV fields and normalizes structured CV lists when saving pr
   await new Promise(setImmediate);
 
   const input = (label) => view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === label).props.children[1];
-  input("Headline").props.onChange({ target: { value: "Software Engineer | Researcher" } });
+  input("GitHub").props.onChange({ target: { value: "new-gh" } });
+  input("LinkedIn").props.onChange({ target: { value: "https://linkedin.com/in/ada" } });
+  input("ORCID").props.onChange({ target: { value: "0000-0001-2345-6789" } });
   input("Google Scholar").props.onChange({ target: { value: "https://scholar.example.com/user" } });
-  input("Additional information").props.onChange({ target: { value: "Open source contributor" } });
-
-  const cvSections = () => view.find((node) => node.type?.name === "ProfileCvSections");
-  cvSections().props.onChange({
-    education: [
-      { degree: " B.S. in Systems Analysis ", institution: " IFSul ", location: "Pelotas", period: "2022 - 2026", details: "" },
-      { degree: "  ", institution: "", location: "", period: "", details: "" },
-    ],
-    experience: [
-      { role: " Researcher ", organization: "IFSul Lab", period: "2024 - 2026", highlightsText: " Built PDF pipeline \n\n Integrated local LLM " },
-    ],
-    skills: [
-      { category: " Languages ", itemsText: " Rust , TypeScript , " },
-      { category: "", itemsText: "   " },
-    ],
-    languages: [
-      { language: " Portuguese ", proficiency: " Native " },
-    ],
-  });
+  input("Website").props.onChange({ target: { value: "https://ada.example.com" } });
+  input("Documents folder").props.onChange({ target: { value: "~/Archive" } });
 
   await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
   assert.deepEqual(JSON.parse(JSON.stringify(savedProfile)), {
-    name: "Name",
-    email: "name@example.com",
-    phone: "123",
-    city: "City",
-    state: "State",
-    country: "Country",
-    github: "",
-    linkedin: "",
-    orcid: "",
-    website: "",
-    professional_summary: "",
-    academic_summary: "",
-    documents_dir: "",
-    headline: "Software Engineer | Researcher",
+    ...profile,
+    github: "new-gh",
+    linkedin: "https://linkedin.com/in/ada",
+    orcid: "0000-0001-2345-6789",
     google_scholar: "https://scholar.example.com/user",
-    additional_info: "Open source contributor",
-    education: [
-      { degree: "B.S. in Systems Analysis", institution: "IFSul", location: "Pelotas", period: "2022 - 2026", details: "" },
-    ],
-    experience: [
-      { role: "Researcher", organization: "IFSul Lab", period: "2024 - 2026", highlights: ["Built PDF pipeline", "Integrated local LLM"] },
-    ],
-    skills: [
-      { category: "Languages", items: ["Rust", "TypeScript"] },
-    ],
-    languages: [
-      { language: "Portuguese", proficiency: "Native" },
-    ],
+    website: "https://ada.example.com",
+    documents_dir: "~/Archive",
   });
-  assert.equal("highlightsText" in savedProfile.experience[0], false);
-  assert.equal("itemsText" in savedProfile.skills[0], false);
-  assert.equal(cvSections().props.value.education.length, 1);
-  assert.equal(cvSections().props.value.skills.length, 1);
+  assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Profile saved.");
+});
+
+test("shows sticky save bar only when profile has unsaved changes", async () => {
+  const profile = {
+    name: "Name", email: "name@example.com", phone: "123", city: "City", state: "State", country: "Country",
+    github: "", linkedin: "", orcid: "", google_scholar: "", website: "",
+    professional_summary: "", academic_summary: "", documents_dir: "",
+  };
+  let shouldFail = false;
+  const view = createComponent("Profile", (command) => {
+    if (command === "get_profile") return Promise.resolve(profile);
+    if (command === "save_profile") return shouldFail ? Promise.reject("database.error") : Promise.resolve();
+    throw new Error(command);
+  }, true, { setup: false });
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  const stickyBar = () => view.find((node) => typeof node.props?.className === "string" && node.props.className.includes("sticky-save-bar"));
+  const unsavedLabel = () => view.find((node) => node.type === "span" && node.props.className === "sticky-save-label");
+  const input = (label) => view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === label).props.children[1];
+
+  assert.equal(stickyBar(), undefined);
+  assert.equal(unsavedLabel(), undefined);
+
+  input("Name").props.onChange({ target: { value: "Updated Name" } });
+  assert.ok(stickyBar());
+  assert.equal(unsavedLabel().props.children, "Unsaved changes");
+
+  input("Name").props.onChange({ target: { value: "Name" } });
+  assert.equal(stickyBar(), undefined);
+
+  shouldFail = true;
+  input("GitHub").props.onChange({ target: { value: "ada" } });
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+  assert.ok(stickyBar());
+  assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "A database error occurred. Please try again.");
+
+  shouldFail = false;
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+  assert.equal(stickyBar(), undefined);
   assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Profile saved.");
 });

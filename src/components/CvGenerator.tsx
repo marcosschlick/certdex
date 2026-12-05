@@ -15,13 +15,14 @@ const cvLocales: { value: Locale; labelKey: TranslationKey }[] = [
   { value: "es-UY", labelKey: "cv.localeEsUy" },
 ];
 
-export default function CvGenerator() {
+export default function CvGenerator({ disabled = false }: { disabled?: boolean } = {}) {
   const { locale, t, tError } = useI18n();
   const [template, setTemplate] = useState<CvTemplate>("academic");
   const [cvLocale, setCvLocale] = useState<Locale>(locale);
   const [generating, setGenerating] = useState(false);
   const [status, setStatus] = useState<{ key: TranslationKey; params?: Record<string, string | number> } | null>(null);
   const [error, setError] = useState<{ error: unknown; fallback: TranslationKey } | null>(null);
+  const locked = disabled || generating;
 
   function selectTemplate(next: CvTemplate) {
     setTemplate(next);
@@ -36,7 +37,7 @@ export default function CvGenerator() {
   }
 
   async function generateCv() {
-    if (generating) return;
+    if (locked) return;
     setGenerating(true);
     setStatus(null);
     setError(null);
@@ -65,7 +66,7 @@ export default function CvGenerator() {
                 type="button"
                 className="glass-option cv-segment"
                 aria-pressed={template === item.value}
-                disabled={generating}
+                disabled={locked}
                 onClick={() => selectTemplate(item.value)}
               >
                 {t(item.labelKey)}
@@ -82,7 +83,7 @@ export default function CvGenerator() {
                 type="button"
                 className="glass-option cv-segment"
                 aria-pressed={cvLocale === item.value}
-                disabled={generating}
+                disabled={locked}
                 onClick={() => selectLocale(item.value)}
               >
                 {t(item.labelKey)}
@@ -93,7 +94,7 @@ export default function CvGenerator() {
         <button
           type="button"
           className="liquid-glass-chip glass-cta cv-generate-button"
-          disabled={generating}
+          disabled={locked}
           onClick={generateCv}
         >
           {generating && <span className="cv-spinner" aria-hidden="true" />}

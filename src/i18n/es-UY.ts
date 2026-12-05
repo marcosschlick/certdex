@@ -9,11 +9,13 @@ export const esUY: Dictionary = {
   "app.mainNavigation": "Navegación principal",
 
   "nav.documents": "Documentos",
+  "nav.resume": "Currículum",
   "nav.chat": "Chat",
   "nav.profile": "Perfil",
 
   "file.choose": "Elegir archivo",
   "file.none": "Ningún archivo seleccionado",
+  "form.unsavedChanges": "Cambios sin guardar",
   "validation.required": "Completá el campo resaltado.",
   "validation.email": "Ingresá un correo electrónico válido.",
   "validation.url": "Ingresá una URL válida.",
@@ -40,6 +42,7 @@ export const esUY: Dictionary = {
   "profile.locationLoading": "Cargando localidades…",
   "profile.locationLoadError": "No se pudieron cargar las localidades.",
   "profile.noCities": "El catálogo no tiene ciudades para esta región.",
+  "profile.links": "Enlaces",
   "profile.github": "GitHub",
   "profile.linkedin": "LinkedIn",
   "profile.orcid": "ORCID",
@@ -88,6 +91,12 @@ export const esUY: Dictionary = {
   "profile.saveError": "No se pudo guardar el perfil. Intentá de nuevo.",
   "profile.photoSaved": "Foto de perfil guardada.",
   "profile.photoSaveError": "No se pudo guardar la foto de perfil.",
+
+  "resume.title": "Currículum",
+  "resume.loading": "Cargando currículum…",
+  "resume.loadError": "No se pudo cargar el currículum. Volvé a abrir esta página para intentar de nuevo.",
+  "resume.saved": "Currículum guardado.",
+  "resume.saveError": "No se pudo guardar el currículum. Intentá de nuevo.",
 
   "documents.title": "Documentos",
   "documents.newDocument": "Nuevo documento",
@@ -238,7 +247,6 @@ export const esUY: Dictionary = {
   "report.totalWorkloadOne": "Carga horaria total: {hours} horas ({count} documento)",
   "report.totalWorkloadMany": "Carga horaria total: {hours} horas ({count} documentos)",
 
-  "cv.openGenerator": "Generar currículum",
   "cv.panelAria": "Generador de currículum",
   "cv.templateLabel": "Modelo",
   "cv.templateAcademic": "Académico",

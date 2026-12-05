@@ -138,3 +138,28 @@ test("renders localized backend CV error keys across en, pt-BR, and es-UY and fa
     assert.equal(view.find((node) => node.type === "p" && node.props.role === "alert").props.children, fallbackError);
   }
 });
+
+test("disables CV controls when parent form is saving without triggering generation", async () => {
+  let invocations = 0;
+  const view = createComponent(
+    "components/CvGenerator.tsx",
+    () => {
+      invocations += 1;
+      return Promise.resolve("/tmp/cv.pdf");
+    },
+    false,
+    { disabled: true },
+    { navigator: { languages: ["en"] } },
+  );
+
+  const buttonByText = (text) => view.find((node) => node.type === "button" && labelText(node) === text);
+  const generateButton = buttonByText("Generate CV PDF");
+
+  assert.equal(generateButton.props.disabled, true);
+  assert.equal(buttonByText("Academic").props.disabled, true);
+  assert.equal(buttonByText("English").props.disabled, true);
+  assert.equal(view.find((node) => node.type === "span" && node.props.className === "cv-spinner"), undefined);
+
+  await generateButton.props.onClick();
+  assert.equal(invocations, 0);
+});

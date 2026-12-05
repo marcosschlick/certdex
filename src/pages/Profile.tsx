@@ -1,49 +1,23 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import FilePicker from "../components/FilePicker";
-import ProfileCvSections from "../components/ProfileCvSections";
 import ProfileLocation from "../components/ProfileLocation";
 import { invalidFieldMessage } from "../formValidation";
 import { isSupportedLocale, localeLabels, supportedLocales, type TranslationKey } from "../i18n.ts";
 import { useI18n } from "../i18nContext";
 import { isProfileComplete, requiredProfileFields } from "../profile";
 import {
-  toProfileCvForm,
-  toProfileCvPayload,
+  hasProfileChanges,
+  toProfileFormData,
+  toProfileSavePayload,
+  type ProfileBaseData,
   type ProfileCvFields,
-  type ProfileCvForm,
+  type ProfileFormData,
 } from "../profileCv";
-import type { Residence } from "../profileLocation";
-
-type ProfileBaseData = Residence & {
-  name: string;
-  email: string;
-  phone: string;
-  github: string;
-  linkedin: string;
-  orcid: string;
-  website: string;
-  professional_summary: string;
-  academic_summary: string;
-  documents_dir: string;
-};
-
-type ProfilePayload = ProfileBaseData & ProfileCvFields;
-type ProfileFormData = ProfileBaseData & ProfileCvForm;
 
 type ProfileMessage =
   | { key: TranslationKey }
   | { error: unknown; fallback: TranslationKey }
   | null;
-
-declare global {
-  interface Window {
-    __TAURI__: {
-      core: {
-        invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
-      };
-    };
-  }
-}
 
 type TextProfileFieldName =
   | "name"
@@ -54,19 +28,13 @@ type TextProfileFieldName =
   | "orcid"
   | "google_scholar"
   | "website"
-  | "documents_dir"
-  | "headline"
-  | "professional_summary"
-  | "academic_summary"
-  | "additional_info";
+  | "documents_dir";
 
 type ProfileField = {
   name: TextProfileFieldName;
   labelKey: TranslationKey;
-  multiline?: boolean;
   wide?: boolean;
   placeholder?: string;
-  placeholderKey?: TranslationKey;
 };
 
 const identityFields: ProfileField[] = [
@@ -75,22 +43,25 @@ const identityFields: ProfileField[] = [
   { name: "phone", labelKey: "profile.phone" },
 ];
 
-const additionalFields: ProfileField[] = [
+const documentsDirField: ProfileField = {
+  name: "documents_dir",
+  labelKey: "profile.documentsDir",
+  wide: true,
+  placeholder: "~/Certdex",
+};
+
+const linkFields: ProfileField[] = [
   { name: "github", labelKey: "profile.github" },
   { name: "linkedin", labelKey: "profile.linkedin" },
   { name: "orcid", labelKey: "profile.orcid" },
   { name: "google_scholar", labelKey: "profile.googleScholar" },
-  { name: "website", labelKey: "profile.website" },
-  { name: "documents_dir", labelKey: "profile.documentsDir", placeholder: "~/Certdex" },
-  { name: "headline", labelKey: "profile.headline", wide: true, placeholderKey: "profile.headlinePlaceholder" },
-  { name: "professional_summary", labelKey: "profile.professionalSummary", multiline: true },
-  { name: "academic_summary", labelKey: "profile.academicSummary", multiline: true },
-  { name: "additional_info", labelKey: "profile.additionalInfo", multiline: true },
+  { name: "website", labelKey: "profile.website", wide: true },
 ];
 
 function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean; onComplete?: () => void; onPhotoChange?: () => void }) {
   const { locale, setLocale, t, tError } = useI18n();
   const [profile, setProfile] = useState<ProfileFormData | null>(null);
+  const [savedProfile, setSavedProfile] = useState<ProfileFormData | null>(null);
   const [message, setMessage] = useState<ProfileMessage>(null);
   const [saving, setSaving] = useState(false);
   const [photoName, setPhotoName] = useState("");
@@ -99,7 +70,10 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
     let active = true;
     window.__TAURI__.core.invoke<ProfileBaseData & Partial<ProfileCvFields>>("get_profile")
       .then((data) => {
-        if (active) setProfile({ ...data, documents_dir: data.documents_dir ?? "", ...toProfileCvForm(data) });
+        if (!active) return;
+        const normalized = toProfileFormData(data);
+        setProfile(normalized);
+        setSavedProfile(normalized);
       })
       .catch(() => { if (active) setMessage({ key: "profile.loadError" }); });
     return () => { active = false; };
@@ -114,27 +88,14 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
     }
     setSaving(true);
     setMessage(null);
-    const payload: ProfilePayload = {
-      name: profile.name,
-      email: profile.email,
-      phone: profile.phone,
-      city: profile.city,
-      state: profile.state,
-      country: profile.country,
-      github: profile.github,
-      linkedin: profile.linkedin,
-      orcid: profile.orcid,
-      website: profile.website,
-      professional_summary: profile.professional_summary,
-      academic_summary: profile.academic_summary,
-      documents_dir: profile.documents_dir ?? "",
-      ...toProfileCvPayload(profile),
-    };
+    const payload = toProfileSavePayload(profile);
     try {
       await window.__TAURI__.core.invoke("save_profile", { profile: payload });
       if (setup) onComplete?.();
       else {
-        setProfile((current) => current && { ...current, ...toProfileCvForm(payload) });
+        const next = toProfileFormData(payload);
+        setProfile(next);
+        setSavedProfile(next);
         setMessage({ key: "profile.saved" });
       }
     } catch (error) {
@@ -167,24 +128,28 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
       ? t(message.key)
       : tError(message.error, message.fallback);
 
+  const isDirty = !setup && profile !== null && savedProfile !== null && hasProfileChanges(profile, savedProfile);
+  const showStickyBar = !setup && (isDirty || saving);
+
   function renderField(field: ProfileField) {
     const fieldProps = {
       name: field.name,
       value: profile?.[field.name] ?? "",
-      onChange: (event: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      onChange: (event: ChangeEvent<HTMLInputElement>) => {
         const value = event.target.value;
         setProfile((current) => current && { ...current, [field.name]: value });
         setMessage(null);
       },
     };
     return (
-      <label key={field.name} className={field.multiline || field.wide ? "profile-field-wide" : undefined}>
+      <label key={field.name} className={field.wide ? "profile-field-wide" : undefined}>
         <span>{t(field.labelKey)}</span>
-        {field.multiline ? <textarea {...fieldProps} rows={4} /> : (
-          <input {...fieldProps} required={requiredProfileFields.some((name) => name === field.name)}
-            type={field.name === "email" ? "email" : "text"}
-            placeholder={field.placeholderKey ? t(field.placeholderKey) : field.placeholder} />
-        )}
+        <input
+          {...fieldProps}
+          required={requiredProfileFields.some((name) => name === field.name)}
+          type={field.name === "email" ? "email" : "text"}
+          placeholder={field.placeholder}
+        />
       </label>
     );
   }
@@ -198,11 +163,18 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
           const key = invalidFieldMessage(event);
           if (key) setMessage({ key });
         }}>
-          {!setup && <div className="photo-field surface-panel">
-            <FilePicker label={t("profile.photoLabel")} accept="image/png,image/jpeg,image/gif,image/webp"
-              fileName={photoName} disabled={saving} onSelect={handlePhotoChange} />
-            <span className="photo-hint">{t("profile.photoHint")}</span>
-          </div>}
+          {!setup && (
+            <div className="photo-field surface-panel">
+              <FilePicker
+                label={t("profile.photoLabel")}
+                accept="image/png,image/jpeg,image/gif,image/webp"
+                fileName={photoName}
+                disabled={saving}
+                onSelect={handlePhotoChange}
+              />
+              <span className="photo-hint">{t("profile.photoHint")}</span>
+            </div>
+          )}
           <fieldset disabled={saving} className="profile-fields surface-panel">
             <label>
               <span>{t("profile.language")}</span>
@@ -228,26 +200,24 @@ function Profile({ setup = false, onComplete, onPhotoChange }: { setup?: boolean
                 setMessage(null);
               }}
             />
-            {!setup && additionalFields.map(renderField)}
+            {!setup && (
+              <>
+                {renderField(documentsDirField)}
+                <fieldset className="profile-links profile-field-wide">
+                  <legend>{t("profile.links")}</legend>
+                  {linkFields.map(renderField)}
+                </fieldset>
+              </>
+            )}
           </fieldset>
-          {!setup && (
-            <ProfileCvSections
-              value={{
-                education: profile.education,
-                experience: profile.experience,
-                skills: profile.skills,
-                languages: profile.languages,
-              }}
-              disabled={saving}
-              onChange={(cvLists) => {
-                setProfile((current) => current && { ...current, ...cvLists });
-                setMessage(null);
-              }}
-            />
-          )}
-          <div className="profile-actions">
-            <button type="submit" className="liquid-glass-chip glass-cta" disabled={saving}>{saving ? t("profile.saving") : setup ? t("profile.saveAndContinue") : t("profile.saveChanges")}</button>
-            <p role="status" className="surface-notice">{renderedMessage}</p>
+          <div className={showStickyBar ? "profile-actions sticky-save-bar liquid-glass" : "profile-actions"}>
+            {showStickyBar && <span className="sticky-save-label">{t("form.unsavedChanges")}</span>}
+            <div className="sticky-save-actions">
+              <button type="submit" className="liquid-glass-chip glass-cta" disabled={saving}>
+                {saving ? t("profile.saving") : setup ? t("profile.saveAndContinue") : t("profile.saveChanges")}
+              </button>
+              <p role="status" className="surface-notice">{renderedMessage}</p>
+            </div>
           </div>
         </form>
       ) : <p role="status" className="surface-notice">{renderedMessage || t("profile.loading")}</p>}

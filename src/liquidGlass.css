@@ -88,6 +88,13 @@
   background: transparent;
 }
 
+.glass-secondary {
+  border-color: var(--border);
+  background: var(--glass-control);
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
 .glass-cta,
 .glass-option:is([aria-current], [aria-selected="true"], [aria-pressed="true"]) {
   border-color: var(--glass-accent-border);
@@ -101,6 +108,7 @@
   .glass-secondary:hover:not(:disabled) {
     background-color: var(--glass-control-hover);
     border-color: rgb(248 248 248 / 26%);
+    color: var(--text);
   }
 
   .glass-cta:hover:not(:disabled) {

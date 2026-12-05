@@ -104,6 +104,7 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
   const Chat = function Chat() {};
   const Documents = function Documents() {};
   const Profile = function Profile() {};
+  const Resume = function Resume() {};
   const reportModule = { exports: {} };
   const jsPdfStub = {
     jsPDF: class {
@@ -139,6 +140,7 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
       if (id === "./pages/Chat") return { __esModule: true, default: Chat };
       if (id === "./pages/Documents") return { __esModule: true, default: Documents };
       if (id === "./pages/Profile") return { __esModule: true, default: Profile };
+      if (id === "./pages/Resume") return { __esModule: true, default: Resume };
       if (id === "../documentForm") return formModule.exports;
       if (id === "../formValidation") return validationModule.exports;
       if (id === "../profile" || id === "./profile") return profileModule.exports;
