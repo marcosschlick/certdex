@@ -51,6 +51,91 @@ body {
   margin-inline: auto;
 }
 
+.setup-language-bar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+
+.setup-language-bar .cv-segment[aria-checked="true"] {
+  border-color: var(--glass-accent-border);
+  background: var(--glass-sheen), var(--glass-accent);
+  box-shadow: var(--glass-rim), 0 4px 14px rgb(110 168 254 / 14%);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.setup-vault-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.vault-setup-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.vault-setup-header p {
+  margin: 6px 0 0;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.vault-setup {
+  display: grid;
+  gap: 14px;
+  margin-top: 20px;
+  padding: 20px;
+}
+
+.vault-setup label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.vault-path-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.vault-path-row input {
+  flex: 1 1 260px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--field-fill);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+  transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+
+.vault-path-row input:focus {
+  border-color: var(--blue);
+  background: var(--field-fill-hover);
+}
+
+.vault-setup .profile-actions {
+  margin-top: 4px;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -202,7 +287,7 @@ body {
   bottom: calc(100% + 10px);
   left: 0;
   z-index: 30;
-  width: max(100%, 224px);
+  width: max(100%, 260px);
   padding: 12px;
   border: 1px solid var(--glass-edge);
   border-radius: var(--radius-md);
@@ -288,6 +373,25 @@ body {
   height: 14px;
   flex-shrink: 0;
   color: var(--blue);
+}
+
+.settings-folder-path {
+  margin: 0;
+  padding: 2px 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.settings-folder-action {
+  border-color: var(--border);
+  background: var(--glass-control);
+  color: var(--text);
+}
+
+.settings-group .field-error {
+  margin: 2px 6px 0;
 }
 
 .content {
@@ -556,6 +660,33 @@ h1 {
 .document-filter input:focus {
   border-color: var(--blue);
   background: var(--field-fill-hover);
+}
+
+label[data-required="true"] > span:first-child::after,
+.cv-date-field[data-required="true"] > .cv-field-label::after,
+.file-field[data-required="true"] > span:first-child::after {
+  content: " *";
+  color: var(--red);
+  font-weight: 650;
+}
+
+.field-error {
+  display: block;
+  margin: 0;
+  color: var(--red);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.document-file-bar .field-error {
+  margin-top: 10px;
+}
+
+:is(.profile-fields, .profile-cv, .vault-setup) :is(input, select, textarea)[aria-invalid="true"],
+:is(.profile-fields, .profile-cv, .vault-setup) :is(input, select, textarea)[aria-invalid="true"]:focus,
+.document-file-bar[data-invalid="true"] {
+  border-color: var(--red);
 }
 
 .profile-fields textarea,
@@ -915,6 +1046,21 @@ select option:checked {
   font-weight: 600;
 }
 
+.cv-segment[data-has-error="true"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cv-segment[data-has-error="true"]::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--red);
+  flex-shrink: 0;
+}
+
 .cv-generate-button {
   flex-shrink: 0;
   white-space: nowrap;
@@ -1058,6 +1204,7 @@ textarea:disabled {
 .profile-cv input:focus-visible,
 .profile-cv textarea:focus-visible,
 .profile-cv select:focus-visible,
+.vault-path-row input:focus-visible,
 .document-filter select:focus-visible,
 .document-filter input:focus-visible,
 .open-pdf:focus-visible,
@@ -1076,6 +1223,7 @@ textarea:disabled {
 @media (hover: hover) and (pointer: fine) {
   .sidebar nav button:not([aria-current="page"]):hover,
   .sidebar-settings-trigger:not([aria-expanded="true"]):hover,
+  .setup-language-bar .cv-segment:not([aria-checked="true"]):hover:not(:disabled),
   .cv-segment:not([aria-pressed="true"]):hover:not(:disabled) {
     color: var(--text);
   }
@@ -1090,12 +1238,13 @@ textarea:disabled {
     color: var(--text);
   }
 
-  .profile-fields input:not([type="file"]):hover:not(:disabled):not(:focus),
-  .profile-fields textarea:hover:not(:disabled):not(:focus),
-  .profile-fields select:hover:not(:disabled):not(:focus),
-  .profile-cv input:not([type="file"], [type="checkbox"]):hover:not(:disabled):not(:focus),
-  .profile-cv textarea:hover:not(:disabled):not(:focus),
-  .profile-cv select:hover:not(:disabled):not(:focus),
+  .profile-fields input:not([type="file"], [aria-invalid="true"]):hover:not(:disabled):not(:focus),
+  .profile-fields textarea:not([aria-invalid="true"]):hover:not(:disabled):not(:focus),
+  .profile-fields select:not([aria-invalid="true"]):hover:not(:disabled):not(:focus),
+  .profile-cv input:not([type="file"], [type="checkbox"], [aria-invalid="true"]):hover:not(:disabled):not(:focus),
+  .profile-cv textarea:not([aria-invalid="true"]):hover:not(:disabled):not(:focus),
+  .profile-cv select:not([aria-invalid="true"]):hover:not(:disabled):not(:focus),
+  .vault-path-row input:not([aria-invalid="true"]):hover:not(:disabled):not(:focus),
   .document-filter select:hover:not(:disabled):not(:focus),
   .document-filter input:hover:not(:disabled):not(:focus) {
     border-color: var(--glass-edge);
@@ -1588,6 +1737,14 @@ textarea:disabled {
 }
 
 @media (max-width: 600px) {
+  .vault-setup-header {
+    align-items: flex-start;
+  }
+
+  .vault-setup {
+    padding: 16px;
+  }
+
   .photo-field {
     flex-direction: column;
     align-items: flex-start;

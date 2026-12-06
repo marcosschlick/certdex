@@ -96,12 +96,22 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
   const locationModule = { exports: {} };
   vm.runInNewContext(source("../src/profileLocation.ts"), { exports: locationModule.exports, fetch: options.fetch });
   const validationModule = { exports: {} };
-  vm.runInNewContext(source("../src/formValidation.ts"), { exports: validationModule.exports });
+  vm.runInNewContext(source("../src/formValidation.ts"), {
+    exports: validationModule.exports,
+    URL: options.URL ?? globalThis.URL,
+    require(id) {
+      if (id === "./profileCv.ts" || id === "./profileCv") return profileCvModule.exports;
+      if (id === "./documentForm.ts" || id === "./documentForm") return formModule.exports;
+      throw new Error(`Unexpected import: ${id}`);
+    },
+  });
   const CvGenerator = function CvGenerator() {};
   const FilePicker = function FilePicker() {};
   const ProfileCvSections = function ProfileCvSections() {};
   const ProfileLocation = function ProfileLocation() {};
+  const SetupLanguageBar = function SetupLanguageBar() {};
   const SidebarSettings = function SidebarSettings() {};
+  const VaultSetup = function VaultSetup() {};
   const Chat = function Chat() {};
   const Documents = function Documents() {};
   const Profile = function Profile() {};
@@ -143,7 +153,10 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
       if (id === "../components/FilePicker") return { __esModule: true, default: FilePicker };
       if (id === "../components/ProfileCvSections") return { __esModule: true, default: ProfileCvSections };
       if (id === "../components/ProfileLocation") return { __esModule: true, default: ProfileLocation };
+      if (id === "./components/SetupLanguageBar") return { __esModule: true, default: SetupLanguageBar };
       if (id === "./components/SidebarSettings") return { __esModule: true, default: SidebarSettings };
+      if (id === "./components/VaultSetup") return { __esModule: true, default: VaultSetup };
+      if (id === "./VaultSetup") return {};
       if (id === "./pages/Chat") return { __esModule: true, default: Chat };
       if (id === "./pages/Documents") return { __esModule: true, default: Documents };
       if (id === "./pages/Profile") return { __esModule: true, default: Profile };

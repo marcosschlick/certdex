@@ -192,3 +192,32 @@ test("displays a discrete fallback notice only when the selected CV language has
     }
   }
 });
+
+test("disables CV generation and notifies when resume has unsaved changes", async () => {
+  let invocations = 0;
+  for (const [locale, expectedNotice] of [
+    ["en", "Save your resume changes before generating the PDF."],
+    ["pt-BR", "Salve as alterações do currículo antes de gerar o PDF."],
+    ["es-UY", "Guardá los cambios del currículum antes de generar el PDF."],
+  ]) {
+    const view = createComponent(
+      "components/CvGenerator.tsx",
+      () => {
+        invocations += 1;
+        return Promise.resolve("/tmp/cv.pdf");
+      },
+      false,
+      { hasUnsavedChanges: true },
+      { navigator: { languages: [locale] } },
+    );
+
+    const generateButton = view.find((node) => node.type === "button" && node.props.className.includes("cv-generate-button"));
+    assert.equal(generateButton.props.disabled, true);
+    assert.equal(
+      view.find((node) => node.type === "p" && node.props.role === "note").props.children,
+      expectedNotice,
+    );
+    await generateButton.props.onClick();
+  }
+  assert.equal(invocations, 0);
+});

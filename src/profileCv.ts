@@ -655,7 +655,6 @@ const profileEditableFields = [
   "country",
   "state",
   "city",
-  "documents_dir",
   "github",
   "linkedin",
   "orcid",

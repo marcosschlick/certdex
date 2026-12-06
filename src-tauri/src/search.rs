@@ -13,11 +13,15 @@ const EMBEDDING_RETRY_DELAY: Duration = Duration::from_secs(60);
 pub(crate) struct EmbeddingWorker(Arc<Notify>);
 
 impl EmbeddingWorker {
-    pub(crate) fn start(&self, pool: SqlitePool) {
+    pub(crate) fn start(&self, vault: crate::vault::VaultState) {
         let wake = self.0.clone();
         tauri::async_runtime::spawn(async move {
             let url = local_endpoint("embed");
             loop {
+                let Some(pool) = vault.current_pool().await else {
+                    wake.notified().await;
+                    continue;
+                };
                 if matches!(index_pending_embeddings(&pool, &url).await, Ok(true)) {
                     wake.notified().await;
                 } else {

@@ -91,3 +91,65 @@ test("SidebarSettings defaults to system language, toggles popover, updates loca
 
   view.unmount();
 });
+
+test("SidebarSettings displays active vault path and switches folder via native picker", async () => {
+  let picked = null;
+  let selectError = null;
+  let changedTo = null;
+  const calls = [];
+  const doc = createDocumentStub();
+  const view = createComponent(
+    "components/SidebarSettings.tsx",
+    (command, args) => {
+      calls.push({ command, args });
+      if (command === "pick_vault_folder") return Promise.resolve(picked);
+      if (command === "select_vault") {
+        if (selectError) return Promise.reject(selectError);
+        return Promise.resolve({ vault_path: args.path, profile_complete: false });
+      }
+      throw new Error(command);
+    },
+    true,
+    {
+      vaultPath: "/home/ada/Certdex",
+      onVaultChange(result) { changedTo = result; },
+    },
+    { navigator: { languages: ["en"] }, document: doc },
+  );
+
+  const trigger = () => view.find((node) => node.type === "button" && node.props.className?.includes("sidebar-settings-trigger"));
+  const changeButton = () => view.find((node) => node.type === "button" && node.props.className?.includes("settings-folder-action"));
+
+  assert.equal(
+    view.find((node) => node.type === "p" && node.props.className === "settings-folder-path").props.children,
+    "Folder: /home/ada/Certdex",
+  );
+
+  trigger().props.onClick();
+  await changeButton().props.onClick();
+  assert.equal(changedTo, null);
+  assert.equal(trigger().props["aria-expanded"], true);
+
+  picked = "/home/ada/WorkCertdex";
+  selectError = "vault.create_failed";
+  await changeButton().props.onClick();
+  assert.equal(
+    view.find((node) => node.type === "p" && node.props.role === "alert").props.children,
+    "Could not prepare the selected Certdex folder.",
+  );
+  assert.equal(changedTo, null);
+
+  selectError = null;
+  await changeButton().props.onClick();
+  assert.equal(trigger().props["aria-expanded"], false);
+  assert.deepEqual(JSON.parse(JSON.stringify(changedTo)), {
+    vault_path: "/home/ada/WorkCertdex",
+    profile_complete: false,
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0])), {
+    command: "pick_vault_folder",
+    args: { initialDir: "/home/ada/Certdex" },
+  });
+
+  view.unmount();
+});

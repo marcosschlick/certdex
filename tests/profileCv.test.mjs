@@ -205,17 +205,26 @@ test("ProfileCvSections renders localized labels and adds, edits, and removes en
   );
 
   const buttonByText = (text) => view.find((node) => node.type === "button" && node.props.children === text);
-  const controlByLabel = (label) => view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === label).props.children[1];
+  const labelNode = (label) => view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === label);
+  const controlByLabel = (label) => labelNode(label).props.children[1];
   const selectByAria = (label) => view.find((node) => node.type === "select" && node.props["aria-label"] === label);
   const checkboxByText = (text) => view.find((node) => node.type === "label" && node.props.className === "cv-checkbox" && node.props.children?.[1]?.props?.children === text).props.children[0];
 
   buttonByText("Add education").props.onClick();
   assert.equal(current.education.length, 1);
+  assert.equal(selectByAria("Start date — Month").props.disabled, true);
+  assert.equal(selectByAria("End date — Month").props.disabled, true);
+  assert.equal(labelNode("Course / Field").props["data-required"], "true");
+
+  controlByLabel("Degree level").props.onChange({ target: { value: "high_school" } });
+  assert.equal(labelNode("Course / Field").props["data-required"], undefined);
+
   controlByLabel("Degree level").props.onChange({ target: { value: "technologist" } });
   controlByLabel("Course / Field").props.onChange({ target: { value: "Systems Analysis" } });
   controlByLabel("Institution").props.onChange({ target: { value: "IFSul" } });
   controlByLabel("Location").props.onChange({ target: { value: "Pelotas" } });
   selectByAria("Start date — Year").props.onChange({ target: { value: "2021" } });
+  assert.equal(selectByAria("Start date — Month").props.disabled, false);
   selectByAria("Start date — Month").props.onChange({ target: { value: "03" } });
   selectByAria("End date — Year").props.onChange({ target: { value: "2025" } });
   checkboxByText("In progress").props.onChange({ target: { checked: true } });
@@ -273,7 +282,17 @@ test("ProfileCvSections renders localized labels and adds, edits, and removes en
   assert.equal(current.languages[0].is_native, true);
   assert.equal(current.languages[0].comprehension, "");
 
-  assert.equal(view.find((node) => (node.type === "input" || node.type === "textarea") && node.props.required), undefined);
+  view.setProps({
+    value: current,
+    errors: {
+      "education.0.degree": "validation.required",
+      "skills.0.itemsText": "validation.required",
+    },
+    onChange,
+  });
+  assert.equal(controlByLabel("Course / Field").props["aria-invalid"], "true");
+  assert.equal(labelNode("Course / Field").props.children[2].props.children, "Fill in this required field.");
+  assert.equal(controlByLabel("Skills (separated by commas)").props["aria-invalid"], "true");
 
   for (let i = 0; i < 4; i++) {
     buttonByText("Remove").props.onClick();

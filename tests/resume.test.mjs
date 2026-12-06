@@ -93,17 +93,6 @@ test("edits resume fields and CV lists, normalizes payload, and preserves profil
         period: "",
         details: "",
       },
-      {
-        degree_level: "",
-        degree: "  ",
-        institution: "",
-        location: "",
-        start_date: "",
-        end_date: "",
-        is_current: false,
-        period: "",
-        details: "",
-      },
     ],
     experience: [
       {
@@ -118,7 +107,6 @@ test("edits resume fields and CV lists, normalizes payload, and preserves profil
     ],
     skills: [
       { category: " Languages ", itemsText: " Rust , TypeScript , " },
-      { category: "", itemsText: "   " },
     ],
     languages: [
       {
@@ -134,7 +122,7 @@ test("edits resume fields and CV lists, normalizes payload, and preserves profil
     ],
   });
 
-  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
   assert.deepEqual(JSON.parse(JSON.stringify(savedProfile)), {
     name: "Ada Lovelace",
     email: "ada@example.com",
@@ -278,34 +266,47 @@ test("shows sticky save bar only when resume has unsaved changes and retains it 
 
   const stickyBar = () => view.find((node) => typeof node.props?.className === "string" && node.props.className.includes("sticky-save-bar"));
   const unsavedLabel = () => view.find((node) => node.type === "span" && node.props.className === "sticky-save-label");
+  const cvGen = () => view.find((node) => node.type?.name === "CvGenerator");
   const field = (label) => view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === label).props.children[1];
 
   assert.equal(stickyBar(), undefined);
   assert.equal(unsavedLabel(), undefined);
+  assert.equal(cvGen().props.hasUnsavedChanges, false);
 
   field("Headline").props.onChange({ target: { value: "Principal Engineer" } });
   assert.ok(stickyBar());
   assert.equal(unsavedLabel().props.children, "Unsaved changes");
+  assert.equal(cvGen().props.hasUnsavedChanges, true);
 
   field("Headline").props.onChange({ target: { value: "" } });
   assert.equal(stickyBar(), undefined);
+  assert.equal(cvGen().props.hasUnsavedChanges, false);
 
   const cvSections = () => view.find((node) => node.type?.name === "ProfileCvSections");
   cvSections().props.onChange({
     education: [],
     experience: [],
     skills: [],
-    languages: [{ language: "Spanish", proficiency: "Fluent" }],
+    languages: [{
+      language: "es",
+      custom_language: "",
+      is_native: true,
+      comprehension: "",
+      speaking: "",
+      reading: "",
+      writing: "",
+      proficiency: "",
+    }],
   });
   assert.ok(stickyBar());
 
   shouldFail = true;
-  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
   assert.ok(stickyBar());
-  assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "A database error occurred. Please try again.");
+  assert.equal(view.find((node) => node.type === "p" && node.props.role === "alert").props.children, "A database error occurred. Please try again.");
 
   shouldFail = false;
-  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
   assert.equal(stickyBar(), undefined);
   assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Resume saved.");
 });
@@ -327,7 +328,7 @@ test("edits language tabs independently, translates via Ollama into editable fie
             professional_summary: "Construindo ferramentas locais.",
             academic_summary: "",
             additional_info: "",
-            education: [{ degree: "ADS", institution: "IFSul", location: "Pelotas", period: "2022 - 2026", details: "" }],
+            education: [{ degree_level: "technologist", degree: "ADS", institution: "IFSul", location: "Pelotas", period: "2022 - 2026", details: "" }],
             experience: [],
             skills: [{ category: "Linguagens", items: ["Rust"] }],
             languages: [{ language: "Português", proficiency: "Nativo" }],
@@ -405,7 +406,7 @@ test("edits language tabs independently, translates via Ollama into editable fie
     professional_summary: "Building local-first tools.",
     academic_summary: "",
     additional_info: "",
-    education: [{ degree: "B.S. in Systems Analysis", institution: "IFSul", location: "Pelotas", period: "2022 - 2026", details: "" }],
+    education: [{ degree_level: "bachelor", degree: "B.S. in Systems Analysis", institution: "IFSul", location: "Pelotas", period: "2022 - 2026", details: "" }],
     experience: [],
     skills: [{ category: "Languages", items: ["Rust"] }],
     languages: [{ language: "Portuguese", proficiency: "Native" }],
@@ -439,4 +440,79 @@ test("edits language tabs independently, translates via Ollama into editable fie
   assert.equal(savedProfile.cv_translations["es-UY"].headline, "Ingeniera de Software");
   assert.equal(calls.find((call) => call.command === "translate_cv_content").args.sourceLocale, "pt-BR");
   assert.equal(calls.find((call) => call.command === "translate_cv_content").args.targetLocale, "en");
+});
+
+test("blocks saving incomplete CV entries, highlights errors, and switches to hidden invalid language tabs", async () => {
+  let saves = 0;
+  const view = createComponent("Resume", (command) => {
+    if (command === "get_profile") return Promise.resolve(baseProfile);
+    if (command === "save_profile") { saves += 1; return Promise.resolve(); }
+    throw new Error(command);
+  }, true, {}, { navigator: { languages: ["en"] } });
+
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  const tabButton = (label) => view.find((node) => node.type === "button" && node.props.role === "tab" && node.props.children === label);
+  const cvSections = () => view.find((node) => node.type?.name === "ProfileCvSections");
+
+  cvSections().props.onChange({
+    education: [],
+    experience: [],
+    skills: [],
+    languages: [{
+      language: "",
+      custom_language: "",
+      is_native: false,
+      comprehension: "poor",
+      speaking: "",
+      reading: "",
+      writing: "",
+      proficiency: "",
+    }],
+  });
+
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
+  assert.equal(saves, 0);
+  assert.equal(
+    view.find((node) => node.type === "p" && node.props.role === "alert").props.children,
+    "Fix the highlighted fields before saving.",
+  );
+  assert.equal(tabButton("English").props["data-has-error"], "true");
+  assert.equal(cvSections().props.errors["languages.0.language"], "validation.required");
+  assert.equal(cvSections().props.errors["languages.0.speaking"], "validation.required");
+
+  tabButton("Português").props.onClick();
+  assert.equal(tabButton("Português").props["aria-selected"], true);
+
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
+  assert.equal(saves, 0);
+  assert.equal(tabButton("English").props["aria-selected"], true);
+  assert.equal(tabButton("English").props["data-has-error"], "true");
+  assert.equal(
+    view.find((node) => node.type === "p" && node.props.role === "alert").props.children,
+    "Fix the highlighted fields in this language tab before saving.",
+  );
+
+  cvSections().props.onChange({
+    education: [],
+    experience: [],
+    skills: [],
+    languages: [{
+      language: "pt",
+      custom_language: "",
+      is_native: true,
+      comprehension: "",
+      speaking: "",
+      reading: "",
+      writing: "",
+      proficiency: "",
+    }],
+  });
+  assert.equal(tabButton("English").props["data-has-error"], undefined);
+  assert.deepEqual(JSON.parse(JSON.stringify(cvSections().props.errors)), {});
+
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
+  assert.equal(saves, 1);
+  assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Resume saved.");
 });

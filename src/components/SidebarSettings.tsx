@@ -1,10 +1,18 @@
 import { useEffect, useRef, useState } from "react";
-import { localeLabels, supportedLocales } from "../i18n.ts";
+import { localeLabels, supportedLocales, type TranslationKey } from "../i18n.ts";
 import { useI18n } from "../i18nContext";
+import type { VaultSelectionResult } from "./VaultSetup";
 
-function SidebarSettings() {
-  const { locale, setLocale, t } = useI18n();
+type SidebarSettingsProps = {
+  vaultPath?: string | null;
+  onVaultChange?: (result: VaultSelectionResult) => void;
+};
+
+function SidebarSettings({ vaultPath = null, onVaultChange }: SidebarSettingsProps = {}) {
+  const { locale, setLocale, t, tError } = useI18n();
   const [open, setOpen] = useState(false);
+  const [switchingFolder, setSwitchingFolder] = useState(false);
+  const [folderError, setFolderError] = useState<{ error: unknown; fallback: TranslationKey } | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
 
@@ -31,6 +39,37 @@ function SidebarSettings() {
       document.removeEventListener("keydown", handleKeyDown);
     };
   }, [open]);
+
+  async function handleChangeFolder() {
+    if (switchingFolder) return;
+    setSwitchingFolder(true);
+    setFolderError(null);
+    let picked: string | null;
+    try {
+      picked = await window.__TAURI__.core.invoke<string | null>("pick_vault_folder", {
+        initialDir: vaultPath ?? undefined,
+      });
+    } catch (error) {
+      setFolderError({ error, fallback: "vault.pickError" });
+      setSwitchingFolder(false);
+      return;
+    }
+    if (!picked) {
+      setSwitchingFolder(false);
+      return;
+    }
+    try {
+      const result = await window.__TAURI__.core.invoke<VaultSelectionResult>("select_vault", {
+        path: picked,
+      });
+      setOpen(false);
+      onVaultChange?.(result);
+    } catch (error) {
+      setFolderError({ error, fallback: "vault.openError" });
+    } finally {
+      setSwitchingFolder(false);
+    }
+  }
 
   return (
     <div ref={containerRef} className="sidebar-settings">
@@ -82,6 +121,30 @@ function SidebarSettings() {
             })}
           </div>
         </div>
+        <div className="settings-group">
+          <span id="sidebar-settings-folder" className="settings-group-label">
+            {t("settings.folder")}
+          </span>
+          {vaultPath && (
+            <p className="settings-folder-path" title={vaultPath}>
+              {t("vault.currentFolder", { path: vaultPath })}
+            </p>
+          )}
+          <button
+            type="button"
+            tabIndex={open ? 0 : -1}
+            className="settings-option settings-folder-action"
+            disabled={switchingFolder}
+            onClick={handleChangeFolder}
+          >
+            <span>{switchingFolder ? t("vault.changing") : t("vault.changeFolder")}</span>
+          </button>
+          {folderError && (
+            <p role="alert" className="field-error">
+              {tError(folderError.error, folderError.fallback)}
+            </p>
+          )}
+        </div>
       </div>
       <button
         ref={triggerRef}
@@ -89,7 +152,10 @@ function SidebarSettings() {
         className="glass-option sidebar-settings-trigger"
         aria-expanded={open}
         aria-controls="sidebar-settings-popover"
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          setFolderError(null);
+          setOpen((current) => !current);
+        }}
       >
         <svg
           className="sidebar-icon"

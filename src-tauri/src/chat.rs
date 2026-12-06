@@ -1390,14 +1390,15 @@ async fn catalog_answer(
 
 #[tauri::command]
 pub(crate) async fn reply_to_chat(
-    pool: tauri::State<'_, SqlitePool>,
+    vault: tauri::State<'_, crate::vault::VaultState>,
     query: String,
     locale: String,
     history: Vec<ChatTurn>,
     on_chunk: tauri::ipc::Channel<String>,
 ) -> Result<ChatReply, String> {
-    reply(
-        &pool,
+    let active = vault.active().await?;
+    let mut response = reply(
+        &active.pool,
         &local_endpoint("embed"),
         &local_endpoint("chat"),
         &query,
@@ -1407,7 +1408,17 @@ pub(crate) async fn reply_to_chat(
             let _ = on_chunk.send(delta.to_owned());
         },
     )
-    .await
+    .await?;
+    for result in &mut response.results {
+        if !result.file_path.is_empty() && std::path::Path::new(&result.file_path).is_relative() {
+            result.file_path = active
+                .path
+                .join(&result.file_path)
+                .to_string_lossy()
+                .into_owned();
+        }
+    }
+    Ok(response)
 }
 
 #[cfg(test)]

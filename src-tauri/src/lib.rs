@@ -10,13 +10,18 @@ pub mod pdf;
 mod profile;
 mod regex_extraction;
 mod search;
+mod vault;
 
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
+            vault::get_vault_status,
+            vault::pick_vault_folder,
+            vault::select_vault,
             profile::get_profile,
             profile::save_profile,
             profile::save_profile_photo,
@@ -40,24 +45,16 @@ pub fn run() {
         .setup(|app| {
             let data_dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&data_dir)?;
-            let pool =
-                tauri::async_runtime::block_on(database::initialize(&data_dir.join("app.db")))?;
-            if let Ok(home_dir) = app.path().home_dir()
-                && let Ok(documents_dir) =
-                    tauri::async_runtime::block_on(profile::load_documents_dir(&pool, &home_dir))
-            {
-                let legacy_dir = data_dir.join("documents");
-                let _ = tauri::async_runtime::block_on(document::reorganize_documents(
-                    &pool,
-                    &documents_dir,
-                    &[&legacy_dir],
-                ));
-            }
+            let home_dir = app.path().home_dir()?;
+            let vault_state = tauri::async_runtime::block_on(vault::initialize_startup_vault(
+                &data_dir,
+                &home_dir,
+            ));
             let embedding_worker = search::EmbeddingWorker::default();
-            embedding_worker.start(pool.clone());
+            embedding_worker.start(vault_state.clone());
             app.manage(document::StagedDocuments::default());
             app.manage(embedding_worker);
-            app.manage(pool);
+            app.manage(vault_state);
             Ok(())
         })
         .run(tauri::generate_context!())

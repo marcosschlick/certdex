@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import CvGenerator from "../components/CvGenerator";
 import ProfileCvSections from "../components/ProfileCvSections";
+import {
+  firstInvalidResumeLocale,
+  focusFirstInvalid,
+  hasFieldErrors,
+  validateAllResumeLocales,
+  validateCvContent,
+  type FieldErrors,
+} from "../formValidation";
 import type { Locale, TranslationKey } from "../i18n.ts";
 import { useI18n } from "../i18nContext";
 import { isProfileComplete } from "../profile";
@@ -14,14 +22,15 @@ import {
   toProfileFormData,
   toProfileSavePayload,
   updateProfileLocaleCv,
+  type CvContentForm,
   type CvContentPayload,
   type ProfileApiData,
   type ProfileFormData,
 } from "../profileCv";
 
 type ResumeMessage =
-  | { key: TranslationKey }
-  | { error: unknown; fallback: TranslationKey }
+  | { kind: "status" | "alert"; key: TranslationKey }
+  | { kind: "alert"; error: unknown; fallback: TranslationKey }
   | null;
 
 type ResumeTextFieldName = "headline" | "professional_summary" | "academic_summary" | "additional_info";
@@ -46,11 +55,45 @@ const contentTabs: { value: Locale; tabKey: TranslationKey; nameKey: Translation
   { value: "es-UY", tabKey: "resume.tabEsUy", nameKey: "cv.localeEsUy" },
 ];
 
+const emptyTabErrors = (): Record<Locale, FieldErrors> => ({
+  "pt-BR": {},
+  en: {},
+  "es-UY": {},
+});
+
+function refreshTabErrors(
+  previousErrors: FieldErrors,
+  previousContent: CvContentForm,
+  nextContent: CvContentForm,
+): FieldErrors {
+  if (!hasFieldErrors(previousErrors)) return previousErrors;
+  const fresh = validateCvContent(nextContent);
+  const nextErrors: FieldErrors = {};
+  const listSections = [
+    ["education", previousContent.education.length, nextContent.education.length],
+    ["experience", previousContent.experience.length, nextContent.experience.length],
+    ["skills", previousContent.skills.length, nextContent.skills.length],
+    ["languages", previousContent.languages.length, nextContent.languages.length],
+  ] as const;
+  for (const [section, prevLen, nextLen] of listSections) {
+    const hadSectionError = Object.keys(previousErrors).some((key) => key.startsWith(`${section}.`));
+    if (!hadSectionError) continue;
+    for (const [key, errorKey] of Object.entries(fresh)) {
+      if (!key.startsWith(`${section}.`)) continue;
+      if (nextLen < prevLen || key in previousErrors) {
+        nextErrors[key] = errorKey;
+      }
+    }
+  }
+  return nextErrors;
+}
+
 function Resume() {
   const { locale, t, tError } = useI18n();
   const [profile, setProfile] = useState<ProfileFormData | null>(null);
   const [savedProfile, setSavedProfile] = useState<ProfileFormData | null>(null);
   const [contentLocale, setContentLocale] = useState<Locale>(locale);
+  const [tabErrors, setTabErrors] = useState<Record<Locale, FieldErrors>>(emptyTabErrors);
   const [message, setMessage] = useState<ResumeMessage>(null);
   const [saving, setSaving] = useState(false);
   const [translatingSource, setTranslatingSource] = useState<Locale | null>(null);
@@ -68,7 +111,7 @@ function Resume() {
         setProfile(normalized);
         setSavedProfile(normalized);
       })
-      .catch(() => { if (active) setMessage({ key: "resume.loadError" }); });
+      .catch(() => { if (active) setMessage({ kind: "alert", key: "resume.loadError" }); });
     return () => {
       active = false;
       mountedRef.current = false;
@@ -101,7 +144,9 @@ function Resume() {
         targetLocale,
       });
       if (!mountedRef.current) return;
-      setProfile((current) => current && updateProfileLocaleCv(current, targetLocale, toCvContentForm(translated), locale));
+      const nextContent = toCvContentForm(translated);
+      setProfile((current) => current && updateProfileLocaleCv(current, targetLocale, nextContent, locale));
+      setTabErrors((current) => ({ ...current, [targetLocale]: {} }));
       setTranslationStatus("resume.translated");
     } catch (error) {
       if (!mountedRef.current) return;
@@ -115,10 +160,25 @@ function Resume() {
     event.preventDefault();
     if (!profile || busy) return;
     if (!isProfileComplete(profile)) {
-      setMessage({ key: "error.profile.required_fields" });
+      setMessage({ kind: "alert", key: "error.profile.required_fields" });
+      return;
+    }
+    const nextTabErrors = validateAllResumeLocales(profile);
+    if (hasFieldErrors(nextTabErrors[contentLocale])) {
+      setTabErrors(nextTabErrors);
+      setMessage({ kind: "alert", key: "validation.formSummary" });
+      focusFirstInvalid(event.currentTarget);
+      return;
+    }
+    const invalidTab = firstInvalidResumeLocale(nextTabErrors);
+    if (invalidTab) {
+      setTabErrors(nextTabErrors);
+      setContentLocale(invalidTab);
+      setMessage({ kind: "alert", key: "validation.otherTabErrors" });
       return;
     }
     setSaving(true);
+    setTabErrors(emptyTabErrors());
     setMessage(null);
     setTranslationStatus(null);
     setTranslationError(null);
@@ -128,9 +188,9 @@ function Resume() {
       const next = applyCvTranslationsToTopLevel(toProfileFormData(payload, locale), locale);
       setProfile(next);
       setSavedProfile(next);
-      setMessage({ key: "resume.saved" });
+      setMessage({ kind: "status", key: "resume.saved" });
     } catch (error) {
-      setMessage({ error, fallback: "resume.saveError" });
+      setMessage({ kind: "alert", error, fallback: "resume.saveError" });
     } finally {
       setSaving(false);
     }
@@ -154,8 +214,8 @@ function Resume() {
       <h1>{t("resume.title")}</h1>
       {profile && activeContent ? (
         <>
-          <CvGenerator disabled={busy} fallbackLocales={getCvFallbackLocales(profile)} />
-          <form onSubmit={handleSubmit}>
+          <CvGenerator disabled={busy} hasUnsavedChanges={isDirty} fallbackLocales={getCvFallbackLocales(profile)} />
+          <form noValidate onSubmit={handleSubmit}>
             <div className="resume-locale-bar surface-panel">
               <div className="resume-locale-controls">
                 <div className="cv-control-group">
@@ -167,6 +227,7 @@ function Resume() {
                         type="button"
                         role="tab"
                         aria-selected={contentLocale === item.value}
+                        data-has-error={hasFieldErrors(tabErrors[item.value]) ? "true" : undefined}
                         className="glass-option cv-segment"
                         disabled={busy}
                         onClick={() => selectContentLocale(item.value)}
@@ -262,14 +323,20 @@ function Resume() {
                 skills: activeContent.skills,
                 languages: activeContent.languages,
               }}
+              errors={tabErrors[contentLocale]}
               disabled={busy}
               onChange={(cvLists) => {
+                const nextContent = { ...activeContent, ...cvLists };
                 setProfile((current) => current && updateProfileLocaleCv(
                   current,
                   contentLocale,
                   { ...current.cv_translations[contentLocale], ...cvLists },
                   locale,
                 ));
+                setTabErrors((current) => ({
+                  ...current,
+                  [contentLocale]: refreshTabErrors(current[contentLocale], activeContent, nextContent),
+                }));
                 setMessage(null);
                 setTranslationStatus(null);
                 setTranslationError(null);
@@ -281,13 +348,17 @@ function Resume() {
                 <button type="submit" className="liquid-glass-chip glass-cta" disabled={busy}>
                   {saving ? t("profile.saving") : t("profile.saveChanges")}
                 </button>
-                <p role="status" className="surface-notice">{renderedMessage}</p>
+                <p role={message?.kind === "alert" ? "alert" : "status"} className="surface-notice">
+                  {renderedMessage}
+                </p>
               </div>
             </div>
           </form>
         </>
       ) : (
-        <p role="status" className="surface-notice">{renderedMessage || t("resume.loading")}</p>
+        <p role={message?.kind === "alert" ? "alert" : "status"} className="surface-notice">
+          {renderedMessage || t("resume.loading")}
+        </p>
       )}
     </section>
   );

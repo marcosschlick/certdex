@@ -1,10 +1,16 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import FilePicker from "../components/FilePicker";
 import ProfileLocation from "../components/ProfileLocation";
-import { invalidFieldMessage } from "../formValidation";
+import {
+  clearFieldErrors,
+  focusFirstInvalid,
+  hasFieldErrors,
+  validateProfileForm,
+  type FieldErrors,
+} from "../formValidation";
 import { type TranslationKey } from "../i18n.ts";
 import { useI18n } from "../i18nContext";
-import { isProfileComplete, requiredProfileFields } from "../profile";
+import { requiredProfileFields } from "../profile";
 import {
   hasProfileChanges,
   toProfileFormData,
@@ -14,8 +20,8 @@ import {
 } from "../profileCv";
 
 type ProfileMessage =
-  | { key: TranslationKey }
-  | { error: unknown; fallback: TranslationKey }
+  | { kind: "status" | "alert"; key: TranslationKey }
+  | { kind: "alert"; error: unknown; fallback: TranslationKey }
   | null;
 
 type TextProfileFieldName =
@@ -26,8 +32,7 @@ type TextProfileFieldName =
   | "linkedin"
   | "orcid"
   | "google_scholar"
-  | "website"
-  | "documents_dir";
+  | "website";
 
 type ProfileField = {
   name: TextProfileFieldName;
@@ -42,19 +47,12 @@ const identityFields: ProfileField[] = [
   { name: "phone", labelKey: "profile.phone" },
 ];
 
-const documentsDirField: ProfileField = {
-  name: "documents_dir",
-  labelKey: "profile.documentsDir",
-  wide: true,
-  placeholder: "~/Certdex",
-};
-
 const linkFields: ProfileField[] = [
-  { name: "github", labelKey: "profile.github" },
-  { name: "linkedin", labelKey: "profile.linkedin" },
-  { name: "orcid", labelKey: "profile.orcid" },
-  { name: "google_scholar", labelKey: "profile.googleScholar" },
-  { name: "website", labelKey: "profile.website", wide: true },
+  { name: "github", labelKey: "profile.github", placeholder: "https://github.com/username" },
+  { name: "linkedin", labelKey: "profile.linkedin", placeholder: "https://linkedin.com/in/username" },
+  { name: "orcid", labelKey: "profile.orcid", placeholder: "0000-0000-0000-0000" },
+  { name: "google_scholar", labelKey: "profile.googleScholar", placeholder: "https://scholar.google.com/citations?user=..." },
+  { name: "website", labelKey: "profile.website", wide: true, placeholder: "https://example.com" },
 ];
 
 function Profile({
@@ -71,6 +69,7 @@ function Profile({
   const { locale, t, tError } = useI18n();
   const [profile, setProfile] = useState<ProfileFormData | null>(null);
   const [savedProfile, setSavedProfile] = useState<ProfileFormData | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [message, setMessage] = useState<ProfileMessage>(null);
   const [saving, setSaving] = useState(false);
   const [photoName, setPhotoName] = useState("");
@@ -84,18 +83,22 @@ function Profile({
         setProfile(normalized);
         setSavedProfile(normalized);
       })
-      .catch(() => { if (active) setMessage({ key: "profile.loadError" }); });
+      .catch(() => { if (active) setMessage({ kind: "alert", key: "profile.loadError" }); });
     return () => { active = false; };
   }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!profile || saving) return;
-    if (!isProfileComplete(profile)) {
-      setMessage({ key: "error.profile.required_fields" });
+    const errors = validateProfileForm(profile, { setup });
+    if (hasFieldErrors(errors)) {
+      setFieldErrors(errors);
+      setMessage({ kind: "alert", key: "validation.formSummary" });
+      focusFirstInvalid(event.currentTarget);
       return;
     }
     setSaving(true);
+    setFieldErrors({});
     setMessage(null);
     const payload = toProfileSavePayload(profile);
     try {
@@ -105,10 +108,10 @@ function Profile({
         const next = toProfileFormData(payload, locale);
         setProfile(next);
         setSavedProfile(next);
-        setMessage({ key: "profile.saved" });
+        setMessage({ kind: "status", key: "profile.saved" });
       }
     } catch (error) {
-      setMessage({ error, fallback: "profile.saveError" });
+      setMessage({ kind: "alert", error, fallback: "profile.saveError" });
     } finally {
       setSaving(false);
     }
@@ -123,9 +126,9 @@ function Profile({
       await window.__TAURI__.core.invoke("save_profile_photo", data);
       setPhotoName(file.name);
       onPhotoChange?.();
-      setMessage({ key: "profile.photoSaved" });
+      setMessage({ kind: "status", key: "profile.photoSaved" });
     } catch (error) {
-      setMessage({ error, fallback: "profile.photoSaveError" });
+      setMessage({ kind: "alert", error, fallback: "profile.photoSaveError" });
     } finally {
       setSaving(false);
     }
@@ -139,9 +142,9 @@ function Profile({
       await window.__TAURI__.core.invoke("remove_profile_photo");
       setPhotoName("");
       onPhotoChange?.();
-      setMessage({ key: "profile.photoRemoved" });
+      setMessage({ kind: "status", key: "profile.photoRemoved" });
     } catch (error) {
-      setMessage({ error, fallback: "profile.photoRemoveError" });
+      setMessage({ kind: "alert", error, fallback: "profile.photoRemoveError" });
     } finally {
       setSaving(false);
     }
@@ -157,24 +160,30 @@ function Profile({
   const showStickyBar = !setup && (isDirty || saving);
 
   function renderField(field: ProfileField) {
-    const fieldProps = {
-      name: field.name,
-      value: profile?.[field.name] ?? "",
-      onChange: (event: ChangeEvent<HTMLInputElement>) => {
-        const value = event.target.value;
-        setProfile((current) => current && { ...current, [field.name]: value });
-        setMessage(null);
-      },
-    };
+    const required = requiredProfileFields.some((name) => name === field.name);
+    const errorKey = fieldErrors[field.name];
     return (
-      <label key={field.name} className={field.wide ? "profile-field-wide" : undefined}>
+      <label
+        key={field.name}
+        className={field.wide ? "profile-field-wide" : undefined}
+        data-required={required ? "true" : undefined}
+      >
         <span>{t(field.labelKey)}</span>
         <input
-          {...fieldProps}
-          required={requiredProfileFields.some((name) => name === field.name)}
+          name={field.name}
+          value={profile?.[field.name] ?? ""}
+          onChange={(event: ChangeEvent<HTMLInputElement>) => {
+            const value = event.target.value;
+            setProfile((current) => current && { ...current, [field.name]: value });
+            setFieldErrors((current) => clearFieldErrors(current, field.name));
+            setMessage(null);
+          }}
+          required={required}
+          aria-invalid={errorKey ? "true" : undefined}
           type={field.name === "email" ? "email" : "text"}
           placeholder={field.placeholder}
         />
+        {errorKey && <span className="field-error">{t(errorKey)}</span>}
       </label>
     );
   }
@@ -184,10 +193,7 @@ function Profile({
       <h1>{setup ? t("profile.setupTitle") : t("profile.title")}</h1>
       {setup && <p>{t("profile.setupPrompt")}</p>}
       {profile ? (
-        <form onSubmit={handleSubmit} onInvalid={(event) => {
-          const key = invalidFieldMessage(event);
-          if (key) setMessage({ key });
-        }}>
+        <form noValidate onSubmit={handleSubmit}>
           {!setup && (
             <div className="photo-field surface-panel">
               <div className="photo-preview">
@@ -228,19 +234,23 @@ function Profile({
             {identityFields.map(renderField)}
             <ProfileLocation
               value={{ country: profile.country, state: profile.state, city: profile.city }}
+              errors={fieldErrors}
               onChange={(location) => {
                 setProfile((current) => current && { ...current, ...location });
+                setFieldErrors((current) => clearFieldErrors(
+                  current,
+                  ...(location.country !== profile.country ? ["country"] : []),
+                  ...(location.state !== profile.state ? ["state"] : []),
+                  ...(location.city !== profile.city ? ["city"] : []),
+                ));
                 setMessage(null);
               }}
             />
             {!setup && (
-              <>
-                {renderField(documentsDirField)}
-                <fieldset className="profile-links profile-field-wide">
-                  <legend>{t("profile.links")}</legend>
-                  {linkFields.map(renderField)}
-                </fieldset>
-              </>
+              <fieldset className="profile-links profile-field-wide">
+                <legend>{t("profile.links")}</legend>
+                {linkFields.map(renderField)}
+              </fieldset>
             )}
           </fieldset>
           <div className={showStickyBar ? "profile-actions sticky-save-bar liquid-glass" : "profile-actions"}>
@@ -249,11 +259,17 @@ function Profile({
               <button type="submit" className="liquid-glass-chip glass-cta" disabled={saving}>
                 {saving ? t("profile.saving") : setup ? t("profile.saveAndContinue") : t("profile.saveChanges")}
               </button>
-              <p role="status" className="surface-notice">{renderedMessage}</p>
+              <p role={message?.kind === "alert" ? "alert" : "status"} className="surface-notice">
+                {renderedMessage}
+              </p>
             </div>
           </div>
         </form>
-      ) : <p role="status" className="surface-notice">{renderedMessage || t("profile.loading")}</p>}
+      ) : (
+        <p role={message?.kind === "alert" ? "alert" : "status"} className="surface-notice">
+          {renderedMessage || t("profile.loading")}
+        </p>
+      )}
     </section>
   );
 }

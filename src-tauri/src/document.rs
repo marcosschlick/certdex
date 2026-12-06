@@ -1,6 +1,7 @@
 use crate::entities::{named_id, normalize_name};
 use crate::managed_file::{
     commit_file_change, discard_file, read_managed_file, resolve_managed_file,
+    to_relative_vault_path,
 };
 use sqlx::SqlitePool;
 use std::{
@@ -13,7 +14,7 @@ use std::{
         atomic::{AtomicU64, Ordering},
     },
 };
-use tauri::{Manager, State};
+use tauri::State;
 const SHA256_CONSTANTS: [u32; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
     0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
@@ -147,7 +148,7 @@ impl StagedDocuments {
         Ok((id, path))
     }
 
-    fn clear(&self) {
+    pub(crate) fn clear(&self) {
         let previous = self.0.lock().ok().and_then(|mut guard| guard.take());
         if let Some(prev) = previous {
             let _ = fs::remove_dir_all(prev.dir);
@@ -234,20 +235,21 @@ pub(crate) async fn prepare_document_bytes(
 
 #[tauri::command]
 pub(crate) async fn prepare_document(
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
     staged: State<'_, StagedDocuments>,
     request: tauri::ipc::Request<'_>,
 ) -> Result<PreparedDocument, String> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err("document.read_failed".into());
     };
+    let active = vault.active().await?;
     let data = bytes.clone();
     let exclude_id = request
         .headers()
         .get("x-exclude-id")
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.trim().parse::<i64>().ok());
-    prepare_document_bytes(&pool, &staged, data, exclude_id).await
+    prepare_document_bytes(&active.pool, &staged, data, exclude_id).await
 }
 
 async fn hash_exists(
@@ -336,7 +338,7 @@ pub(crate) struct AcademicOptions {
 
 #[tauri::command]
 pub(crate) async fn list_academic_options(
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
 ) -> Result<AcademicOptions, String> {
     async fn names(pool: &SqlitePool, query: &'static str) -> Result<Vec<String>, String> {
         sqlx::query_scalar(query)
@@ -344,19 +346,21 @@ pub(crate) async fn list_academic_options(
             .await
             .map_err(|_| "database.error".to_string())
     }
+    let active = vault.active().await?;
     Ok(AcademicOptions {
-        organizations: names(&pool, "SELECT name FROM organizations ORDER BY name").await?,
-        events: names(&pool, "SELECT name FROM events ORDER BY name").await?,
-        people: names(&pool, "SELECT name FROM people ORDER BY name").await?,
-        tags: names(&pool, "SELECT name FROM tags ORDER BY name").await?,
+        organizations: names(&active.pool, "SELECT name FROM organizations ORDER BY name").await?,
+        events: names(&active.pool, "SELECT name FROM events ORDER BY name").await?,
+        people: names(&active.pool, "SELECT name FROM people ORDER BY name").await?,
+        tags: names(&active.pool, "SELECT name FROM tags ORDER BY name").await?,
     })
 }
 
 #[tauri::command]
 pub(crate) async fn list_documents(
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
 ) -> Result<Vec<DocumentListItem>, String> {
-    load_documents(&pool)
+    let active = vault.active().await?;
+    load_documents(&active.pool)
         .await
         .map_err(|_| "database.error".to_string())
 }
@@ -373,20 +377,20 @@ async fn document_file_path(
             .await
             .map_err(|_| "database.error".to_string())?
             .flatten();
-    let path = stored_path.ok_or("document.file_missing_in_record")?;
-    let directory = documents_dir
-        .canonicalize()
-        .map_err(|_| "document.documents_dir_not_found")?;
-    let path = Path::new(&path)
-        .canonicalize()
-        .map_err(|_| "document.file_not_found")?;
+    let raw_path = stored_path.ok_or("document.file_missing_in_record")?;
+    if !documents_dir.exists() {
+        return Err("document.documents_dir_not_found".into());
+    }
+    let path = resolve_managed_file(&[documents_dir], Some(&raw_path))
+        .map_err(|_| "document.invalid_file_path".to_string())?
+        .ok_or("document.file_not_found")?;
     let valid_extension = path.extension().is_some_and(|extension| {
         extension.eq_ignore_ascii_case("pdf")
             || extension.eq_ignore_ascii_case("png")
             || extension.eq_ignore_ascii_case("jpg")
             || extension.eq_ignore_ascii_case("jpeg")
     });
-    if !path.starts_with(directory) || !path.is_file() || !valid_extension {
+    if !valid_extension {
         return Err("document.invalid_file_path".into());
     }
     Ok(path)
@@ -429,8 +433,7 @@ fn sanitize_report_filename(filename: &str) -> String {
 
 #[tauri::command]
 pub(crate) async fn save_report_pdf(
-    app: tauri::AppHandle,
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
     request: tauri::ipc::Request<'_>,
 ) -> Result<String, String> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
@@ -443,9 +446,8 @@ pub(crate) async fn save_report_pdf(
         .and_then(|value| value.to_str().ok())
         .unwrap_or("certdex-report.pdf")
         .to_string();
-    let home = app.path().home_dir().map_err(|_| "app.directory_unavailable".to_string())?;
-    let documents_dir = crate::profile::load_documents_dir(&pool, &home).await?;
-    let reports_dir = documents_dir.join("reports");
+    let active = vault.active().await?;
+    let reports_dir = active.path.join("reports");
     fs::create_dir_all(&reports_dir).map_err(|_| "report.save_failed".to_string())?;
     let path = reports_dir.join(sanitize_report_filename(&filename));
     fs::write(&path, data).map_err(|_| "report.save_failed".to_string())?;
@@ -455,25 +457,21 @@ pub(crate) async fn save_report_pdf(
 
 #[tauri::command]
 pub(crate) async fn open_document(
-    app: tauri::AppHandle,
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
     id: i64,
 ) -> Result<(), String> {
-    let home = app.path().home_dir().map_err(|_| "app.directory_unavailable".to_string())?;
-    let documents_dir = crate::profile::load_documents_dir(&pool, &home).await?;
-    let path = document_file_path(&pool, &documents_dir, id).await?;
+    let active = vault.active().await?;
+    let path = document_file_path(&active.pool, &active.path, id).await?;
     open_file_in_os(&path)
 }
 
 #[tauri::command]
 pub(crate) async fn reveal_document(
-    app: tauri::AppHandle,
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
     id: i64,
 ) -> Result<(), String> {
-    let home = app.path().home_dir().map_err(|_| "app.directory_unavailable".to_string())?;
-    let documents_dir = crate::profile::load_documents_dir(&pool, &home).await?;
-    let path = document_file_path(&pool, &documents_dir, id).await?;
+    let active = vault.active().await?;
+    let path = document_file_path(&active.pool, &active.path, id).await?;
     #[cfg(target_os = "windows")]
     {
         std::process::Command::new("explorer")
@@ -491,7 +489,7 @@ pub(crate) async fn reveal_document(
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     {
-        let folder = path.parent().unwrap_or(&documents_dir);
+        let folder = path.parent().unwrap_or(&active.path);
         std::process::Command::new("xdg-open")
             .arg(folder)
             .spawn()
@@ -706,6 +704,15 @@ impl DocumentInput {
     }
 
     fn validate(&self) -> Result<(), String> {
+        if self
+            .title
+            .as_deref()
+            .map(str::trim)
+            .unwrap_or("")
+            .is_empty()
+        {
+            return Err("document.title_required".into());
+        }
         for (code, date) in [
             ("document.invalid_issue_date", &self.issue_date),
             ("document.invalid_start_date", &self.start_date),
@@ -727,6 +734,25 @@ impl DocumentInput {
             && start > end
         {
             return Err("document.invalid_date_range".into());
+        }
+        if let Some(url) = &self.validation_url {
+            let trimmed = url.trim();
+            if !trimmed.is_empty() {
+                let lower = trimmed.to_ascii_lowercase();
+                let host = if lower.starts_with("https://") {
+                    &trimmed[8..]
+                } else if lower.starts_with("http://") {
+                    &trimmed[7..]
+                } else {
+                    ""
+                };
+                if host.is_empty()
+                    || host.starts_with('/')
+                    || trimmed.chars().any(char::is_whitespace)
+                {
+                    return Err("document.invalid_validation_url".into());
+                }
+            }
         }
         document_location(
             &self.document_type,
@@ -869,6 +895,7 @@ async fn register_document(
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or_default();
+    let stored_rel_path = to_relative_vault_path(documents_dir, &path);
     let result = sqlx::query("INSERT INTO documents (type, title, role, issue_date, start_date, end_date, workload_hours, city, country, validation_code, validation_url, original_filename, stored_filename, file_path, file_hash, extracted_text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
         .bind(&document.document_type)
         .bind(&document.title)
@@ -883,7 +910,7 @@ async fn register_document(
         .bind(&document.validation_url)
         .bind(&document.original_filename)
         .bind(filename)
-        .bind(path.to_string_lossy().as_ref())
+        .bind(&stored_rel_path)
         .bind(&hash)
         .bind(&document.extracted_text)
         .execute(&mut *transaction)
@@ -1002,14 +1029,15 @@ async fn update_document_record(
         .file_name()
         .and_then(|name| name.to_str())
         .unwrap_or_default();
+    let stored_rel_path = to_relative_vault_path(documents_dir, &path);
     let result = if data.is_some() {
         sqlx::query("UPDATE documents SET original_filename = ?, stored_filename = ?, file_path = ?, file_hash = ?, extracted_text = ? WHERE id = ?")
-            .bind(&document.original_filename).bind(filename).bind(path.to_string_lossy().as_ref())
+            .bind(&document.original_filename).bind(filename).bind(&stored_rel_path)
             .bind(hash).bind(&document.extracted_text).bind(id).execute(&mut *transaction).await
     } else {
         sqlx::query("UPDATE documents SET stored_filename = ?, file_path = ? WHERE id = ?")
             .bind(filename)
-            .bind(path.to_string_lossy().as_ref())
+            .bind(&stored_rel_path)
             .bind(id)
             .execute(&mut *transaction)
             .await
@@ -1046,11 +1074,22 @@ fn prune_empty_parents(file_path: &Path, roots: &[&Path]) {
     }
 }
 
-fn matches_expected_location(stored_path: &Path, expected_dir: &Path, base_name: &str) -> bool {
+fn matches_expected_location(
+    target_dir: &Path,
+    stored_path: &str,
+    expected_dir: &Path,
+    base_name: &str,
+) -> bool {
+    let candidate = Path::new(stored_path);
+    let resolved_candidate = if candidate.is_relative() {
+        target_dir.join(candidate)
+    } else {
+        candidate.to_path_buf()
+    };
     let Ok(canonical_dir) = expected_dir.canonicalize() else {
         return false;
     };
-    let Ok(canonical_file) = stored_path.canonicalize() else {
+    let Ok(canonical_file) = resolved_candidate.canonicalize() else {
         return false;
     };
     if canonical_file.parent() != Some(canonical_dir.as_path()) || !canonical_file.is_file() {
@@ -1089,7 +1128,7 @@ pub(crate) async fn reorganize_documents(
         let (relative, base_name) =
             document_location(&document.r#type, year, document.organization.as_deref(), title)?;
         let expected_dir = target_dir.join(relative);
-        if matches_expected_location(Path::new(stored_path), &expected_dir, &base_name) {
+        if matches_expected_location(target_dir, stored_path, &expected_dir, &base_name) {
             continue;
         }
         let Some((previous_path, bytes)) = read_managed_file(&all_roots, Some(stored_path))? else {
@@ -1107,13 +1146,14 @@ pub(crate) async fn reorganize_documents(
             .file_name()
             .and_then(|name| name.to_str())
             .unwrap_or_default();
+        let stored_rel_path = to_relative_vault_path(target_dir, &new_path);
         let mut transaction = pool
             .begin_with("BEGIN IMMEDIATE")
             .await
             .map_err(|_| "database.error".to_string())?;
         let update_result = sqlx::query("UPDATE documents SET stored_filename = ?, file_path = ? WHERE id = ?")
             .bind(filename)
-            .bind(new_path.to_string_lossy().as_ref())
+            .bind(&stored_rel_path)
             .bind(document.id)
             .execute(&mut *transaction)
             .await;
@@ -1177,37 +1217,28 @@ async fn delete_document_record(
 
 #[tauri::command]
 pub(crate) async fn delete_document(
-    app: tauri::AppHandle,
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
     id: i64,
 ) -> Result<(), String> {
-    let home = app.path().home_dir().map_err(|_| "app.directory_unavailable".to_string())?;
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| "app.directory_unavailable".to_string())?;
-    let documents_dir = crate::profile::load_documents_dir(&pool, &home).await?;
-    let legacy_dir = data_dir.join("documents");
-    delete_document_record(&pool, &[&documents_dir, &legacy_dir], id).await
+    let active = vault.active().await?;
+    delete_document_record(&active.pool, &[&active.path], id).await
 }
 
 #[tauri::command]
 pub(crate) async fn update_document(
-    app: tauri::AppHandle,
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
     embedding_worker: State<'_, crate::search::EmbeddingWorker>,
     staged: State<'_, StagedDocuments>,
     id: i64,
     document: DocumentInput,
     staged_id: Option<String>,
 ) -> Result<(), String> {
-    let home = app.path().home_dir().map_err(|_| "app.directory_unavailable".to_string())?;
-    let documents_dir = crate::profile::load_documents_dir(&pool, &home).await?;
+    let active = vault.active().await?;
     let data = match staged_id.as_deref() {
         Some(sid) => Some(staged.read(sid)?),
         None => None,
     };
-    update_document_record(&documents_dir, &pool, id, &document, data.as_deref()).await?;
+    update_document_record(&active.path, &active.pool, id, &document, data.as_deref()).await?;
     if let Some(sid) = staged_id.as_deref() {
         staged.remove(sid);
     }
@@ -1217,17 +1248,15 @@ pub(crate) async fn update_document(
 
 #[tauri::command]
 pub(crate) async fn store_document(
-    app: tauri::AppHandle,
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
     embedding_worker: State<'_, crate::search::EmbeddingWorker>,
     staged: State<'_, StagedDocuments>,
     staged_id: String,
     document: DocumentInput,
 ) -> Result<String, String> {
-    let home = app.path().home_dir().map_err(|_| "app.directory_unavailable".to_string())?;
-    let documents_dir = crate::profile::load_documents_dir(&pool, &home).await?;
+    let active = vault.active().await?;
     let data = staged.read(&staged_id)?;
-    let path = register_document(&documents_dir, &pool, &data, &document).await?;
+    let path = register_document(&active.path, &active.pool, &data, &document).await?;
     staged.remove(&staged_id);
     embedding_worker.wake();
     Ok(path.to_string_lossy().into_owned())
@@ -1470,7 +1499,7 @@ mod tests {
             assert_eq!(
                 stored,
                 (
-                    path.to_string_lossy().into_owned(),
+                    to_relative_vault_path(&root, &path),
                     sha256(ORIGINAL_PDF),
                     "Original text".into()
                 )
@@ -1527,6 +1556,30 @@ mod tests {
                     .await
                     .is_err()
             );
+            document.end_date = document.start_date.clone();
+            document.title = Some("   ".into());
+            assert_eq!(
+                register_document(&root, &pool, REPLACEMENT_PDF, &document)
+                    .await
+                    .unwrap_err(),
+                "document.title_required"
+            );
+            document.title = None;
+            assert_eq!(
+                update_document_record(&root, &pool, id, &document, None)
+                    .await
+                    .unwrap_err(),
+                "document.title_required"
+            );
+            document.title = Some("Original".into());
+            document.validation_url = Some("not a url".into());
+            assert_eq!(
+                register_document(&root, &pool, REPLACEMENT_PDF, &document)
+                    .await
+                    .unwrap_err(),
+                "document.invalid_validation_url"
+            );
+            document.validation_url = None;
             assert_eq!(fs::read(&path).unwrap(), ORIGINAL_PDF);
             assert_eq!(
                 load_documents(&pool).await.unwrap()[0].workload_hours,
@@ -1591,7 +1644,7 @@ mod tests {
                 .unwrap();
             assert_eq!(
                 document_file_path(&pool, &root, id).await.unwrap(),
-                PathBuf::from(unchanged)
+                root.join(&unchanged).canonicalize().unwrap()
             );
             document.title = Some("Rejected".into());
             sqlx::query("CREATE TRIGGER reject_path BEFORE UPDATE OF file_path ON documents BEGIN SELECT RAISE(ABORT, 'rejected'); END").execute(&pool).await.unwrap();
@@ -2081,7 +2134,10 @@ mod tests {
                 row.get::<String, _>("stored_filename"),
                 "title_2026.pdf"
             );
-            assert_eq!(row.get::<String, _>("file_path"), path.to_string_lossy());
+            assert_eq!(
+                row.get::<String, _>("file_path"),
+                to_relative_vault_path(&root, &path)
+            );
             assert_eq!(row.get::<String, _>("file_hash"), sha256(ORIGINAL_PDF));
             assert_eq!(
                 row.get::<String, _>("extracted_text"),
@@ -2285,7 +2341,7 @@ mod tests {
                     .fetch_one(&pool)
                     .await
                     .unwrap();
-            assert_eq!(PathBuf::from(&stored_path), expected);
+            assert_eq!(stored_path, to_relative_vault_path(&target_dir, &expected));
 
             reorganize_documents(&pool, &target_dir, &[&legacy_dir])
                 .await

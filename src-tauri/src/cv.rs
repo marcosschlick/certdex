@@ -1,9 +1,8 @@
 use crate::document::{DocumentListItem, load_documents, open_file_in_os};
 use crate::profile::{
     CvContent, EducationEntry, ExperienceEntry, LanguageEntry, Profile, SkillGroup,
-    load as load_profile, load_documents_dir,
+    load as load_profile,
 };
-use sqlx::SqlitePool;
 use std::{
     fs,
     io::ErrorKind,
@@ -11,7 +10,7 @@ use std::{
     process::Command,
     sync::atomic::{AtomicU64, Ordering},
 };
-use tauri::{Manager, State};
+use tauri::State;
 
 const ACADEMIC_PREAMBLE: &str = include_str!("../../cv/academic/preamble.tex");
 const ACADEMIC_SECTIONS: &str = include_str!("../../cv/academic/sections.tex");
@@ -1242,24 +1241,20 @@ fn compile_and_save_cv(
 
 #[tauri::command]
 pub(crate) async fn generate_cv_pdf(
-    app: tauri::AppHandle,
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
     template: String,
     locale: String,
 ) -> Result<String, String> {
     let template = CvTemplate::parse(&template)?;
     let locale = CvLocale::parse(&locale)?;
-    let home = app
-        .path()
-        .home_dir()
-        .map_err(|_| "app.directory_unavailable".to_string())?;
-    let documents_dir = load_documents_dir(&pool, &home).await?;
-    let profile = load_profile(&pool)
+    let active = vault.active().await?;
+    let profile = load_profile(&active.pool)
         .await
         .map_err(|_| "database.error".to_string())?;
-    let documents = load_documents(&pool)
+    let documents = load_documents(&active.pool)
         .await
         .map_err(|_| "database.error".to_string())?;
+    let documents_dir = active.path.clone();
 
     let path = tauri::async_runtime::spawn_blocking(move || {
         compile_and_save_cv(

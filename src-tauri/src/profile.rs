@@ -1,12 +1,17 @@
-use crate::managed_file::{commit_file_change, discard_file, resolve_managed_file};
+use crate::entities::normalize_name;
+use crate::managed_file::{
+    commit_file_change, discard_file, resolve_managed_file, to_relative_vault_path,
+};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sqlx::{FromRow, SqlitePool};
 use std::{
+    cmp::Ordering,
+    collections::HashSet,
     fs,
     io::Write,
     path::{Path, PathBuf},
 };
-use tauri::{Manager, State};
+use tauri::State;
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
@@ -325,8 +330,8 @@ pub(crate) async fn load(pool: &SqlitePool) -> Result<Profile, sqlx::Error> {
     .unwrap_or_default())
 }
 
-async fn save(pool: &SqlitePool, home: &Path, profile: &Profile) -> Result<(), String> {
-    if [
+pub(crate) fn is_complete(profile: &Profile) -> bool {
+    ![
         &profile.name,
         &profile.email,
         &profile.phone,
@@ -336,10 +341,228 @@ async fn save(pool: &SqlitePool, home: &Path, profile: &Profile) -> Result<(), S
     ]
     .iter()
     .any(|value| value.trim().is_empty())
+}
+
+fn is_valid_email(value: &str) -> bool {
+    let trimmed = value.trim();
+    if trimmed.is_empty() || trimmed.chars().any(char::is_whitespace) {
+        return false;
+    }
+    let Some((local, domain)) = trimmed.split_once('@') else {
+        return false;
+    };
+    if local.is_empty() || domain.contains('@') {
+        return false;
+    }
+    let Some((domain_head, domain_tail)) = domain.rsplit_once('.') else {
+        return false;
+    };
+    !domain_head.is_empty()
+        && !domain_tail.is_empty()
+        && !domain.starts_with('.')
+        && !domain.contains("..")
+}
+
+fn is_valid_phone(value: &str) -> bool {
+    let trimmed = value.trim();
+    let digits = trimmed.chars().filter(|ch| ch.is_ascii_digit()).count();
+    digits >= 6
+        && trimmed.chars().all(|ch| {
+            ch.is_ascii_digit() || ch.is_whitespace() || matches!(ch, '+' | '-' | '(' | ')' | '.')
+        })
+}
+
+fn is_valid_web_url(value: &str) -> bool {
+    let trimmed = value.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    if trimmed.chars().any(char::is_whitespace) {
+        return false;
+    }
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.starts_with("http://") || lower.starts_with("https://") {
+        let after = if lower.starts_with("https://") {
+            &trimmed[8..]
+        } else {
+            &trimmed[7..]
+        };
+        !after.is_empty() && !after.starts_with('/')
+    } else {
+        trimmed.contains('.')
+    }
+}
+
+fn parse_cv_date(raw: &str) -> Option<(u16, Option<u8>)> {
+    let trimmed = raw.trim();
+    if trimmed.len() == 4 && trimmed.bytes().all(|byte| byte.is_ascii_digit()) {
+        let year = trimmed.parse::<u16>().ok()?;
+        return (year > 0).then_some((year, None));
+    }
+    if trimmed.len() == 7
+        && trimmed.as_bytes()[4] == b'-'
+        && trimmed[..4].bytes().all(|byte| byte.is_ascii_digit())
+        && trimmed[5..7].bytes().all(|byte| byte.is_ascii_digit())
     {
+        let year = trimmed[..4].parse::<u16>().ok()?;
+        let month = trimmed[5..7].parse::<u8>().ok()?;
+        if year > 0 && (1..=12).contains(&month) {
+            return Some((year, Some(month)));
+        }
+    }
+    None
+}
+
+fn compare_cv_dates(start: &str, end: &str) -> Ordering {
+    let (Some((sy, sm)), Some((ey, em))) = (parse_cv_date(start), parse_cv_date(end)) else {
+        return Ordering::Equal;
+    };
+    match sy.cmp(&ey) {
+        Ordering::Equal => match (sm, em) {
+            (Some(sm), Some(em)) => sm.cmp(&em),
+            _ => Ordering::Equal,
+        },
+        other => other,
+    }
+}
+
+fn is_known_degree_level(level: &str) -> bool {
+    matches!(
+        level.trim(),
+        "high_school"
+            | "technical"
+            | "technologist"
+            | "bachelor"
+            | "licentiate"
+            | "specialization"
+            | "mba"
+            | "masters"
+            | "doctorate"
+            | "postdoc"
+            | "other"
+    )
+}
+
+fn is_known_language_code(code: &str) -> bool {
+    matches!(
+        code.trim(),
+        "pt" | "en" | "es" | "fr" | "de" | "it" | "zh" | "ja" | "ko" | "ru" | "ar" | "other"
+    )
+}
+
+fn is_known_proficiency(level: &str) -> bool {
+    matches!(level.trim(), "poor" | "fair" | "well" | "fluent")
+}
+
+pub(crate) fn validate_cv_content(content: &CvContent) -> Result<(), String> {
+    for entry in &content.education {
+        if !is_known_degree_level(&entry.degree_level) {
+            return Err("profile.invalid_education".into());
+        }
+        if entry.degree_level.trim() != "high_school" && entry.degree.trim().is_empty() {
+            return Err("profile.invalid_education".into());
+        }
+        if entry.institution.trim().is_empty() {
+            return Err("profile.invalid_education".into());
+        }
+        let has_legacy_period = entry.start_date.trim().is_empty()
+            && entry.end_date.trim().is_empty()
+            && !entry.is_current
+            && !entry.period.trim().is_empty();
+        if !has_legacy_period {
+            if parse_cv_date(&entry.start_date).is_none() {
+                return Err("profile.invalid_education".into());
+            }
+            if !entry.is_current {
+                if parse_cv_date(&entry.end_date).is_none() {
+                    return Err("profile.invalid_education".into());
+                }
+                if compare_cv_dates(&entry.start_date, &entry.end_date) == Ordering::Greater {
+                    return Err("profile.invalid_date_range".into());
+                }
+            }
+        }
+    }
+
+    for entry in &content.experience {
+        if entry.role.trim().is_empty() || entry.organization.trim().is_empty() {
+            return Err("profile.invalid_experience".into());
+        }
+        let has_legacy_period = entry.start_date.trim().is_empty()
+            && entry.end_date.trim().is_empty()
+            && !entry.is_current
+            && !entry.period.trim().is_empty();
+        if !has_legacy_period {
+            if parse_cv_date(&entry.start_date).is_none() {
+                return Err("profile.invalid_experience".into());
+            }
+            if !entry.is_current {
+                if parse_cv_date(&entry.end_date).is_none() {
+                    return Err("profile.invalid_experience".into());
+                }
+                if compare_cv_dates(&entry.start_date, &entry.end_date) == Ordering::Greater {
+                    return Err("profile.invalid_date_range".into());
+                }
+            }
+        }
+    }
+
+    for group in &content.skills {
+        if group.category.trim().is_empty()
+            || !group.items.iter().any(|item| !item.trim().is_empty())
+        {
+            return Err("profile.invalid_skills".into());
+        }
+    }
+
+    let mut seen_languages = HashSet::new();
+    for entry in &content.languages {
+        let code = entry.language.trim();
+        if !is_known_language_code(code) {
+            return Err("profile.invalid_languages".into());
+        }
+        let dedup_key = if code == "other" {
+            let custom = normalize_name(&entry.custom_language);
+            if custom.is_empty() {
+                return Err("profile.invalid_languages".into());
+            }
+            format!("other:{custom}")
+        } else {
+            code.to_string()
+        };
+        if !seen_languages.insert(dedup_key) {
+            return Err("profile.duplicate_language".into());
+        }
+        if !entry.is_native
+            && (!is_known_proficiency(&entry.comprehension)
+                || !is_known_proficiency(&entry.speaking)
+                || !is_known_proficiency(&entry.reading)
+                || !is_known_proficiency(&entry.writing))
+        {
+            return Err("profile.invalid_languages".into());
+        }
+    }
+
+    Ok(())
+}
+
+async fn save(pool: &SqlitePool, profile: &Profile) -> Result<(), String> {
+    if !is_complete(profile) {
         return Err("profile.required_fields".into());
     }
-    resolve_documents_dir(home, &profile.documents_dir)?;
+    if !is_valid_email(&profile.email) {
+        return Err("profile.invalid_email".into());
+    }
+    if !is_valid_phone(&profile.phone) {
+        return Err("profile.invalid_phone".into());
+    }
+    if !is_valid_web_url(&profile.website) || !is_valid_web_url(&profile.google_scholar) {
+        return Err("profile.invalid_url".into());
+    }
+    validate_cv_content(&profile.primary_cv_content())?;
+    validate_cv_content(&profile.cv_translations.en)?;
+    validate_cv_content(&profile.cv_translations.pt_br)?;
+    validate_cv_content(&profile.cv_translations.es_uy)?;
     let education = serialize_json_list(&profile.education)?;
     let experience = serialize_json_list(&profile.experience)?;
     let skills = serialize_json_list(&profile.skills)?;
@@ -386,35 +609,45 @@ async fn save(pool: &SqlitePool, home: &Path, profile: &Profile) -> Result<(), S
     .bind(&languages)
     .bind(&cv_translations)
     .execute(pool)
-    .await.map_err(|_| "database.error".to_string())?;
+    .await
+    .map_err(|_| "database.error".to_string())?;
     Ok(())
 }
 
 #[tauri::command]
-pub(crate) async fn get_profile(pool: State<'_, SqlitePool>) -> Result<Profile, String> {
-    load(&pool).await.map_err(|_| "database.error".to_string())
+pub(crate) async fn get_profile(
+    vault: State<'_, crate::vault::VaultState>,
+) -> Result<Profile, String> {
+    let active = vault.active().await?;
+    load(&active.pool)
+        .await
+        .map_err(|_| "database.error".to_string())
 }
 
 #[tauri::command]
 pub(crate) async fn save_profile(
-    app: tauri::AppHandle,
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
     profile: Profile,
 ) -> Result<(), String> {
-    let home = app.path().home_dir().map_err(|_| "app.directory_unavailable".to_string())?;
-    let data_dir = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| "app.directory_unavailable".to_string())?;
-    let previous_dir = load_documents_dir(&pool, &home).await?;
-    save(&pool, &home, &profile).await?;
-    let next_dir = resolve_documents_dir(&home, &profile.documents_dir)?;
-    if next_dir != previous_dir {
-        let legacy_dir = data_dir.join("documents");
-        crate::document::reorganize_documents(&pool, &next_dir, &[&previous_dir, &legacy_dir])
-            .await?;
+    let active = vault.active().await?;
+    save(&active.pool, &profile).await
+}
+
+fn resolve_profile_photo_file(
+    root: &Path,
+    stored_path: Option<&str>,
+) -> Result<Option<PathBuf>, String> {
+    let directory = root.join("profile");
+    let resolved = resolve_managed_file(&[root, &directory], stored_path)?;
+    if let Some(ref path) = resolved {
+        let canonical_dir = directory
+            .canonicalize()
+            .map_err(|_| "profile.invalid_photo_path".to_string())?;
+        if !path.starts_with(&canonical_dir) {
+            return Err("profile.invalid_photo_path".into());
+        }
     }
-    Ok(())
+    Ok(resolved)
 }
 
 fn image_type(data: &[u8]) -> Option<(&'static str, &'static str)> {
@@ -453,7 +686,7 @@ async fn save_photo(root: &Path, pool: &SqlitePool, data: &[u8]) -> Result<(), S
             .await
             .map_err(|_| "database.error".to_string())?
             .flatten();
-    let previous = resolve_managed_file(&[&directory], stored_path.as_deref())?;
+    let previous = resolve_profile_photo_file(root, stored_path.as_deref())?;
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_err(|_| "profile.photo_save_failed".to_string())?
@@ -476,8 +709,9 @@ async fn save_photo(root: &Path, pool: &SqlitePool, data: &[u8]) -> Result<(), S
         return Err(discard_file(&path, "profile.photo_save_failed".into()));
     }
     drop(file);
+    let stored_value = to_relative_vault_path(root, &path);
     let result = sqlx::query("INSERT INTO profile (id, photo_path) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET photo_path = excluded.photo_path")
-        .bind(path.to_string_lossy().as_ref())
+        .bind(&stored_value)
         .execute(&mut *transaction).await;
     if result.is_err() {
         return Err(discard_file(&path, "profile.photo_save_failed".into()));
@@ -486,29 +720,21 @@ async fn save_photo(root: &Path, pool: &SqlitePool, data: &[u8]) -> Result<(), S
 }
 
 async fn load_photo(root: &Path, pool: &SqlitePool) -> Result<Option<ProfilePhoto>, String> {
-    let path: Option<String> = sqlx::query_scalar("SELECT photo_path FROM profile WHERE id = 1")
-        .fetch_optional(pool)
-        .await
-        .map_err(|_| "database.error".to_string())?
-        .flatten();
-    let Some(path) = path else { return Ok(None) };
-    let directory = root
-        .join("profile")
-        .canonicalize()
-        .map_err(|_| "profile.photo_access_failed".to_string())?;
-    let path = Path::new(&path)
-        .canonicalize()
-        .map_err(|_| "profile.photo_access_failed".to_string())?;
-    if !path.starts_with(directory) || !path.is_file() {
-        return Err("profile.invalid_photo_path".into());
-    }
+    let stored_path: Option<String> =
+        sqlx::query_scalar("SELECT photo_path FROM profile WHERE id = 1")
+            .fetch_optional(pool)
+            .await
+            .map_err(|_| "database.error".to_string())?
+            .flatten();
+    let Some(path) = resolve_profile_photo_file(root, stored_path.as_deref())? else {
+        return Ok(None);
+    };
     let data = fs::read(path).map_err(|_| "profile.photo_read_failed".to_string())?;
     let (_, mime_type) = image_type(&data).ok_or("profile.invalid_photo_format")?;
     Ok(Some(ProfilePhoto { data, mime_type }))
 }
 
 async fn delete_photo(root: &Path, pool: &SqlitePool) -> Result<(), String> {
-    let directory = root.join("profile");
     let mut transaction = pool
         .begin_with("BEGIN IMMEDIATE")
         .await
@@ -519,7 +745,7 @@ async fn delete_photo(root: &Path, pool: &SqlitePool) -> Result<(), String> {
             .await
             .map_err(|_| "database.error".to_string())?
             .flatten();
-    let previous = resolve_managed_file(&[&directory], stored_path.as_deref())?;
+    let previous = resolve_profile_photo_file(root, stored_path.as_deref())?;
     sqlx::query("UPDATE profile SET photo_path = NULL WHERE id = 1")
         .execute(&mut *transaction)
         .await
@@ -539,43 +765,34 @@ async fn delete_photo(root: &Path, pool: &SqlitePool) -> Result<(), String> {
 
 #[tauri::command]
 pub(crate) async fn save_profile_photo(
-    app: tauri::AppHandle,
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
     request: tauri::ipc::Request<'_>,
 ) -> Result<(), String> {
     let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
         return Err("profile.invalid_photo_format".into());
     };
     let data = bytes.clone();
-    let root = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| "app.directory_unavailable".to_string())?;
-    save_photo(&root, &pool, &data).await
+    let active = vault.active().await?;
+    let root = active.path.join(crate::vault::VAULT_META_DIR);
+    save_photo(&root, &active.pool, &data).await
 }
 
 #[tauri::command]
 pub(crate) async fn get_profile_photo(
-    app: tauri::AppHandle,
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
 ) -> Result<Option<ProfilePhoto>, String> {
-    let root = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| "app.directory_unavailable".to_string())?;
-    load_photo(&root, &pool).await
+    let active = vault.active().await?;
+    let root = active.path.join(crate::vault::VAULT_META_DIR);
+    load_photo(&root, &active.pool).await
 }
 
 #[tauri::command]
 pub(crate) async fn remove_profile_photo(
-    app: tauri::AppHandle,
-    pool: State<'_, SqlitePool>,
+    vault: State<'_, crate::vault::VaultState>,
 ) -> Result<(), String> {
-    let root = app
-        .path()
-        .app_data_dir()
-        .map_err(|_| "app.directory_unavailable".to_string())?;
-    delete_photo(&root, &pool).await
+    let active = vault.active().await?;
+    let root = active.path.join(crate::vault::VAULT_META_DIR);
+    delete_photo(&root, &active.pool).await
 }
 
 #[cfg(test)]
@@ -586,7 +803,7 @@ mod tests {
         Profile {
             name: "Existing".into(),
             email: "name@example.com".into(),
-            phone: "123".into(),
+            phone: "+55 53 99999-0000".into(),
             city: "City".into(),
             state: "State".into(),
             country: "Country".into(),
@@ -607,18 +824,139 @@ mod tests {
         tauri::async_runtime::block_on(async {
             let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
             crate::database::create_tables(&pool).await.unwrap();
-            let home = std::env::temp_dir();
             let profile = complete_profile();
-            save(&pool, &home, &profile).await.unwrap();
+            save(&pool, &profile).await.unwrap();
             for field in ["name", "email", "phone", "city", "state", "country"] {
                 for missing in ["", " \t\n "] {
                     let mut data = serde_json::to_value(&profile).unwrap();
                     data[field] = serde_json::json!(missing);
                     let invalid = serde_json::from_value(data).unwrap();
-                    assert!(save(&pool, &home, &invalid).await.is_err());
+                    assert!(save(&pool, &invalid).await.is_err());
                     assert_eq!(load(&pool).await.unwrap(), profile);
                 }
             }
+        });
+    }
+
+    #[test]
+    fn validates_email_phone_urls_and_cv_sections_in_backend() {
+        tauri::async_runtime::block_on(async {
+            let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+            crate::database::create_tables(&pool).await.unwrap();
+            let base = complete_profile();
+
+            let mut bad_email = complete_profile();
+            bad_email.email = "invalid-email".into();
+            assert_eq!(save(&pool, &bad_email).await.unwrap_err(), "profile.invalid_email");
+
+            let mut bad_phone = complete_profile();
+            bad_phone.phone = "123".into();
+            assert_eq!(save(&pool, &bad_phone).await.unwrap_err(), "profile.invalid_phone");
+
+            let mut bad_url = complete_profile();
+            bad_url.website = "not a url".into();
+            assert_eq!(save(&pool, &bad_url).await.unwrap_err(), "profile.invalid_url");
+
+            let mut bad_lang_partial = complete_profile();
+            bad_lang_partial.cv_translations.pt_br.languages = vec![LanguageEntry {
+                comprehension: "poor".into(),
+                ..LanguageEntry::default()
+            }];
+            assert_eq!(
+                save(&pool, &bad_lang_partial).await.unwrap_err(),
+                "profile.invalid_languages"
+            );
+
+            let mut bad_lang_skills = complete_profile();
+            bad_lang_skills.cv_translations.pt_br.languages = vec![LanguageEntry {
+                language: "en".into(),
+                comprehension: "well".into(),
+                ..LanguageEntry::default()
+            }];
+            assert_eq!(
+                save(&pool, &bad_lang_skills).await.unwrap_err(),
+                "profile.invalid_languages"
+            );
+
+            let mut duplicate_lang = complete_profile();
+            duplicate_lang.cv_translations.en.languages = vec![
+                LanguageEntry {
+                    language: "pt".into(),
+                    is_native: true,
+                    ..LanguageEntry::default()
+                },
+                LanguageEntry {
+                    language: "pt".into(),
+                    comprehension: "fluent".into(),
+                    speaking: "fluent".into(),
+                    reading: "fluent".into(),
+                    writing: "fluent".into(),
+                    ..LanguageEntry::default()
+                },
+            ];
+            assert_eq!(
+                save(&pool, &duplicate_lang).await.unwrap_err(),
+                "profile.duplicate_language"
+            );
+
+            let mut bad_edu = complete_profile();
+            bad_edu.cv_translations.en.education = vec![EducationEntry {
+                degree_level: "bachelor".into(),
+                institution: "IFSul".into(),
+                start_date: "2024".into(),
+                end_date: "2026".into(),
+                ..EducationEntry::default()
+            }];
+            assert_eq!(
+                save(&pool, &bad_edu).await.unwrap_err(),
+                "profile.invalid_education"
+            );
+
+            let mut high_school_edu = complete_profile();
+            high_school_edu.cv_translations.en.education = vec![EducationEntry {
+                degree_level: "high_school".into(),
+                institution: "IFSul".into(),
+                start_date: "2018".into(),
+                end_date: "2020".into(),
+                ..EducationEntry::default()
+            }];
+            save(&pool, &high_school_edu).await.unwrap();
+
+            let mut bad_edu_range = complete_profile();
+            bad_edu_range.cv_translations.en.education = vec![EducationEntry {
+                degree_level: "bachelor".into(),
+                degree: "CS".into(),
+                institution: "IFSul".into(),
+                start_date: "2025-05".into(),
+                end_date: "2025-03".into(),
+                ..EducationEntry::default()
+            }];
+            assert_eq!(
+                save(&pool, &bad_edu_range).await.unwrap_err(),
+                "profile.invalid_date_range"
+            );
+
+            let mut bad_exp = complete_profile();
+            bad_exp.cv_translations.en.experience = vec![ExperienceEntry {
+                role: "Dev".into(),
+                ..ExperienceEntry::default()
+            }];
+            assert_eq!(
+                save(&pool, &bad_exp).await.unwrap_err(),
+                "profile.invalid_experience"
+            );
+
+            let mut bad_skills = complete_profile();
+            bad_skills.cv_translations.en.skills = vec![SkillGroup {
+                category: "Backend".into(),
+                items: vec![],
+            }];
+            assert_eq!(
+                save(&pool, &bad_skills).await.unwrap_err(),
+                "profile.invalid_skills"
+            );
+
+            save(&pool, &base).await.unwrap();
         });
     }
 
@@ -650,18 +988,17 @@ mod tests {
             let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
             crate::database::create_tables(&pool).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), Profile::default());
-            let home = std::env::temp_dir();
             let mut profile = Profile {
                 name: "Name".into(),
-                email: "Email".into(),
-                phone: "Phone".into(),
+                email: "name@example.com".into(),
+                phone: "+55 53 99999-0000".into(),
                 city: "City".into(),
                 state: "State".into(),
                 country: "Country".into(),
                 github: "GitHub".into(),
                 linkedin: "LinkedIn".into(),
                 orcid: "ORCID".into(),
-                website: "Website".into(),
+                website: "https://example.com".into(),
                 professional_summary: "Professional".into(),
                 academic_summary: "Academic".into(),
                 documents_dir: "~/CustomCerts".into(),
@@ -702,7 +1039,7 @@ mod tests {
                 }],
                 cv_translations: CvTranslations::default(),
             };
-            save(&pool, &home, &profile).await.unwrap();
+            save(&pool, &profile).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), profile);
             profile.name = "Updated".into();
             profile.headline = "Principal Engineer".into();
@@ -714,7 +1051,7 @@ mod tests {
                 writing: "fair".into(),
                 ..LanguageEntry::default()
             });
-            save(&pool, &home, &profile).await.unwrap();
+            save(&pool, &profile).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), profile);
             let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM profile")
                 .fetch_one(&pool)
@@ -738,9 +1075,8 @@ mod tests {
             let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
             crate::database::create_tables(&pool).await.unwrap();
             assert!(load_photo(&root, &pool).await.unwrap().is_none());
-            let home = std::env::temp_dir();
             let profile = complete_profile();
-            save(&pool, &home, &profile).await.unwrap();
+            save(&pool, &profile).await.unwrap();
             let first = encoded_image(image::ImageFormat::Png);
             save_photo(&root, &pool, &first).await.unwrap();
             let photo = load_photo(&root, &pool).await.unwrap().unwrap();
@@ -751,15 +1087,16 @@ mod tests {
                     .fetch_one(&pool)
                     .await
                     .unwrap();
+            assert!(first_path.starts_with("profile/"));
             let second = encoded_image(image::ImageFormat::Jpeg);
             save_photo(&root, &pool, &second).await.unwrap();
             let photo = load_photo(&root, &pool).await.unwrap().unwrap();
             assert_eq!(photo.data, second);
             assert_eq!(photo.mime_type, "image/jpeg");
-            assert!(!Path::new(&first_path).exists());
+            assert!(!root.join(&first_path).exists());
             assert_eq!(fs::read_dir(root.join("profile")).unwrap().count(), 1);
             assert_eq!(load(&pool).await.unwrap(), profile);
-            save(&pool, &home, &profile).await.unwrap();
+            save(&pool, &profile).await.unwrap();
             assert_eq!(
                 load_photo(&root, &pool).await.unwrap().unwrap().data,
                 second
@@ -785,7 +1122,7 @@ mod tests {
                 .execute(&pool)
                 .await
                 .unwrap();
-            fs::remove_file(photo_path).unwrap();
+            fs::remove_file(root.join(&photo_path)).unwrap();
             save_photo(&root, &pool, &first).await.unwrap();
             assert_eq!(fs::read_dir(root.join("profile")).unwrap().count(), 1);
             fs::remove_dir_all(root).unwrap();
@@ -805,9 +1142,8 @@ mod tests {
             ));
             let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
             crate::database::create_tables(&pool).await.unwrap();
-            let home = std::env::temp_dir();
             let profile = complete_profile();
-            save(&pool, &home, &profile).await.unwrap();
+            save(&pool, &profile).await.unwrap();
             delete_photo(&root, &pool).await.unwrap();
             assert!(load_photo(&root, &pool).await.unwrap().is_none());
 
@@ -864,10 +1200,8 @@ mod tests {
             assert_eq!(load_documents_dir(&pool, &home).await.unwrap(), home.join("Certdex"));
 
             let mut profile = complete_profile();
-            profile.documents_dir = "relative/folder".into();
-            assert!(save(&pool, &home, &profile).await.is_err());
             profile.documents_dir = "~/CustomCerts".into();
-            save(&pool, &home, &profile).await.unwrap();
+            save(&pool, &profile).await.unwrap();
             assert_eq!(
                 load_documents_dir(&pool, &home).await.unwrap(),
                 home.join("CustomCerts")
@@ -904,7 +1238,7 @@ mod tests {
             .unwrap();
             sqlx::query(
                 "INSERT INTO profile (id, name, email, phone, city, state, country, postal_code)
-                 VALUES (1, 'Legacy User', 'legacy@example.com', '123', 'Pelotas', 'Rio Grande do Sul', 'Brazil', '96010-000')",
+                 VALUES (1, 'Legacy User', 'legacy@example.com', '+55 53 99999-0001', 'Pelotas', 'Rio Grande do Sul', 'Brazil', '96010-000')",
             )
             .execute(&pool)
             .await
@@ -917,7 +1251,7 @@ mod tests {
             assert_eq!(loaded.country, "Brazil");
 
             loaded.city = "Rio Grande".into();
-            save(&pool, &std::env::temp_dir(), &loaded).await.unwrap();
+            save(&pool, &loaded).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), loaded);
         });
     }
@@ -975,7 +1309,7 @@ mod tests {
 
             let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
             crate::database::create_tables(&pool).await.unwrap();
-            save(&pool, &std::env::temp_dir(), &profile).await.unwrap();
+            save(&pool, &profile).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), profile);
         });
     }
@@ -1044,6 +1378,7 @@ mod tests {
             updated.google_scholar = "scholar.example.com/pre".into();
             updated.additional_info = "Volunteer mentor".into();
             updated.education = vec![EducationEntry {
+                degree_level: "bachelor".into(),
                 degree: "B.S. in Systems Analysis".into(),
                 institution: "IFSul".into(),
                 location: "Pelotas, RS".into(),
@@ -1063,12 +1398,15 @@ mod tests {
                 items: vec!["Rust".into(), "SQLite".into()],
             }];
             updated.languages = vec![LanguageEntry {
-                language: "English".into(),
-                proficiency: "Fluent".into(),
+                language: "en".into(),
+                comprehension: "fluent".into(),
+                speaking: "fluent".into(),
+                reading: "fluent".into(),
+                writing: "fluent".into(),
                 ..LanguageEntry::default()
             }];
 
-            save(&pool, &std::env::temp_dir(), &updated).await.unwrap();
+            save(&pool, &updated).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), updated);
         });
     }
@@ -1112,7 +1450,7 @@ mod tests {
                     headline, professional_summary, academic_summary, additional_info,
                     education, experience, skills, languages
                 ) VALUES (
-                    1, 'Ada', 'ada@example.com', '555', 'Pelotas', 'RS', 'Brazil',
+                    1, 'Ada', 'ada@example.com', '555-0100', 'Pelotas', 'RS', 'Brazil',
                     'Engenheira de Software', 'Resumo profissional', 'Resumo acadêmico', 'Info extra',
                     '[{\"degree\":\"ADS\",\"institution\":\"IFSul\",\"location\":\"Pelotas\",\"period\":\"2022\",\"details\":\"TCC\"}]',
                     '[{\"role\":\"Dev\",\"organization\":\"Lab\",\"period\":\"2024\",\"highlights\":[\"Sistema local\"]}]',
@@ -1142,6 +1480,10 @@ mod tests {
                 .unwrap();
             assert_eq!(load(&pool).await.unwrap().cv_translations, CvTranslations::default());
 
+            loaded.education = Vec::new();
+            loaded.experience = Vec::new();
+            loaded.skills = Vec::new();
+            loaded.languages = Vec::new();
             loaded.cv_translations = CvTranslations {
                 pt_br: CvContent {
                     headline: "Engenheira de Software".into(),
@@ -1149,11 +1491,12 @@ mod tests {
                     academic_summary: String::new(),
                     additional_info: String::new(),
                     education: vec![EducationEntry {
+                        degree_level: "technologist".into(),
                         degree: "Tecnólogo em ADS".into(),
                         institution: "IFSul".into(),
                         location: "Pelotas".into(),
-                        period: "2022 - 2026".into(),
-                        details: String::new(),
+                        start_date: "2022".into(),
+                        end_date: "2026".into(),
                         ..EducationEntry::default()
                     }],
                     experience: Vec::new(),
@@ -1169,7 +1512,8 @@ mod tests {
                     experience: vec![ExperienceEntry {
                         role: "Researcher".into(),
                         organization: "IFSul".into(),
-                        period: "2024".into(),
+                        start_date: "2024".into(),
+                        is_current: true,
                         highlights: vec!["Built search".into()],
                         ..ExperienceEntry::default()
                     }],
@@ -1178,8 +1522,11 @@ mod tests {
                         items: vec!["Rust".into()],
                     }],
                     languages: vec![LanguageEntry {
-                        language: "English".into(),
-                        proficiency: "Fluent".into(),
+                        language: "en".into(),
+                        comprehension: "fluent".into(),
+                        speaking: "fluent".into(),
+                        reading: "fluent".into(),
+                        writing: "fluent".into(),
                         ..LanguageEntry::default()
                     }],
                 },
@@ -1189,7 +1536,7 @@ mod tests {
                 },
             };
 
-            save(&pool, &std::env::temp_dir(), &loaded).await.unwrap();
+            save(&pool, &loaded).await.unwrap();
             let reloaded = load(&pool).await.unwrap();
             assert_eq!(reloaded, loaded);
             assert_eq!(reloaded.cv_translations.pt_br.headline, "Engenheira de Software");

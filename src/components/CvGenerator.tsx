@@ -17,9 +17,11 @@ const cvLocales: { value: Locale; labelKey: TranslationKey }[] = [
 
 export default function CvGenerator({
   disabled = false,
+  hasUnsavedChanges = false,
   fallbackLocales = [],
 }: {
   disabled?: boolean;
+  hasUnsavedChanges?: boolean;
   fallbackLocales?: readonly Locale[];
 } = {}) {
   const { locale, t, tError } = useI18n();
@@ -44,7 +46,7 @@ export default function CvGenerator({
   }
 
   async function generateCv() {
-    if (locked) return;
+    if (locked || hasUnsavedChanges) return;
     setGenerating(true);
     setStatus(null);
     setError(null);
@@ -101,13 +103,14 @@ export default function CvGenerator({
         <button
           type="button"
           className="liquid-glass-chip glass-cta cv-generate-button"
-          disabled={locked}
+          disabled={locked || hasUnsavedChanges}
           onClick={generateCv}
         >
           {generating && <span className="cv-spinner" aria-hidden="true" />}
           <span>{generating ? t("cv.generating") : t("cv.generatePdf")}</span>
         </button>
       </div>
+      {hasUnsavedChanges && <p role="note" className="cv-fallback-notice">{t("cv.unsavedChangesNotice")}</p>}
       {usesFallbackContent && <p role="note" className="cv-fallback-notice">{t("cv.emptyLocaleFallback")}</p>}
       {status && <p role="status" className="surface-notice cv-feedback">{t(status.key, status.params)}</p>}
       {error && <p role="alert" className="surface-notice cv-feedback">{tError(error.error, error.fallback)}</p>}

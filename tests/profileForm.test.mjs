@@ -2,11 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createComponent } from "./componentHarness.mjs";
 
-test("requires all basic profile fields during editing as well as setup", async () => {
+const validPhone = "+55 53 99999-0000";
+
+test("requires all valid profile fields during editing as well as setup and omits documents folder", async () => {
   for (const setup of [false, true]) {
     const profile = {
-      name: "Name", email: "name@example.com", phone: "123", city: "City", state: "State", country: "Country",
-      github: "", linkedin: "", orcid: "", website: "", professional_summary: "", academic_summary: "", documents_dir: "",
+      name: "Name", email: "name@example.com", phone: validPhone, city: "City", state: "State", country: "Country",
+      github: "", linkedin: "", orcid: "", website: "", professional_summary: "", academic_summary: "", documents_dir: "~/Legacy",
     };
     let savedProfile;
     let saves = 0;
@@ -17,46 +19,63 @@ test("requires all basic profile fields during editing as well as setup", async 
     }, true, { setup });
     view.find(() => false);
     await new Promise(setImmediate);
-    const input = (label) => view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === label).props.children[1];
+    const labelNode = (label) => view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === label);
+    const input = (label) => labelNode(label).props.children[1];
+    const propKey = { Name: "name", Email: "email", Phone: "phone" };
     for (const label of ["Name", "Email", "Phone"]) {
       assert.equal(input(label).props.required, true);
+      assert.equal(labelNode(label).props["data-required"], "true");
       for (const value of ["", "  \t "]) {
         input(label).props.onChange({ target: { value } });
-        await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+        await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
         assert.equal(saves, 0);
-        assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Please complete all required profile fields.");
+        assert.equal(view.find((node) => node.type === "p" && node.props.role === "alert").props.children, "Fix the highlighted fields before saving.");
+        assert.equal(input(label).props["aria-invalid"], "true");
+        assert.equal(labelNode(label).props.children[2].props.children, "Fill in this required field.");
       }
-      input(label).props.onChange({ target: { value: profile[label.toLowerCase()] } });
+      input(label).props.onChange({ target: { value: profile[propKey[label]] } });
     }
+    input("Email").props.onChange({ target: { value: "invalid" } });
+    await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
+    assert.equal(saves, 0);
+    assert.equal(input("Email").props["aria-invalid"], "true");
+    assert.equal(labelNode("Email").props.children[2].props.children, "Enter a valid email address.");
+    input("Email").props.onChange({ target: { value: profile.email } });
+
+    input("Phone").props.onChange({ target: { value: "123" } });
+    await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
+    assert.equal(saves, 0);
+    assert.equal(input("Phone").props["aria-invalid"], "true");
+    assert.equal(labelNode("Phone").props.children[2].props.children, "Enter a valid phone number with at least 6 digits.");
+    input("Phone").props.onChange({ target: { value: profile.phone } });
+
     const location = () => view.find((node) => node.type?.name === "ProfileLocation");
     for (const field of ["city", "state", "country"]) {
       location().props.onChange({ ...location().props.value, [field]: "" });
-      await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+      await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
       assert.equal(saves, 0);
+      assert.equal(location().props.errors[field], "validation.required");
       location().props.onChange({ ...location().props.value, [field]: profile[field] });
     }
     assert.equal(input("Email").props.type, "email");
     assert.equal(view.find((node) => node.type?.name === "ProfileCvSections"), undefined);
-    for (const cvLabel of ["Headline", "Professional summary", "Academic summary", "Additional information"]) {
-      assert.equal(
-        view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === cvLabel),
-        undefined,
-      );
+    for (const absent of ["Documents folder", "Headline", "Professional summary", "Academic summary", "Additional information"]) {
+      assert.equal(labelNode(absent), undefined);
     }
     if (!setup) {
-      input("Documents folder").props.onChange({ target: { value: "~/CustomCerts" } });
       assert.ok(input("Google Scholar"));
+      input("Website").props.onChange({ target: { value: "not a url" } });
+      await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
+      assert.equal(saves, 0);
+      assert.equal(input("Website").props["aria-invalid"], "true");
+      assert.equal(labelNode("Website").props.children[2].props.children, "Enter a valid URL.");
+      input("Website").props.onChange({ target: { value: "" } });
     } else {
-      for (const hiddenLabel of ["Documents folder", "Google Scholar"]) {
-        assert.equal(
-          view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === hiddenLabel),
-          undefined,
-        );
-      }
+      assert.equal(labelNode("Google Scholar"), undefined);
     }
-    await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+    await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
     assert.equal(saves, 1);
-    assert.equal(savedProfile.documents_dir, setup ? "" : "~/CustomCerts");
+    assert.equal(savedProfile.documents_dir, "~/Legacy");
     assert.equal(savedProfile.postal_code, undefined);
     assert.equal(savedProfile.city, profile.city);
     assert.equal(savedProfile.state, profile.state);
@@ -73,7 +92,7 @@ test("requires all basic profile fields during editing as well as setup", async 
 
 test("renders original photo preview when photoUrl is provided and hides photo card during setup", async () => {
   const profile = {
-    name: "Name", email: "name@example.com", phone: "123", city: "City", state: "State", country: "Country",
+    name: "Name", email: "name@example.com", phone: validPhone, city: "City", state: "State", country: "Country",
     github: "", linkedin: "", orcid: "", website: "", professional_summary: "", academic_summary: "", documents_dir: "",
   };
 
@@ -127,9 +146,9 @@ test("renders original photo preview when photoUrl is provided and hides photo c
   assert.equal(setupView.find((node) => node.props?.className === "photo-field surface-panel"), undefined);
 });
 
-test("edits links and documents folder while preserving existing CV data on save", async () => {
+test("edits links while preserving existing CV data on save", async () => {
   const profile = {
-    name: "Name", email: "name@example.com", phone: "123", city: "City", state: "State", country: "Country",
+    name: "Name", email: "name@example.com", phone: validPhone, city: "City", state: "State", country: "Country",
     github: "old-gh", linkedin: "", orcid: "", google_scholar: "", website: "", documents_dir: "",
     headline: "Software Engineer | Researcher",
     professional_summary: "Existing professional summary",
@@ -163,9 +182,8 @@ test("edits links and documents folder while preserving existing CV data on save
   input("ORCID").props.onChange({ target: { value: "0000-0001-2345-6789" } });
   input("Google Scholar").props.onChange({ target: { value: "https://scholar.example.com/user" } });
   input("Website").props.onChange({ target: { value: "https://ada.example.com" } });
-  input("Documents folder").props.onChange({ target: { value: "~/Archive" } });
 
-  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
   const expectedEducation = [
     {
       degree_level: "",
@@ -212,7 +230,6 @@ test("edits links and documents folder while preserving existing CV data on save
     orcid: "0000-0001-2345-6789",
     google_scholar: "https://scholar.example.com/user",
     website: "https://ada.example.com",
-    documents_dir: "~/Archive",
     cv_translations: {
       en: {
         headline: profile.headline,
@@ -251,7 +268,7 @@ test("edits links and documents folder while preserving existing CV data on save
 
 test("shows sticky save bar only when profile has unsaved changes", async () => {
   const profile = {
-    name: "Name", email: "name@example.com", phone: "123", city: "City", state: "State", country: "Country",
+    name: "Name", email: "name@example.com", phone: validPhone, city: "City", state: "State", country: "Country",
     github: "", linkedin: "", orcid: "", google_scholar: "", website: "",
     professional_summary: "", academic_summary: "", documents_dir: "",
   };
@@ -280,19 +297,19 @@ test("shows sticky save bar only when profile has unsaved changes", async () => 
 
   shouldFail = true;
   input("GitHub").props.onChange({ target: { value: "ada" } });
-  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
   assert.ok(stickyBar());
-  assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "A database error occurred. Please try again.");
+  assert.equal(view.find((node) => node.type === "p" && node.props.role === "alert").props.children, "A database error occurred. Please try again.");
 
   shouldFail = false;
-  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
   assert.equal(stickyBar(), undefined);
   assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Profile saved.");
 });
 
 test("uploads profile photo as raw binary Uint8Array without JSON byte array conversion", async () => {
   const profile = {
-    name: "Name", email: "name@example.com", phone: "123", city: "City", state: "State", country: "Country",
+    name: "Name", email: "name@example.com", phone: validPhone, city: "City", state: "State", country: "Country",
     github: "", linkedin: "", orcid: "", google_scholar: "", website: "",
     professional_summary: "", academic_summary: "", documents_dir: "",
   };
@@ -322,7 +339,7 @@ test("uploads profile photo as raw binary Uint8Array without JSON byte array con
 
 test("shows remove photo button only when a photo exists and removes the photo on click", async () => {
   const profile = {
-    name: "Name", email: "name@example.com", phone: "123", city: "City", state: "State", country: "Country",
+    name: "Name", email: "name@example.com", phone: validPhone, city: "City", state: "State", country: "Country",
     github: "", linkedin: "", orcid: "", google_scholar: "", website: "",
     professional_summary: "", academic_summary: "", documents_dir: "",
   };
@@ -351,7 +368,7 @@ test("shows remove photo button only when a photo exists and removes the photo o
   assert.equal(removeCalls, 1);
   assert.equal(photoChanged, 0);
   assert.equal(
-    view.find((node) => node.type === "p" && node.props.role === "status").props.children,
+    view.find((node) => node.type === "p" && node.props.role === "alert").props.children,
     "Could not remove the profile photo.",
   );
 

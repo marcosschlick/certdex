@@ -6,10 +6,11 @@ type FilePickerProps = {
   accept: string;
   fileName?: string;
   disabled?: boolean;
+  required?: boolean;
   onSelect: (file: File) => void;
 };
 
-export default function FilePicker({ label, accept, fileName, disabled, onSelect }: FilePickerProps) {
+export default function FilePicker({ label, accept, fileName, disabled, required, onSelect }: FilePickerProps) {
   const { t } = useI18n();
   const input = useRef<HTMLInputElement>(null);
   const labelId = useId();
@@ -17,7 +18,7 @@ export default function FilePicker({ label, accept, fileName, disabled, onSelect
   const fileId = useId();
 
   return (
-    <div className="file-field">
+    <div className="file-field" data-required={required ? "true" : undefined}>
       <span id={labelId}>{label}</span>
       <div className="file-picker">
         <input type="file" ref={input} accept={accept} disabled={disabled} hidden onChange={(event) => {

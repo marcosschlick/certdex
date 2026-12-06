@@ -1,17 +1,72 @@
 use sqlx::{Sqlite, Transaction};
 use std::{
     fs,
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
 };
+
+pub(crate) fn to_relative_vault_path(root: &Path, path: &Path) -> String {
+    let relative = path.strip_prefix(root).map(Path::to_path_buf).ok().or_else(|| {
+        let canonical_root = root.canonicalize().ok()?;
+        let canonical_path = path.canonicalize().ok()?;
+        canonical_path
+            .strip_prefix(canonical_root)
+            .map(Path::to_path_buf)
+            .ok()
+    });
+    if let Some(relative) = relative {
+        let parts: Vec<String> = relative
+            .components()
+            .filter_map(|component| match component {
+                Component::Normal(part) => Some(part.to_string_lossy().into_owned()),
+                _ => None,
+            })
+            .collect();
+        if !parts.is_empty() {
+            return parts.join("/");
+        }
+    }
+    path.to_string_lossy().into_owned()
+}
 
 pub(crate) fn resolve_managed_file(
     roots: &[&Path],
     stored_path: Option<&str>,
 ) -> Result<Option<PathBuf>, String> {
-    let Some(stored_path) = stored_path else {
+    let Some(stored_path) = stored_path.map(str::trim).filter(|value| !value.is_empty()) else {
         return Ok(None);
     };
-    let path = match Path::new(stored_path).canonicalize() {
+    let candidate = Path::new(stored_path);
+    if candidate.is_relative() {
+        if candidate
+            .components()
+            .any(|component| !matches!(component, Component::Normal(_) | Component::CurDir))
+        {
+            return Err("document.invalid_managed_file_path".into());
+        }
+        if !candidate
+            .components()
+            .any(|component| matches!(component, Component::Normal(_)))
+        {
+            return Ok(None);
+        }
+        for root in roots {
+            let Ok(canonical_root) = root.canonicalize() else {
+                continue;
+            };
+            match root.join(candidate).canonicalize() {
+                Ok(path) => {
+                    if !path.is_file() || !path.starts_with(&canonical_root) {
+                        return Err("document.invalid_managed_file_path".into());
+                    }
+                    return Ok(Some(path));
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(_) => return Err("document.invalid_managed_file_path".into()),
+            }
+        }
+        return Ok(None);
+    }
+    let path = match candidate.canonicalize() {
         Ok(path) => path,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(_) => return Err("document.invalid_managed_file_path".into()),

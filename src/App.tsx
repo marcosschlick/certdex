@@ -1,15 +1,23 @@
 import { useEffect, useState } from "react";
+import SetupLanguageBar from "./components/SetupLanguageBar";
 import SidebarSettings from "./components/SidebarSettings";
+import VaultSetup, { type VaultSelectionResult } from "./components/VaultSetup";
 import { type TranslationKey } from "./i18n.ts";
 import { useI18n } from "./i18nContext";
 import Chat from "./pages/Chat";
 import Documents from "./pages/Documents";
 import Profile from "./pages/Profile";
 import Resume from "./pages/Resume";
-import { isProfileComplete } from "./profile";
 import "./App.css";
 
 type PageId = "documents" | "resume" | "chat" | "profile";
+
+type VaultStatusPayload = {
+  vault_path: string | null;
+  default_path: string;
+  missing_vault_path: string | null;
+  profile_complete: boolean;
+};
 
 const navItems: { id: PageId; labelKey: TranslationKey }[] = [
   { id: "documents", labelKey: "nav.documents" },
@@ -53,22 +61,37 @@ function NavIcon({ page }: { page: PageId }) {
 
 function App() {
   const { t } = useI18n();
-  const [setup, setSetup] = useState<"loading" | "required" | "complete" | "error">("loading");
+  const [setup, setSetup] = useState<"loading" | "vault" | "profile" | "complete" | "error">("loading");
   const [attempt, setAttempt] = useState(0);
+  const [vaultPath, setVaultPath] = useState<string | null>(null);
+  const [defaultVaultPath, setDefaultVaultPath] = useState("");
+  const [missingVaultPath, setMissingVaultPath] = useState<string | null>(null);
+  const [vaultRevision, setVaultRevision] = useState(0);
   const [page, setPage] = useState<PageId>("documents");
   const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const [photoRevision, setPhotoRevision] = useState(0);
 
   useEffect(() => {
     let active = true;
-    window.__TAURI__.core.invoke<Record<"name" | "email" | "phone" | "city" | "state" | "country", string>>("get_profile")
-      .then((profile) => { if (active) setSetup(isProfileComplete(profile) ? "complete" : "required"); })
+    window.__TAURI__.core.invoke<VaultStatusPayload>("get_vault_status")
+      .then((status) => {
+        if (!active) return;
+        setVaultPath(status.vault_path);
+        setDefaultVaultPath(status.default_path);
+        setMissingVaultPath(status.missing_vault_path);
+        if (!status.vault_path) setSetup("vault");
+        else if (!status.profile_complete) setSetup("profile");
+        else setSetup("complete");
+      })
       .catch(() => { if (active) setSetup("error"); });
     return () => { active = false; };
   }, [attempt]);
 
   useEffect(() => {
-    if (setup !== "complete") return;
+    if (setup !== "complete") {
+      setPhotoUrl(null);
+      return;
+    }
     let active = true;
     let url: string | null = null;
     window.__TAURI__.core.invoke<{ data: number[]; mime_type: string } | null>("get_profile_photo")
@@ -79,15 +102,49 @@ function App() {
       })
       .catch(() => { if (active) setPhotoUrl(null); });
     return () => { active = false; if (url) URL.revokeObjectURL(url); };
-  }, [setup, photoRevision]);
+  }, [setup, photoRevision, vaultRevision]);
+
+  function handleVaultSelected(result: VaultSelectionResult) {
+    setVaultPath(result.vault_path);
+    setMissingVaultPath(null);
+    setVaultRevision((value) => value + 1);
+    setPhotoRevision((value) => value + 1);
+    setSetup(result.profile_complete ? "complete" : "profile");
+  }
 
   if (setup !== "complete") {
     return (
       <main className="content">
         <div className="setup-shell">
-          {setup === "required" ? <Profile setup onComplete={() => setSetup("complete")} /> :
-            setup === "error" ? <div className="profile-actions"><p role="alert" className="surface-notice">{t("app.loadProfileError")}</p><button type="button" className="liquid-glass-chip glass-cta" onClick={() => { setSetup("loading"); setAttempt((value) => value + 1); }}>{t("app.tryAgain")}</button></div> :
-            <p role="status" className="surface-notice">{t("app.loadingProfile")}</p>}
+          {(setup === "vault" || setup === "profile") && <SetupLanguageBar />}
+          {setup === "vault" ? (
+            <VaultSetup
+              defaultPath={vaultPath ?? defaultVaultPath}
+              missingVaultPath={missingVaultPath}
+              onSelect={handleVaultSelected}
+            />
+          ) : setup === "profile" ? (
+            <>
+              {vaultPath && (
+                <div className="setup-vault-bar surface-panel">
+                  <span>{t("vault.resolvedHint", { path: vaultPath })}</span>
+                  <button type="button" className="open-pdf" onClick={() => setSetup("vault")}>
+                    {t("vault.changeFolder")}
+                  </button>
+                </div>
+              )}
+              <Profile key={vaultRevision} setup onComplete={() => setSetup("complete")} />
+            </>
+          ) : setup === "error" ? (
+            <div className="profile-actions">
+              <p role="alert" className="surface-notice">{t("app.loadProfileError")}</p>
+              <button type="button" className="liquid-glass-chip glass-cta" onClick={() => { setSetup("loading"); setAttempt((value) => value + 1); }}>
+                {t("app.tryAgain")}
+              </button>
+            </div>
+          ) : (
+            <p role="status" className="surface-notice">{t("app.loadingProfile")}</p>
+          )}
         </div>
       </main>
     );
@@ -123,11 +180,11 @@ function App() {
           ))}
         </nav>
         <div className="sidebar-footer">
-          <SidebarSettings />
+          <SidebarSettings vaultPath={vaultPath} onVaultChange={handleVaultSelected} />
         </div>
       </aside>
       <main className="content">
-        <div key={page} className="page-stage">
+        <div key={`${page}-${vaultRevision}`} className="page-stage">
           {page === "documents" ? (
             <Documents />
           ) : page === "resume" ? (

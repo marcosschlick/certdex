@@ -114,3 +114,51 @@ test("displays location load error and recovers after clicking Try again", async
   assert.equal(view.find((node) => node.type === "p" && node.props.role === "alert"), undefined);
   assert.equal(view.find((node) => node.type === "select" && node.props.name === "country").props.disabled, false);
 });
+
+test("falls back to free-text city input when selected division has no cities and renders inline errors", async () => {
+  let current = { country: "Atlantis", state: "Remote Region", city: "" };
+  let view;
+  const onChange = (next) => {
+    current = next;
+    view.setProps({ value: current, errors: { city: "validation.required" }, onChange });
+  };
+  const customFetch = async (url) => {
+    if (url === "/locations/countries.json") {
+      return { ok: true, async json() { return [{ code: "AT", name: "Atlantis", aliases: [] }]; } };
+    }
+    if (url === "/locations/countries/AT.json") {
+      return {
+        ok: true,
+        async json() { return { states: [{ code: "RR", name: "Remote Region", cities: [] }] }; },
+      };
+    }
+    return { ok: false };
+  };
+  view = createComponent(
+    "components/ProfileLocation.tsx",
+    () => Promise.resolve(),
+    true,
+    { value: current, errors: { city: "validation.required" }, onChange },
+    { fetch: customFetch },
+  );
+
+  view.find(() => false);
+  await new Promise(setImmediate);
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  const cityInput = () => view.find((node) => node.type === "input" && node.props.name === "city");
+  assert.ok(cityInput());
+  assert.equal(cityInput().props["aria-invalid"], "true");
+  assert.equal(
+    view.find((node) => node.type === "p" && node.props.children === "The catalog has no cities for this region.").props.children,
+    "The catalog has no cities for this region.",
+  );
+  assert.equal(
+    view.find((node) => node.type === "span" && node.props.className === "field-error").props.children,
+    "Fill in this required field.",
+  );
+
+  cityInput().props.onChange({ target: { value: "Nova" } });
+  assert.equal(current.city, "Nova");
+});
