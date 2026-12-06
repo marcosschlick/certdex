@@ -15,6 +15,7 @@ const pdf = (name) => ({ name, arrayBuffer: async () => new Uint8Array([1]).buff
 const openNewDocument = (view) => view.find((node) => node.type === "button" && node.props.children === "New document").props.onClick();
 const backToListButton = (view) => view.find((node) => node.type === "button" && node.props.children === "Back to documents");
 const filePicker = (view) => view.find((node) => node.type?.name === "FilePicker");
+const fieldPicker = (view) => view.find((node) => node.type?.name === "DocumentFieldPicker");
 const documentFields = (view) => view.find((node) => node.type === "fieldset");
 const registerButton = (view) => view.find((node) => node.type === "button" && node.props.type === "submit");
 const typeSelect = (view) => view.find((node) => node.type === "select" && node.props.name === "type");
@@ -349,6 +350,7 @@ test("replacing a file preserves fields entered before analysis", async () => {
   await new Promise(setImmediate);
   view.find((node) => node.props["aria-label"] === "Edit Existing").props.onClick();
   titleInput(view).props.onChange({ target: { name: "title", value: "Manual title" } });
+  fieldPicker(view).props.onAdd("organization");
   const orgInput = view.find((node) => node.type === "input" && node.props.list === "organization-options");
   orgInput.props.onChange({ target: { value: "Manual Org" } });
   const processing = filePicker(view).props.onSelect(pdf("manual.pdf"));
@@ -629,11 +631,16 @@ test("validates required title/type, date ranges, URLs, and people with inline e
   openNewDocument(view);
   await filePicker(view).props.onSelect(pdf("cert.pdf"));
 
+  fieldPicker(view).props.onAdd("start_date");
+  fieldPicker(view).props.onAdd("end_date");
+  fieldPicker(view).props.onAdd("workload_hours");
+  fieldPicker(view).props.onAdd("validation_url");
+  fieldPicker(view).props.onAdd("people");
+
   view.find((node) => node.type === "input" && node.props.name === "start_date").props.onChange({ target: { name: "start_date", value: "2025-10-10" } });
   view.find((node) => node.type === "input" && node.props.name === "end_date").props.onChange({ target: { name: "end_date", value: "2025-10-01" } });
   view.find((node) => node.type === "input" && node.props.name === "workload_hours").props.onChange({ target: { name: "workload_hours", value: "-2" } });
   view.find((node) => node.type === "input" && node.props.name === "validation_url").props.onChange({ target: { name: "validation_url", value: "not-a-url" } });
-  view.find((node) => node.type === "button" && node.props.children === "Add person").props.onClick();
   view.find((node) => node.type === "button" && node.props.children === "Add person").props.onClick();
 
   const personInputs = () => {
@@ -706,4 +713,128 @@ test("clears fileName on failed replacement in edit mode while preserving abilit
   await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
   assert.equal(updated.id, 11);
   assert.equal(updated.stagedId, null);
+});
+
+test("uses progressive disclosure for optional fields: starts with required only, reveals scanned fields, and supports add/remove", async () => {
+  const aiAnalysis = deferred();
+  let savedDocument;
+  const view = createDocuments((command, args) => {
+    if (command === "prepare_document") {
+      return Promise.resolve(prepared({
+        reading: {
+          ...reading,
+          regex_analysis: {
+            type: null,
+            title: null,
+            role: null,
+            issue_date: "2025-11-15",
+            start_date: null,
+            end_date: null,
+            workload_hours: 20,
+            city: null,
+            country: null,
+            validation_code: null,
+            validation_url: null,
+          },
+        },
+      }));
+    }
+    if (command === "check_ollama") return Promise.resolve("model_available");
+    if (command === "analyze_pdf_text") return aiAnalysis.promise;
+    if (command === "store_document") {
+      savedDocument = args.document;
+      return Promise.resolve("saved.pdf");
+    }
+    throw new Error(command);
+  });
+
+  openNewDocument(view);
+  assert.ok(typeSelect(view));
+  assert.ok(titleInput(view));
+  assert.ok(fieldPicker(view));
+  assert.equal(view.find((node) => node.props?.["data-optional-field"]), undefined);
+  assert.equal(view.find((node) => node.type === "input" && node.props.name === "issue_date"), undefined);
+
+  const processing = filePicker(view).props.onSelect(pdf("cert.pdf"));
+  await new Promise(setImmediate);
+
+  const issueField = () => view.find((node) => node.props?.["data-optional-field"] === "issue_date");
+  assert.ok(issueField());
+  assert.equal(view.find((node) => node.props?.["data-optional-field"] === "workload_hours")?.type, "div");
+  assert.equal(view.find((node) => node.props?.["data-optional-field"] === "city"), undefined);
+  assert.equal(
+    issueField().props.children[0].props.children[0].props.children[1].props.children,
+    "Detected",
+  );
+
+  view.find((node) => node.type === "input" && node.props.name === "issue_date").props.onChange({
+    target: { name: "issue_date", value: "2025-11-16" },
+  });
+  assert.equal(issueField().props.children[0].props.children[0].props.children[1], false);
+
+  fieldPicker(view).props.onAdd("organization");
+  fieldPicker(view).props.onAdd("people");
+  assert.ok(view.find((node) => node.type === "input" && node.props.list === "organization-options"));
+  assert.ok(view.find((node) => node.props?.className === "person-row"));
+
+  view.find((node) => node.type === "button" && node.props["aria-label"] === "Remove Organization").props.onClick();
+  assert.equal(view.find((node) => node.type === "input" && node.props.list === "organization-options"), undefined);
+
+  aiAnalysis.resolve({
+    type: "certificate",
+    title: "Rust Summit",
+    role: "Speaker",
+    organization: "Ignored Because Removed",
+    event: "Tech Conf",
+  });
+  await processing;
+
+  assert.equal(view.find((node) => node.type === "input" && node.props.list === "organization-options"), undefined);
+  assert.equal(view.find((node) => node.type === "input" && node.props.list === "event-options").props.value, "Tech Conf");
+  assert.equal(view.find((node) => node.type === "input" && node.props.name === "role").props.value, "Speaker");
+
+  view.find((node) => node.type === "button" && node.props["aria-label"] === "Remove People").props.onClick();
+  assert.equal(view.find((node) => node.props?.["data-optional-field"] === "people"), undefined);
+
+  await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: null });
+  assert.equal(savedDocument.organization, null);
+  assert.equal(savedDocument.event, "Tech Conf");
+  assert.equal(savedDocument.issue_date, "2025-11-16");
+});
+
+test("edit mode opens with only populated optional fields visible", async () => {
+  const existing = {
+    id: 15,
+    type: "course",
+    title: "Existing Course",
+    role: null,
+    issue_date: "2025-05-01",
+    start_date: null,
+    end_date: null,
+    workload_hours: 16,
+    city: null,
+    country: null,
+    validation_code: null,
+    validation_url: null,
+    organization: "IFSul",
+    event: null,
+    people: [],
+    tags: [],
+  };
+  const view = createDocuments((command) => {
+    if (command === "list_documents") return Promise.resolve([existing]);
+    if (command === "list_academic_options") return Promise.resolve({ organizations: [], events: [], people: [], tags: [] });
+    throw new Error(command);
+  }, true);
+
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  view.find((node) => node.type === "button" && node.props["aria-label"] === "Edit Existing Course").props.onClick();
+  assert.ok(view.find((node) => node.props?.["data-optional-field"] === "organization"));
+  assert.ok(view.find((node) => node.props?.["data-optional-field"] === "issue_date"));
+  assert.ok(view.find((node) => node.props?.["data-optional-field"] === "workload_hours"));
+  assert.equal(view.find((node) => node.props?.["data-optional-field"] === "event"), undefined);
+  assert.equal(view.find((node) => node.props?.["data-optional-field"] === "validation_url"), undefined);
+  assert.equal(view.find((node) => node.props?.["data-optional-field"] === "people"), undefined);
 });

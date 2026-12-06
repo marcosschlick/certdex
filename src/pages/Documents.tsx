@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import DocumentFieldPicker from "../components/DocumentFieldPicker";
 import FilePicker from "../components/FilePicker";
-import { applyDocumentAnalysis, emptyDocumentForm, matchesDocumentFilters, type DocumentAnalysis, type DocumentForm } from "../documentForm";
+import {
+  applyDocumentAnalysis,
+  emptyDocumentForm,
+  getDetectedOptionalFields,
+  getPopulatedOptionalFields,
+  matchesDocumentFilters,
+  optionalDocumentFieldOrder,
+  type DocumentAnalysis,
+  type DocumentForm,
+  type OptionalDocumentField,
+} from "../documentForm";
 import {
   clearFieldErrors,
   focusFirstInvalid,
@@ -16,6 +27,23 @@ const documentTypes = [
   "certificate", "course", "article", "proceedings", "presentation", "event",
   "award", "project", "internship", "monitoring", "other",
 ];
+
+type ScalarOptionalFormField = Exclude<OptionalDocumentField, "organization" | "event" | "tags" | "people">;
+
+const scalarOptionalFieldConfig: Record<
+  ScalarOptionalFormField,
+  { labelKey: TranslationKey; type?: string; min?: string; step?: string; wide?: boolean }
+> = {
+  role: { labelKey: "documents.fieldRole" },
+  issue_date: { labelKey: "documents.fieldIssueDate", type: "date" },
+  start_date: { labelKey: "documents.fieldStartDate", type: "date" },
+  end_date: { labelKey: "documents.fieldEndDate", type: "date" },
+  workload_hours: { labelKey: "documents.fieldWorkload", type: "number", min: "0", step: "any" },
+  city: { labelKey: "documents.fieldCity" },
+  country: { labelKey: "documents.fieldCountry" },
+  validation_code: { labelKey: "documents.fieldValidationCode" },
+  validation_url: { labelKey: "documents.fieldValidationUrl", type: "url", wide: true },
+};
 
 type DocumentItem = {
   id: number;
@@ -96,9 +124,13 @@ function Documents() {
   const [academicEvent, setAcademicEvent] = useState("");
   const [people, setPeople] = useState<{ name: string; role: string }[]>([]);
   const [tags, setTags] = useState("");
+  const [visibleFields, setVisibleFields] = useState<Set<OptionalDocumentField>>(() => new Set());
+  const [detectedFields, setDetectedFields] = useState<Set<OptionalDocumentField>>(() => new Set());
+  const [focusRequest, setFocusRequest] = useState<{ field: OptionalDocumentField; seq: number } | null>(null);
   const [options, setOptions] = useState<AcademicOptions>({ organizations: [], events: [], people: [], tags: [] });
   const [revision, setRevision] = useState(0);
   const selection = useRef(0);
+  const formRef = useRef<HTMLFormElement>(null);
   const fileLocked = preparing || saving;
   const canSubmit = !fileLocked;
 
@@ -112,6 +144,14 @@ function Documents() {
   useEffect(() => () => { selection.current += 1; }, []);
 
   useEffect(() => {
+    if (!focusRequest || !formRef.current) return;
+    const target = formRef.current.querySelector<HTMLElement>(
+      `[data-optional-field="${focusRequest.field}"] input, [data-optional-field="${focusRequest.field}"] select`,
+    );
+    target?.focus?.();
+  }, [focusRequest]);
+
+  useEffect(() => {
     let active = true;
     window.__TAURI__.core.invoke<DocumentItem[]>("list_documents")
       .then((items) => { if (active) { setDocuments(items); setListError(false); } })
@@ -122,10 +162,77 @@ function Documents() {
     return () => { active = false; };
   }, [revision]);
 
+  function clearDetected(field: OptionalDocumentField) {
+    setDetectedFields((current) => {
+      if (!current.has(field)) return current;
+      const next = new Set(current);
+      next.delete(field);
+      return next;
+    });
+  }
+
+  function revealDetectedFields(analysis: DocumentAnalysis | null) {
+    const detected = getDetectedOptionalFields(analysis, editedFields.current);
+    if (detected.length === 0) return;
+    setVisibleFields((current) => new Set([...current, ...detected]));
+    setDetectedFields((current) => new Set([...current, ...detected]));
+  }
+
+  function addOptionalField(field: OptionalDocumentField) {
+    setVisibleFields((current) => {
+      if (current.has(field)) return current;
+      const next = new Set(current);
+      next.add(field);
+      return next;
+    });
+    clearDetected(field);
+    if (field === "people" && people.length === 0) {
+      setPeople([{ name: "", role: "" }]);
+    }
+    setFocusRequest((current) => ({ field, seq: (current?.seq ?? 0) + 1 }));
+  }
+
+  function removeOptionalField(field: OptionalDocumentField) {
+    editedFields.current.add(field);
+    setVisibleFields((current) => {
+      if (!current.has(field)) return current;
+      const next = new Set(current);
+      next.delete(field);
+      return next;
+    });
+    clearDetected(field);
+    if (field === "organization") {
+      setOrganization("");
+    } else if (field === "event") {
+      setAcademicEvent("");
+    } else if (field === "tags") {
+      setTags("");
+    } else if (field === "people") {
+      setPeople([]);
+      setFieldErrors((current) => {
+        const next = { ...current };
+        for (const key of Object.keys(next)) {
+          if (key.startsWith("people.")) delete next[key];
+        }
+        return next;
+      });
+    } else {
+      setFormValues((current) => ({ ...current, [field]: "" }));
+      setFieldErrors((current) => field === "start_date"
+        ? clearFieldErrors(current, field, "end_date")
+        : clearFieldErrors(current, field));
+    }
+    setValidationMessage(undefined);
+    setSaveError(null);
+  }
+
   function handleFieldChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
     const name = event.target.name as keyof DocumentForm;
     const value = event.target.value;
     editedFields.current.add(name);
+    if (name !== "type" && name !== "title") {
+      clearDetected(name as OptionalDocumentField);
+    }
     setFormValues((current) => ({ ...current, [name]: value }));
     setFieldErrors((current) => name === "start_date"
       ? clearFieldErrors(current, name, "end_date")
@@ -151,6 +258,8 @@ function Documents() {
       setAcademicEvent("");
       setPeople([]);
       setTags("");
+      setVisibleFields(new Set());
+      setDetectedFields(new Set());
       setFieldErrors({});
     } else {
       setFieldErrors((current) => clearFieldErrors(current, "file"));
@@ -195,6 +304,7 @@ function Documents() {
       setFieldErrors((current) => clearFieldErrors(current, "file"));
       setReadingStatus(null);
       if (text && prepared.reading.regex_analysis) {
+        revealDetectedFields(prepared.reading.regex_analysis);
         setFormValues((current) => {
           const next = applyDocumentAnalysis(current, editedFields.current as Set<keyof DocumentForm>, prepared.reading?.regex_analysis ?? null);
           return next;
@@ -231,6 +341,7 @@ function Documents() {
       setAnalysisStatus({ kind: "status", key: "documents.analyzing" });
       const result = await window.__TAURI__.core.invoke<DocumentAnalysis>("analyze_pdf_text", { text });
       if (selected !== selection.current) return;
+      revealDetectedFields(result);
       setFormValues((current) => applyDocumentAnalysis(current, editedFields.current as Set<keyof DocumentForm>, result));
       if (!editedFields.current.has("organization")) setOrganization(result.organization ?? "");
       if (!editedFields.current.has("event")) setAcademicEvent(result.event ?? "");
@@ -256,6 +367,9 @@ function Documents() {
     setAcademicEvent("");
     setPeople([]);
     setTags("");
+    setVisibleFields(new Set());
+    setDetectedFields(new Set());
+    setFocusRequest(null);
   }
 
   function openNewDocument() {
@@ -369,11 +483,35 @@ function Documents() {
     setValidationMessage(undefined);
     setSaveError(null);
     editedFields.current = new Set([...Object.keys(emptyDocumentForm), "organization", "event"]);
-    setFormValues({ type: document.type, title: document.title ?? "", role: document.role ?? "", issue_date: document.issue_date ?? "", start_date: document.start_date ?? "", end_date: document.end_date ?? "", workload_hours: document.workload_hours?.toString() ?? "", city: document.city ?? "", country: document.country ?? "", validation_code: document.validation_code ?? "", validation_url: document.validation_url ?? "" });
-    setOrganization(document.organization ?? "");
-    setAcademicEvent(document.event ?? "");
+    const nextFormValues: DocumentForm = {
+      type: document.type,
+      title: document.title ?? "",
+      role: document.role ?? "",
+      issue_date: document.issue_date ?? "",
+      start_date: document.start_date ?? "",
+      end_date: document.end_date ?? "",
+      workload_hours: document.workload_hours?.toString() ?? "",
+      city: document.city ?? "",
+      country: document.country ?? "",
+      validation_code: document.validation_code ?? "",
+      validation_url: document.validation_url ?? "",
+    };
+    const nextOrganization = document.organization ?? "";
+    const nextEvent = document.event ?? "";
+    const nextTags = document.tags.join(", ");
+    setFormValues(nextFormValues);
+    setOrganization(nextOrganization);
+    setAcademicEvent(nextEvent);
     setPeople(document.people);
-    setTags(document.tags.join(", "));
+    setTags(nextTags);
+    setVisibleFields(new Set(getPopulatedOptionalFields({
+      form: nextFormValues,
+      organization: nextOrganization,
+      event: nextEvent,
+      tags: nextTags,
+      people: document.people,
+    })));
+    setDetectedFields(new Set());
     setView("form");
   }
 
@@ -429,6 +567,195 @@ function Documents() {
     document.title || t("documents.fallbackDocumentTitle", { id: document.id });
 
   const emptyValue = t("documents.emptyValue");
+  const orderedVisibleFields = optionalDocumentFieldOrder.filter((field) => visibleFields.has(field));
+
+  function renderOptionalHeader(field: OptionalDocumentField, label: string, htmlFor?: string) {
+    return (
+      <div className="optional-field-header">
+        {htmlFor ? (
+          <label className="optional-field-label" htmlFor={htmlFor}>
+            <span>{label}</span>
+            {detectedFields.has(field) && <span className="detected-badge">{t("documents.detectedBadge")}</span>}
+          </label>
+        ) : (
+          <span className="optional-field-heading">{label}</span>
+        )}
+        <button
+          type="button"
+          className="optional-field-remove"
+          aria-label={t("documents.removeFieldAria", { field: label })}
+          onClick={() => removeOptionalField(field)}
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18" />
+            <path d="m6 6 12 12" />
+          </svg>
+        </button>
+      </div>
+    );
+  }
+
+  function renderOptionalField(field: OptionalDocumentField) {
+    if (field === "organization" || field === "event") {
+      const label = t(field === "organization" ? "documents.fieldOrganization" : "documents.fieldEvent");
+      const value = field === "organization" ? organization : academicEvent;
+      const setValue = field === "organization" ? setOrganization : setAcademicEvent;
+      return (
+        <div key={field} data-optional-field={field} className="document-optional-field">
+          {renderOptionalHeader(field, label, `doc-field-${field}`)}
+          <input
+            id={`doc-field-${field}`}
+            list={field === "organization" ? "organization-options" : "event-options"}
+            value={value}
+            onChange={(event) => {
+              editedFields.current.add(field);
+              clearDetected(field);
+              setValue(event.target.value);
+              setSaveError(null);
+            }}
+          />
+        </div>
+      );
+    }
+
+    if (field === "tags") {
+      const label = t("documents.fieldTags");
+      return (
+        <div key={field} data-optional-field={field} className="document-optional-field profile-field-wide">
+          {renderOptionalHeader(field, label, "doc-field-tags")}
+          <input
+            id="doc-field-tags"
+            value={tags}
+            onChange={(event) => {
+              setTags(event.target.value);
+              setSaveError(null);
+            }}
+          />
+          {options.tags.length > 0 && (
+            <div className="existing-tags">
+              {t("documents.existingTags")}{" "}
+              {options.tags.map((name) => (
+                <button
+                  type="button"
+                  className="open-pdf"
+                  key={name}
+                  onClick={() => setTags((current) =>
+                    current.split(",").some((value) => value.trim().toLocaleLowerCase() === name.toLocaleLowerCase())
+                      ? current
+                      : [current.trim(), name].filter(Boolean).join(", "),
+                  )}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (field === "people") {
+      return (
+        <div key={field} data-optional-field={field} className="document-optional-field profile-field-wide">
+          {renderOptionalHeader(field, t("documents.peopleHeading"))}
+          {people.map((person, index) => {
+            const nameError = fieldErrors[`people.${index}.name`];
+            const roleError = fieldErrors[`people.${index}.role`];
+            return (
+              <div className="person-row" key={index}>
+                <label data-required="true">
+                  <span>{t("documents.personName")}</span>
+                  <input
+                    list="people-options"
+                    value={person.name}
+                    required
+                    aria-invalid={nameError ? "true" : undefined}
+                    onChange={(event) => {
+                      const nextName = event.target.value;
+                      setPeople((current) => current.map((item, i) => i === index ? { ...item, name: nextName } : item));
+                      setFieldErrors((current) => clearFieldErrors(current, `people.${index}.name`));
+                      setValidationMessage(undefined);
+                    }}
+                  />
+                  {nameError && <span className="field-error">{t(nameError)}</span>}
+                </label>
+                <label data-required="true">
+                  <span>{t("documents.personRole")}</span>
+                  <input
+                    value={person.role}
+                    required
+                    aria-invalid={roleError ? "true" : undefined}
+                    onChange={(event) => {
+                      const nextRole = event.target.value;
+                      setPeople((current) => current.map((item, i) => i === index ? { ...item, role: nextRole } : item));
+                      setFieldErrors((current) => clearFieldErrors(current, `people.${index}.role`));
+                      setValidationMessage(undefined);
+                    }}
+                  />
+                  {roleError && <span className="field-error">{t(roleError)}</span>}
+                </label>
+                <button
+                  type="button"
+                  className="open-pdf"
+                  onClick={() => {
+                    const nextPeople = people.filter((_, i) => i !== index);
+                    if (nextPeople.length === 0) {
+                      removeOptionalField("people");
+                      return;
+                    }
+                    setPeople(nextPeople);
+                    setFieldErrors((current) => {
+                      const next = { ...current };
+                      for (const key of Object.keys(next)) {
+                        if (key.startsWith("people.")) delete next[key];
+                      }
+                      return next;
+                    });
+                    setValidationMessage(undefined);
+                  }}
+                >
+                  {t("documents.removePerson")}
+                </button>
+              </div>
+            );
+          })}
+          <div>
+            <button
+              type="button"
+              className="open-pdf"
+              onClick={() => setPeople((current) => [...current, { name: "", role: "" }])}
+            >
+              {t("documents.addPerson")}
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    const config = scalarOptionalFieldConfig[field];
+    const label = t(config.labelKey);
+    const errorKey = fieldErrors[field];
+    return (
+      <div
+        key={field}
+        data-optional-field={field}
+        className={config.wide ? "document-optional-field profile-field-wide" : "document-optional-field"}
+      >
+        {renderOptionalHeader(field, label, `doc-field-${field}`)}
+        <input
+          id={`doc-field-${field}`}
+          name={field}
+          value={formValues[field]}
+          aria-invalid={errorKey ? "true" : undefined}
+          onChange={handleFieldChange}
+          type={config.type}
+          min={config.min}
+          step={config.step}
+        />
+        {errorKey && <span className="field-error">{t(errorKey)}</span>}
+      </div>
+    );
+  }
 
   return (
     <section className="profile">
@@ -520,7 +847,7 @@ function Documents() {
                 {t("documents.backToList")}
               </button>
             </div>
-            <form className="document-form" noValidate onSubmit={handleSubmit}>
+            <form ref={formRef} className="document-form" noValidate onSubmit={handleSubmit}>
               <div className="document-file-bar liquid-glass" data-invalid={fieldErrors.file ? "true" : undefined}>
                 <FilePicker
                   label={editing === null ? t("documents.fileLabel") : t("documents.replaceFileLabel")}
@@ -576,121 +903,26 @@ function Documents() {
                   />
                   {fieldErrors.title && <span className="field-error">{t(fieldErrors.title)}</span>}
                 </label>
-                <label><span>{t("documents.fieldRole")}</span><input name="role" value={formValues.role} onChange={handleFieldChange} /></label>
-                <label><span>{t("documents.fieldIssueDate")}</span><input name="issue_date" value={formValues.issue_date} onChange={handleFieldChange} type="date" /></label>
-                <label><span>{t("documents.fieldStartDate")}</span><input name="start_date" value={formValues.start_date} onChange={handleFieldChange} type="date" /></label>
-                <label>
-                  <span>{t("documents.fieldEndDate")}</span>
-                  <input
-                    name="end_date"
-                    value={formValues.end_date}
-                    aria-invalid={fieldErrors.end_date ? "true" : undefined}
-                    onChange={handleFieldChange}
-                    type="date"
-                  />
-                  {fieldErrors.end_date && <span className="field-error">{t(fieldErrors.end_date)}</span>}
-                </label>
-                <label>
-                  <span>{t("documents.fieldWorkload")}</span>
-                  <input
-                    name="workload_hours"
-                    value={formValues.workload_hours}
-                    aria-invalid={fieldErrors.workload_hours ? "true" : undefined}
-                    onChange={handleFieldChange}
-                    type="number"
-                    min="0"
-                    step="any"
-                  />
-                  {fieldErrors.workload_hours && <span className="field-error">{t(fieldErrors.workload_hours)}</span>}
-                </label>
-                <label><span>{t("documents.fieldCity")}</span><input name="city" value={formValues.city} onChange={handleFieldChange} /></label>
-                <label><span>{t("documents.fieldCountry")}</span><input name="country" value={formValues.country} onChange={handleFieldChange} /></label>
-                <label><span>{t("documents.fieldValidationCode")}</span><input name="validation_code" value={formValues.validation_code} onChange={handleFieldChange} /></label>
-                <label className="profile-field-wide">
-                  <span>{t("documents.fieldValidationUrl")}</span>
-                  <input
-                    name="validation_url"
-                    value={formValues.validation_url}
-                    aria-invalid={fieldErrors.validation_url ? "true" : undefined}
-                    onChange={handleFieldChange}
-                    type="url"
-                  />
-                  {fieldErrors.validation_url && <span className="field-error">{t(fieldErrors.validation_url)}</span>}
-                </label>
-                <label><span>{t("documents.fieldOrganization")}</span><input list="organization-options" value={organization} onChange={(event) => { editedFields.current.add("organization"); setOrganization(event.target.value); }} /></label>
-                <label><span>{t("documents.fieldEvent")}</span><input list="event-options" value={academicEvent} onChange={(event) => { editedFields.current.add("event"); setAcademicEvent(event.target.value); }} /></label>
                 <datalist id="organization-options">{options.organizations.map((name) => <option key={name} value={name} />)}</datalist>
                 <datalist id="event-options">{options.events.map((name) => <option key={name} value={name} />)}</datalist>
                 <datalist id="people-options">{options.people.map((name) => <option key={name} value={name} />)}</datalist>
-                <label className="profile-field-wide"><span>{t("documents.fieldTags")}</span><input value={tags} onChange={(event) => setTags(event.target.value)} /></label>
-                {options.tags.length > 0 && <div className="profile-field-wide existing-tags">{t("documents.existingTags")} {options.tags.map((name) => <button type="button" className="open-pdf" key={name} onClick={() => setTags((current) => current.split(",").some((value) => value.trim().toLocaleLowerCase() === name.toLocaleLowerCase()) ? current : [current.trim(), name].filter(Boolean).join(", "))}>{name}</button>)}</div>}
-                <div className="profile-field-wide">
-                  <p>{t("documents.peopleHeading")}</p>
-                  {people.map((person, index) => {
-                    const nameError = fieldErrors[`people.${index}.name`];
-                    const roleError = fieldErrors[`people.${index}.role`];
-                    return (
-                      <div className="person-row" key={index}>
-                        <label data-required="true">
-                          <span>{t("documents.personName")}</span>
-                          <input
-                            list="people-options"
-                            value={person.name}
-                            required
-                            aria-invalid={nameError ? "true" : undefined}
-                            onChange={(event) => {
-                              const nextName = event.target.value;
-                              setPeople((current) => current.map((item, i) => i === index ? { ...item, name: nextName } : item));
-                              setFieldErrors((current) => clearFieldErrors(current, `people.${index}.name`));
-                              setValidationMessage(undefined);
-                            }}
-                          />
-                          {nameError && <span className="field-error">{t(nameError)}</span>}
-                        </label>
-                        <label data-required="true">
-                          <span>{t("documents.personRole")}</span>
-                          <input
-                            value={person.role}
-                            required
-                            aria-invalid={roleError ? "true" : undefined}
-                            onChange={(event) => {
-                              const nextRole = event.target.value;
-                              setPeople((current) => current.map((item, i) => i === index ? { ...item, role: nextRole } : item));
-                              setFieldErrors((current) => clearFieldErrors(current, `people.${index}.role`));
-                              setValidationMessage(undefined);
-                            }}
-                          />
-                          {roleError && <span className="field-error">{t(roleError)}</span>}
-                        </label>
-                        <button
-                          type="button"
-                          className="open-pdf"
-                          onClick={() => {
-                            const nextPeople = people.filter((_, i) => i !== index);
-                            setPeople(nextPeople);
-                            setFieldErrors((current) => {
-                              const next = { ...current };
-                              for (const key of Object.keys(next)) {
-                                if (key.startsWith("people.")) delete next[key];
-                              }
-                              return next;
-                            });
-                            setValidationMessage(undefined);
-                          }}
-                        >
-                          {t("documents.removePerson")}
-                        </button>
-                      </div>
-                    );
-                  })}
-                  <button
-                    type="button"
-                    className="open-pdf"
-                    onClick={() => setPeople((current) => [...current, { name: "", role: "" }])}
-                  >
-                    {t("documents.addPerson")}
-                  </button>
-                </div>
+                {orderedVisibleFields.length > 0 && (
+                  <div className="document-optional-grid profile-field-wide">
+                    {orderedVisibleFields.map((field) => renderOptionalField(field))}
+                  </div>
+                )}
+                {visibleFields.size < optionalDocumentFieldOrder.length && (
+                  <div className="document-optional-footer profile-field-wide">
+                    <DocumentFieldPicker
+                      visibleFields={visibleFields}
+                      disabled={saving}
+                      onAdd={addOptionalField}
+                    />
+                    {orderedVisibleFields.length === 0 && (
+                      <span className="cv-hint">{t("documents.optionalHint")}</span>
+                    )}
+                  </div>
+                )}
               </fieldset>
               {validationMessage && <p role="alert" className="surface-notice">{t(validationMessage)}</p>}
               {saveError && <p role="alert" className="surface-notice">{renderMessage(saveError)}</p>}

@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { applyDocumentAnalysis, emptyDocumentForm, matchesDocumentFilters } from "../src/documentForm.ts";
+import {
+  applyDocumentAnalysis,
+  emptyDocumentForm,
+  getDetectedOptionalFields,
+  getPopulatedOptionalFields,
+  matchesDocumentFilters,
+} from "../src/documentForm.ts";
 
 test("fills identified fields without replacing manual edits", () => {
   const current = { ...emptyDocumentForm, title: "My title", city: "" };
@@ -47,4 +53,58 @@ test("filters documents by text, type, year and tag together", () => {
   assert.equal(matchesDocumentFilters(document, "congress", "", "2024", ""), false);
   assert.equal(matchesDocumentFilters(document, "ada", "", "", "Other"), false);
   assert.equal(matchesDocumentFilters({ ...document, title: null, role: null, city: null, country: null, organization: null, event: null, people: [], tags: [] }, "research", "", "", ""), false);
+});
+
+test("getPopulatedOptionalFields returns only non-empty optional fields in canonical order", () => {
+  assert.deepEqual(
+    getPopulatedOptionalFields({
+      form: { ...emptyDocumentForm, type: "course", title: "Rust", workload_hours: "12", country: "Brazil" },
+      organization: " IFSul ",
+      event: "",
+      tags: " Research ",
+      people: [{ name: "Ada", role: "Speaker" }],
+    }),
+    ["organization", "workload_hours", "country", "tags", "people"],
+  );
+
+  assert.deepEqual(
+    getPopulatedOptionalFields({
+      form: { ...emptyDocumentForm, type: "certificate", title: "Simple" },
+      organization: " ",
+      event: "",
+      tags: "",
+      people: [],
+    }),
+    [],
+  );
+});
+
+test("getDetectedOptionalFields returns only valid unedited detected optional fields", () => {
+  const detected = getDetectedOptionalFields(
+    {
+      type: "certificate",
+      title: "Certificate",
+      role: null,
+      issue_date: "2025-09-29",
+      start_date: "2025-09",
+      end_date: "",
+      workload_hours: 20,
+      city: "Pelotas",
+      country: "Brazil",
+      validation_code: null,
+      validation_url: "https://example.org/check",
+      organization: "IFSul",
+      event: null,
+    },
+    new Set(["city"]),
+  );
+
+  assert.deepEqual(detected, [
+    "organization",
+    "issue_date",
+    "workload_hours",
+    "country",
+    "validation_url",
+  ]);
+  assert.deepEqual(getDetectedOptionalFields(null, new Set()), []);
 });
