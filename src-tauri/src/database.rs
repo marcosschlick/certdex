@@ -1,10 +1,16 @@
-use sqlx::{SqlitePool, sqlite::SqliteConnectOptions};
-use std::path::Path;
+use sqlx::{
+    SqlitePool,
+    sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteSynchronous},
+};
+use std::{path::Path, time::Duration};
 
 pub async fn initialize(path: &Path) -> Result<SqlitePool, sqlx::Error> {
     let options = SqliteConnectOptions::new()
         .filename(path)
-        .create_if_missing(true);
+        .create_if_missing(true)
+        .journal_mode(SqliteJournalMode::Wal)
+        .synchronous(SqliteSynchronous::Normal)
+        .busy_timeout(Duration::from_secs(5));
     let pool = SqlitePool::connect_with(options).await?;
     create_tables(&pool).await?;
     Ok(pool)
@@ -91,6 +97,9 @@ pub(crate) async fn create_tables(pool: &SqlitePool) -> Result<(), sqlx::Error> 
         "CREATE TABLE IF NOT EXISTS tags (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE)",
         "CREATE TABLE IF NOT EXISTS document_people (document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE, person_id INTEGER NOT NULL REFERENCES people(id), role TEXT NOT NULL, PRIMARY KEY (document_id, person_id))",
         "CREATE TABLE IF NOT EXISTS document_tags (document_id INTEGER NOT NULL REFERENCES documents(id) ON DELETE CASCADE, tag_id INTEGER NOT NULL REFERENCES tags(id), PRIMARY KEY (document_id, tag_id))",
+        "CREATE INDEX IF NOT EXISTS idx_documents_file_hash ON documents(file_hash)",
+        "CREATE INDEX IF NOT EXISTS idx_documents_organization_id ON documents(organization_id)",
+        "CREATE INDEX IF NOT EXISTS idx_documents_event_id ON documents(event_id)",
     ] {
         sqlx::query(statement).execute(pool).await?;
     }
@@ -221,6 +230,47 @@ mod tests {
             .await
             .unwrap();
             assert_eq!(count, 11);
+        });
+    }
+
+    #[test]
+    fn configures_wal_normal_sync_and_document_indexes() {
+        tauri::async_runtime::block_on(async {
+            let root = std::env::temp_dir().join(format!(
+                "db-wal-test-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            std::fs::create_dir_all(&root).unwrap();
+            let pool = initialize(&root.join("app.db")).await.unwrap();
+            let journal_mode: String = sqlx::query_scalar("PRAGMA journal_mode")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            assert_eq!(journal_mode.to_ascii_lowercase(), "wal");
+            let synchronous: i64 = sqlx::query_scalar("PRAGMA synchronous")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            assert_eq!(synchronous, 1);
+            let indexes: Vec<String> = sqlx::query_scalar(
+                "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'documents'",
+            )
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            for expected in [
+                "idx_documents_file_hash",
+                "idx_documents_organization_id",
+                "idx_documents_event_id",
+            ] {
+                assert!(indexes.iter().any(|name| name == expected), "{expected}");
+            }
+            pool.close().await;
+            std::fs::remove_dir_all(root).unwrap();
         });
     }
 }

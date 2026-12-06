@@ -1,4 +1,4 @@
-use crate::ollama::{embedding_model, generate_embedding_at, local_endpoint};
+use crate::ollama::{embedding_model, generate_embedding_at, generate_embeddings_at, local_endpoint};
 use serde::Serialize;
 use sqlx::{SqliteConnection, SqlitePool};
 use std::{sync::Arc, time::Duration};
@@ -6,6 +6,7 @@ use tokio::{sync::Notify, time::timeout};
 
 const MAX_RESULTS: usize = 10;
 const MIN_SEMANTIC_SCORE: f64 = 0.25;
+const EMBEDDING_BATCH_SIZE: usize = 16;
 const EMBEDDING_RETRY_DELAY: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
@@ -82,6 +83,12 @@ pub(crate) async fn migrate(pool: &SqlitePool) -> Result<(), sqlx::Error> {
             embedding BLOB NOT NULL,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         )",
+    )
+    .execute(pool)
+    .await?;
+
+    sqlx::query(
+        "CREATE INDEX IF NOT EXISTS idx_document_embeddings_model ON document_embeddings(model)",
     )
     .execute(pool)
     .await?;
@@ -288,60 +295,58 @@ pub(crate) async fn save_document_embedding(
     Ok(())
 }
 
-async fn index_pending_embeddings(pool: &SqlitePool, url: &str) -> Result<bool, String> {
+pub(crate) async fn index_pending_embeddings(pool: &SqlitePool, url: &str) -> Result<bool, String> {
+    let model = embedding_model();
     let ids: Vec<i64> = sqlx::query_scalar(
         "SELECT d.id FROM documents d
          LEFT JOIN document_embeddings e ON e.document_id = d.id AND e.model = ?
          WHERE e.document_id IS NULL ORDER BY d.id DESC",
     )
-    .bind(embedding_model())
+    .bind(&model)
     .fetch_all(pool)
     .await
     .map_err(|_| "database.error".to_string())?;
-    for id in ids {
-        if !try_refresh_document_embedding_at(pool, url, id).await? {
-            return Ok(false);
+    for chunk in ids.chunks(EMBEDDING_BATCH_SIZE) {
+        let batch = {
+            let mut transaction = pool
+                .begin()
+                .await
+                .map_err(|_| "database.error".to_string())?;
+            let mut items = Vec::with_capacity(chunk.len());
+            for &id in chunk {
+                if let Some(text) = build_document_search_text(&mut transaction, id).await? {
+                    items.push((id, text));
+                }
+            }
+            transaction
+                .commit()
+                .await
+                .map_err(|_| "database.error".to_string())?;
+            items
+        };
+        if batch.is_empty() {
+            continue;
         }
-    }
-    Ok(true)
-}
-
-pub(crate) async fn try_refresh_document_embedding_at(
-    pool: &SqlitePool,
-    embed_url: &str,
-    document_id: i64,
-) -> Result<bool, String> {
-    let text = {
+        let inputs: Vec<&str> = batch.iter().map(|(_, text)| text.as_str()).collect();
+        let Ok(embeddings) = generate_embeddings_at(url, &inputs, 60).await else {
+            return Ok(false);
+        };
         let mut transaction = pool
-            .begin()
+            .begin_with("BEGIN IMMEDIATE")
             .await
             .map_err(|_| "database.error".to_string())?;
-        let text = build_document_search_text(&mut transaction, document_id).await?;
+        for ((document_id, text), embedding) in batch.into_iter().zip(embeddings) {
+            let current_text = build_document_search_text(&mut transaction, document_id).await?;
+            if current_text.as_deref() == Some(text.as_str()) {
+                save_document_embedding(&mut transaction, document_id, &model, &embedding)
+                    .await?;
+            }
+        }
         transaction
             .commit()
             .await
             .map_err(|_| "database.error".to_string())?;
-        text
-    };
-    let Some(text) = text else {
-        return Ok(true);
-    };
-    let Ok(embedding) = generate_embedding_at(embed_url, &text, 15).await else {
-        return Ok(false);
-    };
-    let mut transaction = pool
-        .begin_with("BEGIN IMMEDIATE")
-        .await
-        .map_err(|_| "database.error".to_string())?;
-    let current_text = build_document_search_text(&mut transaction, document_id).await?;
-    if current_text.as_deref() == Some(text.as_str()) {
-        save_document_embedding(&mut transaction, document_id, embedding_model(), &embedding)
-            .await?;
     }
-    transaction
-        .commit()
-        .await
-        .map_err(|_| "database.error".to_string())?;
     Ok(true)
 }
 
@@ -404,9 +409,27 @@ pub(crate) fn cosine_similarity(a: &[f32], b: &[f32]) -> f64 {
     }
 }
 
-pub(crate) async fn search_documents(
+async fn hydrate_search_results(
     pool: &SqlitePool,
-    embed_url: Option<&str>,
+    scored: Vec<(i64, f64)>,
+    used_embeddings: bool,
+) -> Result<Vec<ChatDocumentResult>, String> {
+    let mut results = Vec::with_capacity(scored.len());
+    for (id, score) in scored {
+        let (score, matched_by) = if used_embeddings {
+            (score, "semantic")
+        } else {
+            (-score, "keyword")
+        };
+        if let Some(result) = document_result(pool, id, score, matched_by).await? {
+            results.push(result);
+        }
+    }
+    Ok(results)
+}
+
+pub(crate) async fn search_keyword_documents(
+    pool: &SqlitePool,
     query: &str,
 ) -> Result<ChatSearchResponse, String> {
     let trimmed = query.trim();
@@ -415,7 +438,7 @@ pub(crate) async fn search_documents(
     }
 
     let fts_query = sanitize_fts_query(trimmed);
-    let mut scored: Vec<(i64, f64)> = if fts_query.is_empty() {
+    let scored: Vec<(i64, f64)> = if fts_query.is_empty() {
         Vec::new()
     } else {
         sqlx::query_as(
@@ -429,14 +452,33 @@ pub(crate) async fn search_documents(
         .await
         .map_err(|_| "database.error".to_string())?
     };
+
+    let results = hydrate_search_results(pool, scored, false).await?;
+    Ok(ChatSearchResponse {
+        query: trimmed.to_string(),
+        results,
+        used_embeddings: false,
+    })
+}
+
+pub(crate) async fn search_semantic_documents(
+    pool: &SqlitePool,
+    embed_url: &str,
+    query: &str,
+) -> Result<ChatSearchResponse, String> {
+    let trimmed = query.trim();
+    if trimmed.is_empty() {
+        return Err("search.empty_query".into());
+    }
+
+    let fts_query = sanitize_fts_query(trimmed);
+    let model = embedding_model();
     let mut used_embeddings = false;
-    if scored.is_empty()
-        && !fts_query.is_empty()
-        && let Some(embed_url) = embed_url
+    let scored = if !fts_query.is_empty()
         && sqlx::query_scalar::<_, bool>(
             "SELECT EXISTS(SELECT 1 FROM document_embeddings WHERE model = ?)",
         )
-        .bind(embedding_model())
+        .bind(&model)
         .fetch_one(pool)
         .await
         .map_err(|_| "database.error".to_string())?
@@ -446,11 +488,11 @@ pub(crate) async fn search_documents(
         let rows: Vec<(i64, Vec<u8>)> = sqlx::query_as(
             "SELECT document_id, embedding FROM document_embeddings WHERE model = ?",
         )
-        .bind(embedding_model())
+        .bind(&model)
         .fetch_all(pool)
         .await
         .map_err(|_| "database.error".to_string())?;
-        scored = rows
+        let mut matches: Vec<(i64, f64)> = rows
             .into_iter()
             .map(|(id, blob)| {
                 (
@@ -460,27 +502,34 @@ pub(crate) async fn search_documents(
             })
             .filter(|(_, similarity)| *similarity >= MIN_SEMANTIC_SCORE)
             .collect();
-        scored.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| b.0.cmp(&a.0)));
-        scored.truncate(MAX_RESULTS);
-    }
+        matches.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| b.0.cmp(&a.0)));
+        matches.truncate(MAX_RESULTS);
+        matches
+    } else {
+        Vec::new()
+    };
 
-    let mut results = Vec::with_capacity(scored.len());
-    for (id, score) in scored {
-        let (score, matched_by) = if used_embeddings {
-            (score, "semantic")
-        } else {
-            (-score, "keyword")
-        };
-        if let Some(result) = document_result(pool, id, score, matched_by).await? {
-            results.push(result);
-        }
-    }
-
+    let results = hydrate_search_results(pool, scored, used_embeddings).await?;
     Ok(ChatSearchResponse {
         query: trimmed.to_string(),
         results,
         used_embeddings,
     })
+}
+
+pub(crate) async fn search_documents(
+    pool: &SqlitePool,
+    embed_url: Option<&str>,
+    query: &str,
+) -> Result<ChatSearchResponse, String> {
+    let keyword = search_keyword_documents(pool, query).await?;
+    if !keyword.results.is_empty() {
+        return Ok(keyword);
+    }
+    if let Some(embed_url) = embed_url {
+        return search_semantic_documents(pool, embed_url, query).await;
+    }
+    Ok(keyword)
 }
 
 pub(crate) async fn document_result(
@@ -516,7 +565,7 @@ pub(crate) async fn document_result(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::{Read, Write};
+    use std::io::Write;
     use std::net::TcpListener;
 
     async fn setup_pool() -> SqlitePool {
@@ -567,15 +616,14 @@ mod tests {
         id
     }
 
-    fn mock_embed_server(responses: Vec<Vec<f32>>) -> String {
+    fn mock_embed_server(responses: Vec<Vec<Vec<f32>>>) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         std::thread::spawn(move || {
-            for embedding in responses {
+            for embeddings in responses {
                 let (mut stream, _) = listener.accept().unwrap();
-                let mut buffer = [0; 4096];
-                let _ = stream.read(&mut buffer).unwrap();
-                let body = serde_json::json!({ "embeddings": [embedding] }).to_string();
+                let _ = crate::ollama::tests::read_http_body(&mut stream);
+                let body = serde_json::json!({ "embeddings": embeddings }).to_string();
                 write!(
                     stream,
                     "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
@@ -617,7 +665,7 @@ mod tests {
             let search = search_documents(&pool, None, "Rust").await.unwrap();
             assert_eq!(search.results[0].id, id);
 
-            let url = mock_embed_server(vec![vec![1.0, 0.5]]);
+            let url = mock_embed_server(vec![vec![vec![1.0, 0.5]]]);
             assert!(index_pending_embeddings(&pool, &url).await.unwrap());
             assert!(
                 index_pending_embeddings(&pool, &unreachable_url())
@@ -660,7 +708,7 @@ mod tests {
                 .await
                 .unwrap()
                 .unwrap();
-            assert!(body["input"].as_str().unwrap().contains("Old title"));
+            assert!(body["input"][0].as_str().unwrap().contains("Old title"));
 
             let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
             sqlx::query("UPDATE documents SET title = 'New title' WHERE id = ?")
@@ -683,10 +731,114 @@ mod tests {
                 .unwrap();
             assert_eq!(count, 0);
             assert!(
-                index_pending_embeddings(&pool, &mock_embed_server(vec![vec![0.5, 1.0]]))
+                index_pending_embeddings(&pool, &mock_embed_server(vec![vec![vec![0.5, 1.0]]]))
                     .await
                     .unwrap()
             );
+        });
+    }
+
+    #[test]
+    fn batches_pending_embeddings_in_single_requests_and_preserves_stale_checks() {
+        tauri::async_runtime::block_on(async {
+            let pool = setup_pool().await;
+            let mut ids = Vec::new();
+            for index in 0..3 {
+                ids.push(
+                    insert_doc(
+                        &pool,
+                        "certificate",
+                        &format!("Batch doc {index}"),
+                        None,
+                        &format!("/tmp/batch-{index}.pdf"),
+                        "",
+                    )
+                    .await,
+                );
+            }
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/api/embed", listener.local_addr().unwrap());
+            let (sender, receiver) = std::sync::mpsc::channel();
+            let server = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                sender
+                    .send(crate::ollama::tests::read_http_body(&mut stream).unwrap())
+                    .unwrap();
+                let body = serde_json::json!({
+                    "embeddings": [[1.0, 0.0], [0.0, 1.0], [0.5, 0.5]]
+                })
+                .to_string();
+                write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .unwrap();
+            });
+            assert!(index_pending_embeddings(&pool, &url).await.unwrap());
+            server.join().unwrap();
+            let request = receiver.recv().unwrap();
+            assert_eq!(request["input"].as_array().unwrap().len(), 3);
+            let stored_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM document_embeddings")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            assert_eq!(stored_count, 3);
+
+            sqlx::query("DELETE FROM document_embeddings")
+                .execute(&pool)
+                .await
+                .unwrap();
+            let changed_id = ids[0];
+            let unchanged_id = ids[1];
+            sqlx::query("DELETE FROM documents WHERE id = ?")
+                .bind(ids[2])
+                .execute(&pool)
+                .await
+                .unwrap();
+
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/api/embed", listener.local_addr().unwrap());
+            let (req_tx, req_rx) = tokio::sync::oneshot::channel();
+            let (rel_tx, rel_rx) = std::sync::mpsc::channel();
+            let server = std::thread::spawn(move || {
+                let (mut stream, _) = listener.accept().unwrap();
+                let body = crate::ollama::tests::read_http_body(&mut stream).unwrap();
+                req_tx.send(body).unwrap();
+                rel_rx.recv_timeout(Duration::from_secs(5)).unwrap();
+                let body = r#"{"embeddings":[[0.1,0.9],[0.9,0.1]]}"#;
+                write!(
+                    stream,
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                )
+                .unwrap();
+            });
+            let worker_pool = pool.clone();
+            let worker = tauri::async_runtime::spawn(async move {
+                index_pending_embeddings(&worker_pool, &url).await
+            });
+            let body = timeout(Duration::from_secs(5), req_rx).await.unwrap().unwrap();
+            assert_eq!(body["input"].as_array().unwrap().len(), 2);
+
+            let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+            sqlx::query("UPDATE documents SET title = 'Modified mid-batch' WHERE id = ?")
+                .bind(changed_id)
+                .execute(&mut *transaction)
+                .await
+                .unwrap();
+            transaction.commit().await.unwrap();
+
+            rel_tx.send(()).unwrap();
+            assert!(worker.await.unwrap().unwrap());
+            server.join().unwrap();
+
+            let saved_ids: Vec<i64> =
+                sqlx::query_scalar("SELECT document_id FROM document_embeddings")
+                    .fetch_all(&pool)
+                    .await
+                    .unwrap();
+            assert_eq!(saved_ids, vec![unchanged_id]);
         });
     }
 
@@ -743,12 +895,12 @@ mod tests {
             )
             .await;
 
-            let embed_url = mock_embed_server(vec![
+            let embed_url = mock_embed_server(vec![vec![
                 vec![1.0, 0.0, 0.0],
                 vec![0.0, 1.0, 0.0],
-            ]);
-            assert!(try_refresh_document_embedding_at(&pool, &embed_url, id1).await.unwrap());
-            assert!(try_refresh_document_embedding_at(&pool, &embed_url, id2).await.unwrap());
+            ]]);
+            assert!(index_pending_embeddings(&pool, &embed_url).await.unwrap());
+            let _ = (id1, id2);
 
             let response = search_documents(&pool, Some("unused"), "deep learning")
                 .await
@@ -830,12 +982,13 @@ mod tests {
             )
             .await;
 
+            let model = embedding_model();
             for (index, id) in ids.iter().enumerate() {
                 let weight = 1.0 - (index as f32) * 0.02;
                 save_document_embedding(
                     &mut pool.acquire().await.unwrap(),
                     *id,
-                    embedding_model(),
+                    &model,
                     &[weight, 0.2, 0.0],
                 )
                 .await
@@ -844,13 +997,13 @@ mod tests {
             save_document_embedding(
                 &mut pool.acquire().await.unwrap(),
                 low_id,
-                embedding_model(),
+                &model,
                 &[0.0, 1.0, 0.0],
             )
             .await
             .unwrap();
 
-            let embed_url = mock_embed_server(vec![vec![1.0, 0.0, 0.0]]);
+            let embed_url = mock_embed_server(vec![vec![vec![1.0, 0.0, 0.0]]]);
             let response = search_documents(&pool, Some(&embed_url), "conceptual inquiry")
                 .await
                 .unwrap();
@@ -881,7 +1034,7 @@ mod tests {
             save_document_embedding(
                 &mut pool.acquire().await.unwrap(),
                 doc_id,
-                embedding_model(),
+                &embedding_model(),
                 &[1.0, 0.0],
             )
             .await

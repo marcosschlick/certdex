@@ -33,6 +33,7 @@ function Chat() {
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [searching, setSearching] = useState(false);
+  const [streamingText, setStreamingText] = useState("");
   const [error, setError] = useState<ErrorState>(null);
   const [actionError, setActionError] = useState<ErrorState>(null);
   const inFlight = useRef(false);
@@ -43,7 +44,7 @@ function Chat() {
   useEffect(() => {
     const log = messageLog.current;
     if (log && followLatest.current) log.scrollTop = log.scrollHeight;
-  }, [messages.length]);
+  }, [messages.length, streamingText]);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -53,6 +54,7 @@ function Chat() {
     followLatest.current = true;
     setError(null);
     setActionError(null);
+    setStreamingText("");
     const userMessageId = nextMessageId.current++;
     setMessages((previous) => [...previous, { id: userMessageId, role: "user", text: trimmed }]);
     setQuery("");
@@ -63,10 +65,15 @@ function Chat() {
         const answer = message.catalog_count ? formatCount(message.catalog_count) : message.answer;
         return answer ? [{ question: message.query, answer, document_ids: message.results.map(({ id }) => id) }] : [];
       }).slice(-3);
+      const onChunk = new window.__TAURI__.core.Channel<string>();
+      onChunk.onmessage = (delta) => {
+        setStreamingText((current) => current + delta);
+      };
       const response = await window.__TAURI__.core.invoke<ChatReply>(
         "reply_to_chat",
-        { query: trimmed, locale, history },
+        { query: trimmed, locale, history, onChunk },
       );
+      setStreamingText("");
       const assistantMessageId = nextMessageId.current++;
       setMessages((previous) => [
         ...previous,
@@ -77,6 +84,7 @@ function Chat() {
     } finally {
       inFlight.current = false;
       setSearching(false);
+      setStreamingText("");
     }
   }
 
@@ -121,7 +129,7 @@ function Chat() {
         const log = event.currentTarget;
         followLatest.current = log.scrollHeight - log.scrollTop - log.clientHeight < 48;
       }}>
-        {messages.length === 0 && (
+        {messages.length === 0 && !searching && (
           <p className="chat-empty surface-panel">
             {t("chat.empty")}
           </p>
@@ -178,6 +186,11 @@ function Chat() {
             </article>
           ),
         )}
+        {searching && streamingText && (
+          <article className="chat-message surface-panel">
+            <p className="chat-reply">{streamingText}</p>
+          </article>
+        )}
       </div>
       {error && (
         <p className="surface-notice" role="alert">
@@ -189,7 +202,7 @@ function Chat() {
           {tError(actionError.error, actionError.fallback)}
         </p>
       )}
-      {searching && <p className="surface-notice" role="status">{t("chat.searching")}</p>}
+      {searching && !streamingText && <p className="surface-notice" role="status">{t("chat.searching")}</p>}
       <form className="chat-form liquid-glass" onSubmit={handleSubmit}>
         <label className="chat-input-label">
           <span className="visually-hidden">{t("chat.searchLabel")}</span>

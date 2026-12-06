@@ -21,14 +21,12 @@ pub fn run() {
             profile::save_profile,
             profile::save_profile_photo,
             profile::get_profile_photo,
-            document::hash_document,
-            document::document_hash_exists,
+            document::prepare_document,
             document::store_document,
             document::list_documents,
             document::list_academic_options,
             document::update_document,
             document::delete_document,
-            pdf::read_selected_document,
             ollama::check_ollama,
             ollama::analyze_pdf_text,
             ollama::translate_cv_content,
@@ -56,6 +54,7 @@ pub fn run() {
             }
             let embedding_worker = search::EmbeddingWorker::default();
             embedding_worker.start(pool.clone());
+            app.manage(document::StagedDocuments::default());
             app.manage(embedding_worker);
             app.manage(pool);
             Ok(())

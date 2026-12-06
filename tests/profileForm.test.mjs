@@ -250,3 +250,33 @@ test("shows sticky save bar only when profile has unsaved changes", async () => 
   assert.equal(stickyBar(), undefined);
   assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Profile saved.");
 });
+
+test("uploads profile photo as raw binary Uint8Array without JSON byte array conversion", async () => {
+  const profile = {
+    name: "Name", email: "name@example.com", phone: "123", city: "City", state: "State", country: "Country",
+    github: "", linkedin: "", orcid: "", google_scholar: "", website: "",
+    professional_summary: "", academic_summary: "", documents_dir: "",
+  };
+  let uploadedData;
+  let photoChanged = 0;
+  const view = createComponent("Profile", (command, args) => {
+    if (command === "get_profile") return Promise.resolve(profile);
+    if (command === "save_profile_photo") {
+      uploadedData = args;
+      return Promise.resolve();
+    }
+    throw new Error(command);
+  }, true, { setup: false, onPhotoChange: () => { photoChanged += 1; } });
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  const bytes = new Uint8Array([137, 80, 78, 71]);
+  await view.find((node) => node.type?.name === "FilePicker").props.onSelect({
+    name: "avatar.png",
+    arrayBuffer: async () => bytes.buffer,
+  });
+  assert.ok(uploadedData instanceof Uint8Array);
+  assert.deepEqual([...uploadedData], [137, 80, 78, 71]);
+  assert.equal(photoChanged, 1);
+  assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Profile photo saved.");
+});

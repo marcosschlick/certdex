@@ -30,6 +30,7 @@ test("chat renders a textual answer with document actions and sends recent conte
   const chat = createComponent("Chat", async (command, args) => {
     calls.push([command, args]);
     if (command !== "reply_to_chat") return null;
+    assert.equal(typeof args.onChunk?.onmessage, "function");
     return {
       query: args.query,
       answer: args.history.length ? "Foi emitido em 10 de maio de 2025." : "Sim, você tem um certificado da NASA.",
@@ -45,7 +46,12 @@ test("chat renders a textual answer with document actions and sends recent conte
   await chat.find((node) => node.props?.className === "chat-action-reveal").props.onClick();
   await send(chat, "Qual foi a data?");
 
-  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
+  const serializedCalls = calls.map(([command, args]) => {
+    if (command !== "reply_to_chat") return [command, JSON.parse(JSON.stringify(args))];
+    const { query, locale, history } = args;
+    return [command, JSON.parse(JSON.stringify({ query, locale, history }))];
+  });
+  assert.deepEqual(serializedCalls, [
     ["reply_to_chat", { query: "Tenho certificado da NASA?", locale: "pt-BR", history: [] }],
     ["open_document", { id: 42 }],
     ["reveal_document", { id: 42 }],
@@ -54,6 +60,29 @@ test("chat renders a textual answer with document actions and sends recent conte
     ] }],
   ]);
   assert.ok(collectText(chat.find((node) => node.props?.className === "chat-messages")).includes("Foi emitido em 10 de maio de 2025."));
+});
+
+test("chat streams incremental reply chunks before finalizing the message", async () => {
+  let finish;
+  let channel;
+  const chat = createComponent("Chat", (_command, args) => {
+    channel = args.onChunk;
+    return new Promise((resolve) => {
+      finish = () => resolve({ query: args.query, answer: "Sim, você tem.", results: [nasa] });
+    });
+  }, false, {}, { navigator: { languages: ["pt-BR"] } });
+
+  const sending = send(chat, "Tenho certificado da NASA?");
+  assert.equal(collectText(chat.find((node) => node.props?.role === "status")), "Preparando uma resposta…");
+  channel.onmessage("Sim, ");
+  assert.equal(collectText(latestReply(chat)), "Sim, ");
+  assert.equal(chat.find((node) => node.props?.role === "status"), undefined);
+  channel.onmessage("você tem.");
+  assert.equal(collectText(latestReply(chat)), "Sim, você tem.");
+  finish();
+  await sending;
+  assert.equal(collectText(latestReply(chat)), "Sim, você tem.");
+  assert.ok(chat.find((node) => node.props?.className === "chat-result-card"));
 });
 
 test("general questions receive only text and sending keeps a stable label", async () => {

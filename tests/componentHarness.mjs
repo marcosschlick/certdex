@@ -121,6 +121,7 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
   };
   vm.runInNewContext(source("../src/report.ts"), {
     exports: reportModule.exports,
+    Uint8Array,
     require(id) {
       if (id === "jspdf") return jsPdfStub;
       if (id === "./profileLocation.ts") return locationModule.exports;
@@ -128,6 +129,10 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
       throw new Error(`Unexpected import: ${id}`);
     },
   });
+  class Channel {
+    onmessage = null;
+  }
+
   const componentModule = { exports: {} };
   const context = {
     exports: componentModule.exports,
@@ -154,7 +159,7 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
       if (id.endsWith(".css")) return {};
       throw new Error(`Unexpected import: ${id}`);
     },
-    window: { __TAURI__: { core: { invoke } } },
+    window: { __TAURI__: { core: { invoke, Channel } } },
     document: options.document,
     Uint8Array,
     Intl,

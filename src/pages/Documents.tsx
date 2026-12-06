@@ -41,7 +41,14 @@ type PdfReading = {
   regex_analysis?: DocumentAnalysis | null;
 };
 
-type PreparedFile = { name: string; bytes: Uint8Array; reading: PdfReading };
+type PreparedFile = { name: string; stagedId: string; reading: PdfReading };
+
+type PreparedDocument = {
+  hash: string;
+  duplicate: boolean;
+  staged_id: string | null;
+  reading: PdfReading | null;
+};
 
 type UiMessage =
   | { key: TranslationKey; params?: Record<string, string | number> }
@@ -137,36 +144,35 @@ function Documents() {
     }
     setPreparing(true);
     setFileName(selectedFile.name);
-    setFileStatus({ key: "documents.hashing" });
+    setReadingStatus({ key: "documents.readingFile" });
     let text: string;
     try {
       const bytes = new Uint8Array(await selectedFile.arrayBuffer());
       if (selected !== selection.current) return;
-      const data = Array.from(bytes);
-      const hash = await window.__TAURI__.core.invoke<string>("hash_document", { data });
-      if (selected !== selection.current) return;
-      setFileStatus({ key: "documents.checkingDuplicate" });
-      const exists = await window.__TAURI__.core.invoke<boolean>("document_hash_exists", { hash, excludeId: editing });
-      if (selected === selection.current) {
-        setFileStatus(
-          exists
-            ? { key: "documents.duplicateFile", params: { hash } }
-            : { key: "documents.fileHash", params: { hash } },
-        );
+      const prepared = await window.__TAURI__.core.invoke<PreparedDocument>(
+        "prepare_document",
+        bytes,
+        editing !== null ? { headers: { "x-exclude-id": String(editing) } } : undefined,
+      ).catch((error: unknown) => {
+        if (selected === selection.current) setReadingStatus({ error, fallback: "documents.readError" });
+        return null;
+      });
+      if (!prepared || selected !== selection.current) return;
+      if (prepared.duplicate) {
+        setReadingStatus(null);
+        setFileStatus({ key: "documents.duplicateFile", params: { hash: prepared.hash } });
+        return;
       }
-      if (selected !== selection.current || exists) return;
-      setReadingStatus({ key: "documents.readingFile" });
-      const reading = await window.__TAURI__.core.invoke<PdfReading>("read_selected_document", { data })
-        .catch((error: unknown) => {
-          if (selected === selection.current) setReadingStatus({ error, fallback: "documents.readError" });
-          return null;
-        });
-      if (!reading || selected !== selection.current) return;
-      text = reading.text.trim() ? reading.text : "";
-      setFile({ name: selectedFile.name, bytes, reading: { ...reading, text } });
+      if (!prepared.reading || !prepared.staged_id) {
+        setReadingStatus({ key: "documents.readError" });
+        return;
+      }
+      setFileStatus({ key: "documents.fileHash", params: { hash: prepared.hash } });
+      text = prepared.reading.text.trim() ? prepared.reading.text : "";
+      setFile({ name: selectedFile.name, stagedId: prepared.staged_id, reading: { ...prepared.reading, text } });
       setReadingStatus(null);
-      if (text && reading.regex_analysis) {
-        setFormValues((current) => applyDocumentAnalysis(current, editedFields.current as Set<keyof DocumentForm>, reading.regex_analysis ?? null));
+      if (text && prepared.reading.regex_analysis) {
+        setFormValues((current) => applyDocumentAnalysis(current, editedFields.current as Set<keyof DocumentForm>, prepared.reading?.regex_analysis ?? null));
       }
     } catch {
       if (selected === selection.current) setFileStatus({ key: "documents.processError" });
@@ -272,12 +278,18 @@ function Documents() {
       };
       let nextMessage: UiMessage;
       if (editing !== null) {
-        const data = file ? Array.from(file.bytes) : null;
-        await window.__TAURI__.core.invoke("update_document", { id: editing, document, data });
+        await window.__TAURI__.core.invoke("update_document", {
+          id: editing,
+          document,
+          stagedId: file?.stagedId ?? null,
+        });
         nextMessage = { key: "documents.updated" };
       } else {
         if (!file) return;
-        const path = await window.__TAURI__.core.invoke<string>("store_document", { data: Array.from(file.bytes), document });
+        const path = await window.__TAURI__.core.invoke<string>("store_document", {
+          stagedId: file.stagedId,
+          document,
+        });
         nextMessage = { key: "documents.registered", params: { path } };
       }
       resetFormFields();
@@ -356,9 +368,8 @@ function Documents() {
       const generatedDate = new Date().toISOString().slice(0, 10);
       const pdfBytes = generateReportPdf(report, generatedDate, locale);
       const filename = `certdex-report-${generatedDate}.pdf`;
-      const path = await window.__TAURI__.core.invoke<string>("save_report_pdf", {
-        data: Array.from(pdfBytes),
-        filename,
+      const path = await window.__TAURI__.core.invoke<string>("save_report_pdf", pdfBytes, {
+        headers: { "x-filename": filename },
       });
       setReportStatus({ key: "documents.reportSaved", params: { path } });
     } catch (error) {

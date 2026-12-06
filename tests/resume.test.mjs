@@ -336,7 +336,7 @@ test("edits language tabs independently, translates via Ollama into editable fie
   await buttonByText("Traduzir com IA a partir de Português").props.onClick();
   assert.equal(
     view.find((node) => node.type === "p" && node.props.role === "alert").props.children,
-    "O modelo qwen3:1.7b não está instalado no Ollama.",
+    "O modelo qwen3.5:2b não está instalado no Ollama.",
   );
 
   field("Título profissional").props.onChange({ target: { value: "Ingeniera de Software" } });

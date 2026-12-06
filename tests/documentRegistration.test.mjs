@@ -21,13 +21,22 @@ const typeSelect = (view) => view.find((node) => node.type === "select" && node.
 const titleInput = (view) => view.find((node) => node.type === "input" && node.props.name === "title");
 const reading = { text: "Document text", source: "pdf_text", used_ocr: false, has_sufficient_text: true, warnings: [] };
 
+const prepared = (overrides = {}) => ({
+  hash: "hash",
+  duplicate: false,
+  staged_id: "staged-1",
+  reading,
+  ...overrides,
+});
+
 test("registration waits for PDF reading and leaves the form editable", async () => {
   const read = deferred();
   const analysis = deferred();
-  const view = createDocuments((command) => {
-    if (command === "hash_document") return Promise.resolve("hash");
-    if (command === "document_hash_exists") return Promise.resolve(false);
-    if (command === "read_selected_document") return read.promise;
+  const view = createDocuments((command, args) => {
+    if (command === "prepare_document") {
+      assert.ok(args instanceof Uint8Array);
+      return read.promise;
+    }
     if (command === "check_ollama") return Promise.resolve("model_available");
     if (command === "analyze_pdf_text") return analysis.promise;
     throw new Error(command);
@@ -38,7 +47,7 @@ test("registration waits for PDF reading and leaves the form editable", async ()
   await new Promise(setImmediate);
   assert.equal(registerButton(view).props.disabled, true);
   titleInput(view).props.onChange({ target: { name: "title", value: "Manual title" } });
-  read.resolve({ ...reading, regex_analysis: { title: "Suggested title", workload_hours: 12 } });
+  read.resolve(prepared({ reading: { ...reading, regex_analysis: { title: "Suggested title", workload_hours: 12 } } }));
   await new Promise(setImmediate);
   assert.equal(titleInput(view).props.value, "Manual title");
   assert.equal(registerButton(view).props.disabled, false);
@@ -49,8 +58,10 @@ test("registration waits for PDF reading and leaves the form editable", async ()
   assert.equal(documentFields(view).props.disabled, false);
 
   const failure = deferred();
-  const failedView = createDocuments((command) => command === "hash_document" ? Promise.resolve("hash") :
-    command === "document_hash_exists" ? Promise.resolve(false) : failure.promise);
+  const failedView = createDocuments((command) => {
+    if (command === "prepare_document") return failure.promise;
+    throw new Error(command);
+  });
   openNewDocument(failedView);
   const failedProcessing = filePicker(failedView).props.onSelect(pdf("bad.pdf"));
   await new Promise(setImmediate);
@@ -75,7 +86,7 @@ test("edits an existing document with its associations", async () => {
   assert.equal(titleInput(view).props.value, "Existing");
   await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {}, currentTarget: {} });
   assert.equal(updated.id, 5);
-  assert.equal(updated.data, null);
+  assert.equal(updated.stagedId, null);
   assert.equal(updated.document.organization, "University");
   assert.equal(updated.document.event, "Congress");
   assert.equal(updated.document.people[0].role, "Author");
@@ -104,12 +115,13 @@ test("filtered documents determine the displayed workload", async () => {
 });
 
 test("changing PDFs and successful registration clear document fields", async () => {
-  const view = createDocuments((command) => {
-    if (command === "hash_document") return Promise.resolve("hash");
-    if (command === "document_hash_exists") return Promise.resolve(false);
-    if (command === "read_selected_document") return Promise.resolve(reading);
+  const view = createDocuments((command, args) => {
+    if (command === "prepare_document") return Promise.resolve(prepared());
     if (command === "check_ollama") return Promise.resolve("unavailable");
-    if (command === "store_document") return Promise.resolve("saved.pdf");
+    if (command === "store_document") {
+      assert.equal(args.stagedId, "staged-1");
+      return Promise.resolve("saved.pdf");
+    }
     throw new Error(command);
   });
   openNewDocument(view);
@@ -133,9 +145,11 @@ test("blocks file replacement while processing and unlocks after a duplicate", a
   const firstRead = deferred();
   let count = 0;
   const view = createDocuments((command) => {
-    if (command === "hash_document") return Promise.resolve("hash");
-    if (command === "document_hash_exists") return Promise.resolve(++count === 2);
-    if (command === "read_selected_document") return count === 1 ? firstRead.promise : Promise.resolve(reading);
+    if (command === "prepare_document") {
+      return ++count === 1
+        ? firstRead.promise
+        : Promise.resolve({ hash: "hash", duplicate: true, staged_id: null, reading: null });
+    }
     if (command === "check_ollama") return Promise.resolve("unavailable");
     throw new Error(command);
   });
@@ -145,7 +159,7 @@ test("blocks file replacement while processing and unlocks after a duplicate", a
   assert.equal(filePicker(view).props.disabled, true);
   await filePicker(view).props.onSelect(pdf("duplicate.pdf"));
   assert.equal(count, 1);
-  firstRead.resolve(reading);
+  firstRead.resolve(prepared());
   await first;
   assert.equal(registerButton(view).props.disabled, false);
   await filePicker(view).props.onSelect(pdf("duplicate.pdf"));
@@ -162,11 +176,10 @@ test("registration saves the current PDF reading without extracting it again", a
     let reads = 0;
     let savedText;
     const view = createDocuments((command, args) => {
-      if (command === "hash_document") return Promise.resolve("hash");
-      if (command === "document_hash_exists") return Promise.resolve(false);
-      if (command === "read_selected_document") { reads += 1; return Promise.resolve(result); }
+      if (command === "prepare_document") { reads += 1; return Promise.resolve(prepared({ reading: result })); }
       if (command === "check_ollama") return Promise.resolve("unavailable");
       if (command === "store_document") {
+        assert.equal(args.stagedId, "staged-1");
         savedText = args.document.extracted_text;
         return Promise.resolve("saved.pdf");
       }
@@ -187,13 +200,16 @@ test("allows manual registration and replacement without text or AI calls", asyn
       const calls = [];
       let saved;
       const existing = { id: 5, type: "course", title: "Existing", people: [], tags: [] };
-      const view = createDocuments((command, args) => {
+      const view = createDocuments((command, args, options) => {
         calls.push(command);
         if (command === "list_documents") return Promise.resolve([existing]);
         if (command === "list_academic_options") return Promise.resolve({ organizations: [], events: [], people: [], tags: [] });
-        if (command === "hash_document") return Promise.resolve("hash");
-        if (command === "document_hash_exists") return Promise.resolve(false);
-        if (command === "read_selected_document") return Promise.resolve({ ...reading, text, has_sufficient_text: false, warnings: ["ocr_failed_no_pdf_text"] });
+        if (command === "prepare_document") {
+          assert.ok(args instanceof Uint8Array);
+          if (editing) assert.equal(options?.headers?.["x-exclude-id"], String(existing.id));
+          else assert.equal(options?.headers?.["x-exclude-id"], undefined);
+          return Promise.resolve(prepared({ reading: { ...reading, text, has_sufficient_text: false, warnings: ["ocr_failed_no_pdf_text"] } }));
+        }
         if (command === "store_document" || command === "update_document") {
           saved = { command, args };
           return Promise.resolve("saved.pdf");
@@ -214,9 +230,9 @@ test("allows manual registration and replacement without text or AI calls", asyn
       assert.equal(saved.command, editing ? "update_document" : "store_document");
       assert.equal(saved.args.document.extracted_text, "");
       assert.equal(saved.args.document.original_filename, "manual.pdf");
+      assert.equal(saved.args.stagedId, "staged-1");
       if (editing) {
         assert.equal(saved.args.id, existing.id);
-        assert.ok(saved.args.data);
       }
     }
   }
@@ -231,9 +247,7 @@ test("saves during Ollama checks or analysis and ignores late suggestions", asyn
     let saved;
     let fileReads = 0;
     const view = createDocuments((command, args) => {
-      if (command === "hash_document") return Promise.resolve("hash");
-      if (command === "document_hash_exists") return Promise.resolve(false);
-      if (command === "read_selected_document") return Promise.resolve(reading);
+      if (command === "prepare_document") return Promise.resolve(prepared());
       if (command === "check_ollama") return check.promise;
       if (command === "analyze_pdf_text") { analysisCalls += 1; return analysis.promise; }
       if (command === "store_document") { saved = args.document; return Promise.resolve("saved.pdf"); }
@@ -272,9 +286,7 @@ test("replacing a file while suggestions are pending ignores the previous analys
   const first = deferred();
   let calls = 0;
   const view = createDocuments((command) => {
-    if (command === "hash_document") return Promise.resolve("hash");
-    if (command === "document_hash_exists") return Promise.resolve(false);
-    if (command === "read_selected_document") return Promise.resolve(reading);
+    if (command === "prepare_document") return Promise.resolve(prepared());
     if (command === "check_ollama") return Promise.resolve("model_available");
     if (command === "analyze_pdf_text") return ++calls === 1 ? first.promise : Promise.resolve({ title: "Second suggestion" });
     throw new Error(command);
@@ -291,9 +303,7 @@ test("replacing a file while suggestions are pending ignores the previous analys
 
 test("enables manual registration when Ollama is unavailable", async () => {
   const view = createDocuments((command) => {
-    if (command === "hash_document") return Promise.resolve("hash");
-    if (command === "document_hash_exists") return Promise.resolve(false);
-    if (command === "read_selected_document") return Promise.resolve(reading);
+    if (command === "prepare_document") return Promise.resolve(prepared());
     if (command === "check_ollama") return Promise.resolve("unavailable");
     if (command === "store_document") return Promise.resolve("saved.pdf");
     throw new Error(command);
@@ -309,9 +319,7 @@ test("replacing a file preserves fields entered before analysis", async () => {
   const view = createDocuments((command) => {
     if (command === "list_documents") return Promise.resolve([existing]);
     if (command === "list_academic_options") return Promise.resolve({ organizations: [], events: [], people: [], tags: [] });
-    if (command === "hash_document") return Promise.resolve("hash");
-    if (command === "document_hash_exists") return Promise.resolve(false);
-    if (command === "read_selected_document") return Promise.resolve(reading);
+    if (command === "prepare_document") return Promise.resolve(prepared());
     if (command === "check_ollama") return Promise.resolve("model_available");
     if (command === "analyze_pdf_text") return pending.promise;
     throw new Error(command);
@@ -338,9 +346,7 @@ test("discards pending suggestions after cancelling an edit or leaving the page"
     const view = createDocuments((command) => {
       if (command === "list_documents") return Promise.resolve([existing]);
       if (command === "list_academic_options") return Promise.resolve({ organizations: [], events: [], people: [], tags: [] });
-      if (command === "hash_document") return Promise.resolve("hash");
-      if (command === "document_hash_exists") return Promise.resolve(false);
-      if (command === "read_selected_document") return Promise.resolve(reading);
+      if (command === "prepare_document") return Promise.resolve(prepared());
       if (command === "check_ollama") return Promise.resolve("model_available");
       if (command === "analyze_pdf_text") return pending.promise;
       throw new Error(command);
@@ -372,9 +378,7 @@ test("accepts PNG and JPG certificates and rejects unsupported extensions", asyn
   for (const name of ["certificate.png", "certificate.jpg", "CERTIFICATE.JPEG"]) {
     let stored;
     const view = createDocuments((command, args) => {
-      if (command === "hash_document") return Promise.resolve("hash");
-      if (command === "document_hash_exists") return Promise.resolve(false);
-      if (command === "read_selected_document") return Promise.resolve({ ...reading, source: "ocr", used_ocr: true });
+      if (command === "prepare_document") return Promise.resolve(prepared({ reading: { ...reading, source: "ocr", used_ocr: true } }));
       if (command === "check_ollama") return Promise.resolve("unavailable");
       if (command === "store_document") {
         stored = args;
@@ -438,12 +442,12 @@ test("deletes a document after confirmation and supports cancelling confirmation
 test("generates PDF report for filtered documents and disables when none match", async () => {
   const base = { type: "course", role: null, issue_date: "2025-01-01", start_date: null, end_date: null, city: null, country: null, organization: "IFSul", event: null, people: [], tags: [], workload_hours: 3 };
   let savedPayload = null;
-  const view = createDocuments((command, args) => {
+  const view = createDocuments((command, args, options) => {
     if (command === "list_documents") return Promise.resolve([{ ...base, id: 1, title: "Rust" }, { ...base, id: 2, title: "Math", workload_hours: 5 }]);
     if (command === "list_academic_options") return Promise.resolve({ organizations: [], events: [], people: [], tags: [] });
     if (command === "get_profile") return Promise.resolve({ name: "Ada", email: "ada@example.com", phone: "123", city: "Pelotas", state: "RS", country: "Brazil" });
     if (command === "save_report_pdf") {
-      savedPayload = args;
+      savedPayload = { data: args, filename: options?.headers?.["x-filename"] };
       return Promise.resolve("/home/user/Certdex/reports/certdex-report.pdf");
     }
     throw new Error(command);
@@ -461,7 +465,7 @@ test("generates PDF report for filtered documents and disables when none match",
   assert.equal(reportButton().props.disabled, false);
 
   await reportButton().props.onClick();
-  assert.ok(Array.isArray(savedPayload.data));
+  assert.ok(savedPayload.data instanceof Uint8Array);
   assert.ok(savedPayload.data.length > 0);
   assert.match(savedPayload.filename, /^certdex-report-\d{4}-\d{2}-\d{2}\.pdf$/);
   assert.equal(
@@ -472,27 +476,27 @@ test("generates PDF report for filtered documents and disables when none match",
 
 test("applies regex analysis when Ollama is unavailable without overwriting manual edits", async () => {
   const view = createDocuments((command) => {
-    if (command === "hash_document") return Promise.resolve("hash");
-    if (command === "document_hash_exists") return Promise.resolve(false);
-    if (command === "read_selected_document") {
-      return Promise.resolve({
-        ...reading,
-        regex_analysis: {
-          type: null,
-          title: null,
-          role: null,
-          organization: null,
-          event: null,
-          issue_date: "2025-11-15",
-          start_date: null,
-          end_date: null,
-          workload_hours: 20.5,
-          city: null,
-          country: null,
-          validation_code: "CERT-123",
-          validation_url: "https://valida.example.org/CERT-123",
+    if (command === "prepare_document") {
+      return Promise.resolve(prepared({
+        reading: {
+          ...reading,
+          regex_analysis: {
+            type: null,
+            title: null,
+            role: null,
+            organization: null,
+            event: null,
+            issue_date: "2025-11-15",
+            start_date: null,
+            end_date: null,
+            workload_hours: 20.5,
+            city: null,
+            country: null,
+            validation_code: "CERT-123",
+            validation_url: "https://valida.example.org/CERT-123",
+          },
         },
-      });
+      }));
     }
     if (command === "check_ollama") return Promise.resolve("unavailable");
     throw new Error(command);

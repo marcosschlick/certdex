@@ -119,8 +119,8 @@ function Profile({
     setSaving(true);
     setMessage(null);
     try {
-      const data = Array.from(new Uint8Array(await file.arrayBuffer()));
-      await window.__TAURI__.core.invoke("save_profile_photo", { data });
+      const data = new Uint8Array(await file.arrayBuffer());
+      await window.__TAURI__.core.invoke("save_profile_photo", data);
       setPhotoName(file.name);
       onPhotoChange?.();
       setMessage({ key: "profile.photoSaved" });

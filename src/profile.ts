@@ -1,8 +1,17 @@
+type TauriChannel<T> = {
+  onmessage: ((message: T) => void) | null;
+};
+
 declare global {
   interface Window {
     __TAURI__: {
       core: {
-        invoke<T>(command: string, args?: Record<string, unknown>): Promise<T>;
+        invoke<T>(
+          command: string,
+          args?: Record<string, unknown> | ArrayBuffer | Uint8Array,
+          options?: { headers?: Record<string, string> },
+        ): Promise<T>;
+        Channel: new <T>() => TauriChannel<T>;
       };
     };
   }

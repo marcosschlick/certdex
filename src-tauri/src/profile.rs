@@ -484,8 +484,12 @@ async fn load_photo(root: &Path, pool: &SqlitePool) -> Result<Option<ProfilePhot
 pub(crate) async fn save_profile_photo(
     app: tauri::AppHandle,
     pool: State<'_, SqlitePool>,
-    data: Vec<u8>,
+    request: tauri::ipc::Request<'_>,
 ) -> Result<(), String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("profile.invalid_photo_format".into());
+    };
+    let data = bytes.clone();
     let root = app
         .path()
         .app_data_dir()

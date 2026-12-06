@@ -4,9 +4,14 @@ use crate::managed_file::{
 };
 use sqlx::SqlitePool;
 use std::{
+    collections::HashMap,
     fs,
     io::Write,
     path::{Path, PathBuf},
+    sync::{
+        Mutex,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 use tauri::{Manager, State};
 const SHA256_CONSTANTS: [u32; 64] = [
@@ -20,59 +25,67 @@ const SHA256_CONSTANTS: [u32; 64] = [
     0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
 ];
 
+fn compress_sha256_block(hash: &mut [u32; 8], chunk: &[u8; 64]) {
+    let mut words = [0u32; 64];
+    for (word, bytes) in words.iter_mut().zip(chunk.as_chunks::<4>().0) {
+        *word = u32::from_be_bytes(*bytes);
+    }
+    for i in 16..64 {
+        let s0 = words[i - 15].rotate_right(7)
+            ^ words[i - 15].rotate_right(18)
+            ^ (words[i - 15] >> 3);
+        let s1 = words[i - 2].rotate_right(17)
+            ^ words[i - 2].rotate_right(19)
+            ^ (words[i - 2] >> 10);
+        words[i] = words[i - 16]
+            .wrapping_add(s0)
+            .wrapping_add(words[i - 7])
+            .wrapping_add(s1);
+    }
+    let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = *hash;
+    for i in 0..64 {
+        let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+        let choice = (e & f) ^ (!e & g);
+        let temp1 = h
+            .wrapping_add(s1)
+            .wrapping_add(choice)
+            .wrapping_add(SHA256_CONSTANTS[i])
+            .wrapping_add(words[i]);
+        let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+        let majority = (a & b) ^ (a & c) ^ (b & c);
+        let temp2 = s0.wrapping_add(majority);
+        h = g;
+        g = f;
+        f = e;
+        e = d.wrapping_add(temp1);
+        d = c;
+        c = b;
+        b = a;
+        a = temp1.wrapping_add(temp2);
+    }
+    for (value, result) in hash.iter_mut().zip([a, b, c, d, e, f, g, h]) {
+        *value = value.wrapping_add(result);
+    }
+}
+
 fn sha256(data: &[u8]) -> String {
     let mut hash: [u32; 8] = [
         0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
         0x5be0cd19,
     ];
-    let mut padded = data.to_vec();
-    let bit_length = (data.len() as u64).wrapping_mul(8);
-    padded.push(0x80);
-    while padded.len() % 64 != 56 {
-        padded.push(0);
+    let (chunks, remainder) = data.as_chunks::<64>();
+    for chunk in chunks {
+        compress_sha256_block(&mut hash, chunk);
     }
-    padded.extend_from_slice(&bit_length.to_be_bytes());
-    for chunk in padded.as_chunks::<64>().0 {
-        let mut words = [0u32; 64];
-        for (word, bytes) in words.iter_mut().zip(chunk.as_chunks::<4>().0) {
-            *word = u32::from_be_bytes(*bytes);
-        }
-        for i in 16..64 {
-            let s0 = words[i - 15].rotate_right(7)
-                ^ words[i - 15].rotate_right(18)
-                ^ (words[i - 15] >> 3);
-            let s1 = words[i - 2].rotate_right(17)
-                ^ words[i - 2].rotate_right(19)
-                ^ (words[i - 2] >> 10);
-            words[i] = words[i - 16]
-                .wrapping_add(s0)
-                .wrapping_add(words[i - 7])
-                .wrapping_add(s1);
-        }
-        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = hash;
-        for i in 0..64 {
-            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
-            let choice = (e & f) ^ (!e & g);
-            let temp1 = h
-                .wrapping_add(s1)
-                .wrapping_add(choice)
-                .wrapping_add(SHA256_CONSTANTS[i])
-                .wrapping_add(words[i]);
-            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
-            let majority = (a & b) ^ (a & c) ^ (b & c);
-            let temp2 = s0.wrapping_add(majority);
-            h = g;
-            g = f;
-            f = e;
-            e = d.wrapping_add(temp1);
-            d = c;
-            c = b;
-            b = a;
-            a = temp1.wrapping_add(temp2);
-        }
-        for (value, result) in hash.iter_mut().zip([a, b, c, d, e, f, g, h]) {
-            *value = value.wrapping_add(result);
-        }
+    let mut tail = [0u8; 128];
+    let rem_len = remainder.len();
+    tail[..rem_len].copy_from_slice(remainder);
+    tail[rem_len] = 0x80;
+    let total_tail_len = if rem_len < 56 { 64 } else { 128 };
+    let bit_length = (data.len() as u64).wrapping_mul(8);
+    tail[total_tail_len - 8..total_tail_len].copy_from_slice(&bit_length.to_be_bytes());
+    for chunk in tail[..total_tail_len].as_chunks::<64>().0 {
+        compress_sha256_block(&mut hash, chunk);
     }
     hash.iter().map(|value| format!("{value:08x}")).collect()
 }
@@ -88,10 +101,153 @@ fn document_extension(data: &[u8]) -> Result<&'static str, String> {
     }
 }
 
+struct StagedFile {
+    id: String,
+    dir: PathBuf,
+    path: PathBuf,
+}
+
+#[derive(Default)]
+pub(crate) struct StagedDocuments(Mutex<Option<StagedFile>>);
+
+impl Drop for StagedDocuments {
+    fn drop(&mut self) {
+        if let Ok(guard) = self.0.get_mut()
+            && let Some(entry) = guard.take()
+        {
+            let _ = fs::remove_dir_all(entry.dir);
+        }
+    }
+}
+
+impl StagedDocuments {
+    fn stage(&self, data: &[u8], extension: &str) -> Result<(String, PathBuf), String> {
+        static NEXT_STAGED: AtomicU64 = AtomicU64::new(1);
+        let dir = crate::pdf::create_temp_directory()?;
+        let path = dir.join(format!("input.{extension}"));
+        if fs::write(&path, data).is_err() {
+            let _ = fs::remove_dir_all(&dir);
+            return Err("document.read_failed".into());
+        }
+        let id = format!("staged-{}", NEXT_STAGED.fetch_add(1, Ordering::Relaxed));
+        let previous = match self.0.lock() {
+            Ok(mut guard) => guard.replace(StagedFile {
+                id: id.clone(),
+                dir,
+                path: path.clone(),
+            }),
+            Err(_) => {
+                let _ = fs::remove_dir_all(&dir);
+                return Err("document.read_failed".into());
+            }
+        };
+        if let Some(prev) = previous {
+            let _ = fs::remove_dir_all(prev.dir);
+        }
+        Ok((id, path))
+    }
+
+    fn clear(&self) {
+        let previous = self.0.lock().ok().and_then(|mut guard| guard.take());
+        if let Some(prev) = previous {
+            let _ = fs::remove_dir_all(prev.dir);
+        }
+    }
+
+    fn read(&self, id: &str) -> Result<Vec<u8>, String> {
+        let path = self
+            .0
+            .lock()
+            .ok()
+            .and_then(|guard| {
+                guard
+                    .as_ref()
+                    .filter(|entry| entry.id == id)
+                    .map(|entry| entry.path.clone())
+            })
+            .ok_or_else(|| "document.read_failed".to_string())?;
+        fs::read(&path).map_err(|_| "document.read_failed".to_string())
+    }
+
+    fn remove(&self, id: &str) {
+        let removed = self.0.lock().ok().and_then(|mut guard| {
+            if guard.as_ref().is_some_and(|entry| entry.id == id) {
+                guard.take()
+            } else {
+                None
+            }
+        });
+        if let Some(entry) = removed {
+            let _ = fs::remove_dir_all(entry.dir);
+        }
+    }
+}
+
+#[derive(serde::Serialize)]
+pub(crate) struct PreparedDocument {
+    pub(crate) hash: String,
+    pub(crate) duplicate: bool,
+    pub(crate) staged_id: Option<String>,
+    pub(crate) reading: Option<crate::pdf::ExtractedText>,
+}
+
+pub(crate) async fn prepare_document_bytes(
+    pool: &SqlitePool,
+    staged: &StagedDocuments,
+    data: Vec<u8>,
+    exclude_id: Option<i64>,
+) -> Result<PreparedDocument, String> {
+    let extension = document_extension(&data)?;
+    let hash = sha256(&data);
+    if hash_exists(pool, &hash, exclude_id)
+        .await
+        .map_err(|_| "database.error".to_string())?
+    {
+        staged.clear();
+        return Ok(PreparedDocument {
+            hash,
+            duplicate: true,
+            staged_id: None,
+            reading: None,
+        });
+    }
+    let (staged_id, staged_path) = staged.stage(&data, extension)?;
+    let reading = tauri::async_runtime::spawn_blocking(move || {
+        crate::pdf::read_document_file(&staged_path, &data)
+    })
+    .await
+    .map_err(|_| "document.read_failed".to_string())
+    .and_then(|result| result);
+    match reading {
+        Ok(reading) => Ok(PreparedDocument {
+            hash,
+            duplicate: false,
+            staged_id: Some(staged_id),
+            reading: Some(reading),
+        }),
+        Err(error) => {
+            staged.remove(&staged_id);
+            Err(error)
+        }
+    }
+}
+
 #[tauri::command]
-pub(crate) fn hash_document(data: Vec<u8>) -> Result<String, String> {
-    document_extension(&data)?;
-    Ok(sha256(&data))
+pub(crate) async fn prepare_document(
+    pool: State<'_, SqlitePool>,
+    staged: State<'_, StagedDocuments>,
+    request: tauri::ipc::Request<'_>,
+) -> Result<PreparedDocument, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("document.read_failed".into());
+    };
+    let data = bytes.clone();
+    let exclude_id = request
+        .headers()
+        .get("x-exclude-id")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.trim().parse::<i64>().ok());
+    prepare_document_bytes(&pool, &staged, data, exclude_id).await
 }
 
 async fn hash_exists(
@@ -139,11 +295,33 @@ pub(crate) async fn load_documents(pool: &SqlitePool) -> Result<Vec<DocumentList
     let mut documents: Vec<DocumentListItem> = sqlx::query_as(
         "SELECT d.id, d.title, d.type, d.issue_date, d.workload_hours, d.role, d.start_date, d.end_date, d.city, d.country, d.validation_code, d.validation_url, o.name AS organization, e.name AS event FROM documents d LEFT JOIN organizations o ON o.id = d.organization_id LEFT JOIN events e ON e.id = d.event_id ORDER BY d.id DESC",
     ).fetch_all(pool).await?;
+    if documents.is_empty() {
+        return Ok(documents);
+    }
+    let people_rows: Vec<(i64, String, String)> = sqlx::query_as(
+        "SELECT dp.document_id, p.name, dp.role FROM document_people dp JOIN people p ON p.id = dp.person_id ORDER BY dp.document_id, p.name",
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut people_by_doc: HashMap<i64, Vec<PersonInput>> = HashMap::new();
+    for (document_id, name, role) in people_rows {
+        people_by_doc
+            .entry(document_id)
+            .or_default()
+            .push(PersonInput { name, role });
+    }
+    let tag_rows: Vec<(i64, String)> = sqlx::query_as(
+        "SELECT dt.document_id, t.name FROM document_tags dt JOIN tags t ON t.id = dt.tag_id ORDER BY dt.document_id, t.name",
+    )
+    .fetch_all(pool)
+    .await?;
+    let mut tags_by_doc: HashMap<i64, Vec<String>> = HashMap::new();
+    for (document_id, name) in tag_rows {
+        tags_by_doc.entry(document_id).or_default().push(name);
+    }
     for document in &mut documents {
-        document.people = sqlx::query_as("SELECT p.name, dp.role FROM document_people dp JOIN people p ON p.id = dp.person_id WHERE dp.document_id = ? ORDER BY p.name")
-            .bind(document.id).fetch_all(pool).await?;
-        document.tags = sqlx::query_scalar("SELECT t.name FROM document_tags dt JOIN tags t ON t.id = dt.tag_id WHERE dt.document_id = ? ORDER BY t.name")
-            .bind(document.id).fetch_all(pool).await?;
+        document.people = people_by_doc.remove(&document.id).unwrap_or_default();
+        document.tags = tags_by_doc.remove(&document.id).unwrap_or_default();
     }
     Ok(documents)
 }
@@ -253,9 +431,18 @@ fn sanitize_report_filename(filename: &str) -> String {
 pub(crate) async fn save_report_pdf(
     app: tauri::AppHandle,
     pool: State<'_, SqlitePool>,
-    data: Vec<u8>,
-    filename: String,
+    request: tauri::ipc::Request<'_>,
 ) -> Result<String, String> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err("report.save_failed".into());
+    };
+    let data = bytes.clone();
+    let filename = request
+        .headers()
+        .get("x-filename")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("certdex-report.pdf")
+        .to_string();
     let home = app.path().home_dir().map_err(|_| "app.directory_unavailable".to_string())?;
     let documents_dir = crate::profile::load_documents_dir(&pool, &home).await?;
     let reports_dir = documents_dir.join("reports");
@@ -311,17 +498,6 @@ pub(crate) async fn reveal_document(
             .map_err(|_| "document.reveal_failed".to_string())?;
     }
     Ok(())
-}
-
-#[tauri::command]
-pub(crate) async fn document_hash_exists(
-    pool: State<'_, SqlitePool>,
-    hash: String,
-    exclude_id: Option<i64>,
-) -> Result<bool, String> {
-    hash_exists(&pool, &hash, exclude_id)
-        .await
-        .map_err(|_| "database.error".to_string())
 }
 
 fn store_file(
@@ -977,13 +1153,21 @@ pub(crate) async fn update_document(
     app: tauri::AppHandle,
     pool: State<'_, SqlitePool>,
     embedding_worker: State<'_, crate::search::EmbeddingWorker>,
+    staged: State<'_, StagedDocuments>,
     id: i64,
     document: DocumentInput,
-    data: Option<Vec<u8>>,
+    staged_id: Option<String>,
 ) -> Result<(), String> {
     let home = app.path().home_dir().map_err(|_| "app.directory_unavailable".to_string())?;
     let documents_dir = crate::profile::load_documents_dir(&pool, &home).await?;
+    let data = match staged_id.as_deref() {
+        Some(sid) => Some(staged.read(sid)?),
+        None => None,
+    };
     update_document_record(&documents_dir, &pool, id, &document, data.as_deref()).await?;
+    if let Some(sid) = staged_id.as_deref() {
+        staged.remove(sid);
+    }
     embedding_worker.wake();
     Ok(())
 }
@@ -993,12 +1177,15 @@ pub(crate) async fn store_document(
     app: tauri::AppHandle,
     pool: State<'_, SqlitePool>,
     embedding_worker: State<'_, crate::search::EmbeddingWorker>,
-    data: Vec<u8>,
+    staged: State<'_, StagedDocuments>,
+    staged_id: String,
     document: DocumentInput,
 ) -> Result<String, String> {
     let home = app.path().home_dir().map_err(|_| "app.directory_unavailable".to_string())?;
     let documents_dir = crate::profile::load_documents_dir(&pool, &home).await?;
+    let data = staged.read(&staged_id)?;
     let path = register_document(&documents_dir, &pool, &data, &document).await?;
+    staged.remove(&staged_id);
     embedding_worker.wake();
     Ok(path.to_string_lossy().into_owned())
 }
@@ -1435,10 +1622,26 @@ mod tests {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
         assert_eq!(
+            sha256(&[b'a'; 55]),
+            "9f4390f8d30c2dd92ec9f095b65e2b9ae9b0a925a5258e241c9f1e910f734318"
+        );
+        assert_eq!(
+            sha256(&[b'a'; 56]),
+            "b35439a4ac6f0948b6d6f9e3c6af0f5f590ce20f1bde7090ef7970686ec6738a"
+        );
+        assert_eq!(
+            sha256(&[b'a'; 63]),
+            "7d3e74a05d7db15bce4ad9ec0658ea98e3f06eeecf16b4c6fff2da457ddc2f34"
+        );
+        assert_eq!(
+            sha256(&[b'a'; 64]),
+            "ffe054fe7ae0cb6dc65c3af9b61d5209f439851db43d0ba5997337df154668eb"
+        );
+        assert_eq!(
             sha256(&vec![b'a'; 1_000_000]),
             "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
         );
-        assert!(hash_document(b"not a pdf".to_vec()).is_err());
+        assert!(document_extension(b"not a pdf").is_err());
     }
 
     #[test]
@@ -1565,8 +1768,8 @@ mod tests {
             crate::database::create_tables(&pool).await.unwrap();
             let png = encoded_image(image::ImageFormat::Png);
             let jpg = encoded_image(image::ImageFormat::Jpeg);
-            assert_eq!(hash_document(png.clone()).unwrap(), sha256(&png));
-            assert_eq!(hash_document(jpg.clone()).unwrap(), sha256(&jpg));
+            assert_eq!(document_extension(&png).unwrap(), "png");
+            assert_eq!(document_extension(&jpg).unwrap(), "jpg");
 
             let mut input = document_input();
             input.original_filename = "certificate.png".into();
@@ -1598,9 +1801,88 @@ mod tests {
             assert!(!relocated.exists());
 
             let gif = encoded_image(image::ImageFormat::Gif);
-            assert!(hash_document(gif.clone()).is_err());
+            assert!(document_extension(&gif).is_err());
             assert!(register_document(&root, &pool, &gif, &input).await.is_err());
             assert!(register_document(&root, &pool, &jpg[..8], &input).await.is_err());
+            fs::remove_dir_all(root).unwrap();
+        });
+    }
+
+    #[test]
+    fn prepares_stages_deduplicates_and_cleans_up_documents() {
+        tauri::async_runtime::block_on(async {
+            let root = test_root("document-staging");
+            let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+            crate::database::create_tables(&pool).await.unwrap();
+            let staged = StagedDocuments::default();
+
+            let prepared = prepare_document_bytes(&pool, &staged, REPLACEMENT_PDF.to_vec(), None)
+                .await
+                .unwrap();
+            assert!(!prepared.duplicate);
+            assert_eq!(prepared.hash, sha256(REPLACEMENT_PDF));
+            let first_id = prepared.staged_id.unwrap();
+            let reading = prepared.reading.unwrap();
+            assert!(reading.text.contains("This PDF has enough searchable text."));
+            assert_eq!(staged.read(&first_id).unwrap(), REPLACEMENT_PDF);
+
+            let first_dir = {
+                let guard = staged.0.lock().unwrap();
+                guard.as_ref().unwrap().dir.clone()
+            };
+            assert!(first_dir.exists());
+
+            let next = prepare_document_bytes(&pool, &staged, ORIGINAL_PDF.to_vec(), None)
+                .await
+                .unwrap();
+            let second_id = next.staged_id.unwrap();
+            assert!(!first_dir.exists());
+            assert!(staged.read(&first_id).is_err());
+            assert_eq!(staged.read(&second_id).unwrap(), ORIGINAL_PDF);
+            let second_dir = {
+                let guard = staged.0.lock().unwrap();
+                guard.as_ref().unwrap().dir.clone()
+            };
+
+            assert!(
+                prepare_document_bytes(&pool, &staged, b"%PDF-1.4\ncorrupt\n%%EOF".to_vec(), None)
+                    .await
+                    .is_err()
+            );
+            assert!(!second_dir.exists());
+            assert!(staged.read(&second_id).is_err());
+
+            let ready = prepare_document_bytes(&pool, &staged, ORIGINAL_PDF.to_vec(), None)
+                .await
+                .unwrap();
+            let ready_id = ready.staged_id.unwrap();
+            let ready_dir = {
+                let guard = staged.0.lock().unwrap();
+                guard.as_ref().unwrap().dir.clone()
+            };
+            let data = staged.read(&ready_id).unwrap();
+            register_document(&root, &pool, &data, &document_input())
+                .await
+                .unwrap();
+            let doc_id = load_documents(&pool).await.unwrap()[0].id;
+            assert!(ready_dir.exists());
+            staged.remove(&ready_id);
+            assert!(!ready_dir.exists());
+
+            let duplicate = prepare_document_bytes(&pool, &staged, ORIGINAL_PDF.to_vec(), None)
+                .await
+                .unwrap();
+            assert!(duplicate.duplicate);
+            assert!(duplicate.staged_id.is_none());
+            assert!(duplicate.reading.is_none());
+
+            let same_doc_replace =
+                prepare_document_bytes(&pool, &staged, ORIGINAL_PDF.to_vec(), Some(doc_id))
+                    .await
+                    .unwrap();
+            assert!(!same_doc_replace.duplicate);
+            let replace_id = same_doc_replace.staged_id.unwrap();
+            staged.remove(&replace_id);
             fs::remove_dir_all(root).unwrap();
         });
     }
@@ -1895,7 +2177,7 @@ mod tests {
             crate::search::save_document_embedding(
                 &mut pool.acquire().await.unwrap(),
                 id,
-                "nomic-embed-text",
+                &crate::ollama::embedding_model(),
                 &[0.5, 0.5],
             )
             .await
@@ -1968,7 +2250,7 @@ mod tests {
             crate::search::save_document_embedding(
                 &mut pool.acquire().await.unwrap(),
                 id,
-                crate::ollama::embedding_model(),
+                &crate::ollama::embedding_model(),
                 &[0.5, 0.5],
             )
             .await

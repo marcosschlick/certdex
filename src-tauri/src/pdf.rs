@@ -6,10 +6,15 @@ use std::{
     io::Cursor,
     path::{Path, PathBuf},
     process::Command,
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        Mutex,
+        atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
+    },
 };
 
 const MIN_TEXT_CHARS: usize = 80;
+const OCR_DPI: &str = "200";
+const MAX_OCR_WORKERS: usize = 4;
 
 #[derive(serde::Serialize)]
 pub struct ExtractedText {
@@ -103,7 +108,7 @@ fn extract_ocr(path: &Path) -> Result<String, String> {
     }
 }
 
-fn create_temp_directory() -> Result<PathBuf, String> {
+pub(crate) fn create_temp_directory() -> Result<PathBuf, String> {
     static NEXT_DIRECTORY: AtomicU64 = AtomicU64::new(0);
     loop {
         let candidate = std::env::temp_dir().join(format!(
@@ -129,6 +134,7 @@ fn create_temp_directory() -> Result<PathBuf, String> {
     }
 }
 
+#[cfg(test)]
 fn read_pdf(data: &[u8]) -> Result<ExtractedText, String> {
     with_pdf_file(data, extract_text_with_quality)
 }
@@ -172,7 +178,7 @@ pub(crate) async fn validate_document_file(data: &[u8]) -> Result<(), String> {
         .map_err(|_| "document.invalid_image".to_string())?
 }
 
-fn decode_supported_image(data: &[u8]) -> Result<DynamicImage, String> {
+fn inspect_supported_image(data: &[u8]) -> Result<(ImageFormat, Orientation, DynamicImage), String> {
     let format =
         image::guess_format(data).map_err(|_| "document.unsupported_file_type".to_string())?;
     if !matches!(format, ImageFormat::Png | ImageFormat::Jpeg) {
@@ -182,44 +188,78 @@ fn decode_supported_image(data: &[u8]) -> Result<DynamicImage, String> {
         .into_decoder()
         .map_err(|_| "document.invalid_image".to_string())?;
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
-    let mut image =
+    let image =
         DynamicImage::from_decoder(decoder).map_err(|_| "document.invalid_image".to_string())?;
+    Ok((format, orientation, image))
+}
+
+fn decode_supported_image(data: &[u8]) -> Result<DynamicImage, String> {
+    let (_, orientation, mut image) = inspect_supported_image(data)?;
     image.apply_orientation(orientation);
     Ok(image)
 }
 
-fn read_image(data: &[u8], tesseract: &Path) -> Result<ExtractedText, String> {
-    let image = decode_supported_image(data)?;
-    let directory = create_temp_directory()?;
-    let path = directory.join("input.png");
-    let ocr_result = image
-        .save_with_format(&path, ImageFormat::Png)
-        .map_err(|_| "document.ocr_prepare_failed".to_string())
-        .and_then(|()| run_tesseract_ocr(&path, tesseract));
-    if fs::remove_dir_all(&directory).is_err() {
-        return Err(ocr_result
-            .err()
-            .unwrap_or_else(|| "document.temp_dir_failed".into()));
-    }
+fn read_image_file(
+    existing_path: Option<&Path>,
+    data: &[u8],
+    tesseract: &Path,
+) -> Result<ExtractedText, String> {
+    let (format, orientation, mut image) = inspect_supported_image(data)?;
+    let ocr_result = if orientation == Orientation::NoTransforms {
+        drop(image);
+        if let Some(path) = existing_path {
+            run_tesseract_ocr(path, tesseract, false)
+        } else {
+            let extension = match format {
+                ImageFormat::Png => "png",
+                ImageFormat::Jpeg => "jpg",
+                _ => return Err("document.unsupported_file_type".into()),
+            };
+            let directory = create_temp_directory()?;
+            let path = directory.join(format!("input.{extension}"));
+            let result = fs::write(&path, data)
+                .map_err(|_| "document.ocr_prepare_failed".to_string())
+                .and_then(|()| run_tesseract_ocr(&path, tesseract, false));
+            if fs::remove_dir_all(&directory).is_err() {
+                return Err(result
+                    .err()
+                    .unwrap_or_else(|| "document.temp_dir_failed".into()));
+            }
+            result
+        }
+    } else {
+        image.apply_orientation(orientation);
+        let directory = create_temp_directory()?;
+        let path = directory.join("input.png");
+        let saved = image
+            .save_with_format(&path, ImageFormat::Png)
+            .map_err(|_| "document.ocr_prepare_failed".to_string());
+        drop(image);
+        let result = saved.and_then(|()| run_tesseract_ocr(&path, tesseract, false));
+        if fs::remove_dir_all(&directory).is_err() {
+            return Err(result
+                .err()
+                .unwrap_or_else(|| "document.temp_dir_failed".into()));
+        }
+        result
+    };
     Ok(match ocr_result {
         Ok(text) => build_extracted_text(text, "ocr", true, Vec::new()),
         Err(_) => build_extracted_text(String::new(), "ocr", false, vec!["ocr_failed".into()]),
     })
 }
 
-fn read_document(data: &[u8]) -> Result<ExtractedText, String> {
-    if data.starts_with(b"%PDF-") {
-        read_pdf(data)
-    } else {
-        read_image(data, Path::new("tesseract"))
-    }
+#[cfg(test)]
+fn read_image(data: &[u8], tesseract: &Path) -> Result<ExtractedText, String> {
+    read_image_file(None, data, tesseract)
 }
 
-#[tauri::command]
-pub(crate) async fn read_selected_document(data: Vec<u8>) -> Result<ExtractedText, String> {
-    tauri::async_runtime::spawn_blocking(move || read_document(&data))
-        .await
-        .map_err(|_| "document.read_failed".to_string())?
+pub(crate) fn read_document_file(path: &Path, data: &[u8]) -> Result<ExtractedText, String> {
+    if data.starts_with(b"%PDF-") {
+        extract_text_with_quality(path)
+    } else {
+        read_image_file(Some(path), data, Path::new("tesseract"))
+    }
 }
 
 fn run_ocr(
@@ -230,8 +270,9 @@ fn run_ocr(
 ) -> Result<String, String> {
     let output = Command::new(renderer)
         .arg("-png")
+        .arg("-gray")
         .arg("-r")
-        .arg("300")
+        .arg(OCR_DPI)
         .arg(path)
         .arg(directory.join("page"))
         .output()
@@ -258,25 +299,78 @@ fn run_ocr(
     if pages.is_empty() {
         return Err("document.pdf_render_failed".into());
     }
-    let mut text = String::new();
-    for (_, page) in pages {
-        let page_text = run_tesseract_ocr(&page, tesseract)?;
-        if !text.is_empty() {
-            text.push('\n');
-        }
-        text.push_str(&page_text);
+    if pages.len() == 1 {
+        return run_tesseract_ocr(&pages[0].1, tesseract, false);
     }
-    Ok(text)
+    let worker_count = pages
+        .len()
+        .min(
+            std::thread::available_parallelism()
+                .map(usize::from)
+                .unwrap_or(2),
+        )
+        .min(MAX_OCR_WORKERS);
+    let next = AtomicUsize::new(0);
+    let failed = AtomicBool::new(false);
+    let outputs: Mutex<Vec<Option<String>>> = Mutex::new(vec![None; pages.len()]);
+    let first_error: Mutex<Option<String>> = Mutex::new(None);
+    std::thread::scope(|scope| {
+        for _ in 0..worker_count {
+            scope.spawn(|| {
+                while !failed.load(Ordering::Relaxed) {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let Some((_, page)) = pages.get(index) else {
+                        break;
+                    };
+                    match run_tesseract_ocr(page, tesseract, true) {
+                        Ok(page_text) => {
+                            if let Ok(mut guard) = outputs.lock() {
+                                guard[index] = Some(page_text);
+                            }
+                        }
+                        Err(error) => {
+                            failed.store(true, Ordering::Relaxed);
+                            if let Ok(mut guard) = first_error.lock()
+                                && guard.is_none()
+                            {
+                                *guard = Some(error);
+                            }
+                            break;
+                        }
+                    }
+                }
+            });
+        }
+    });
+    if let Some(error) = first_error.into_inner().ok().flatten() {
+        return Err(error);
+    }
+    Ok(outputs
+        .into_inner()
+        .map_err(|_| "document.ocr_failed".to_string())?
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("\n"))
 }
 
-fn run_tesseract_ocr(image: &Path, tesseract: &Path) -> Result<String, String> {
-    let output = Command::new(tesseract)
+fn run_tesseract_ocr(
+    image: &Path,
+    tesseract: &Path,
+    single_thread: bool,
+) -> Result<String, String> {
+    let mut command = Command::new(tesseract);
+    command
         .arg(image)
         .arg("stdout")
         .arg("-l")
         .arg("por+eng+spa")
         .arg("--psm")
-        .arg("1")
+        .arg("1");
+    if single_thread {
+        command.env("OMP_THREAD_LIMIT", "1");
+    }
+    let output = command
         .output()
         .map_err(|_| "document.ocr_failed".to_string())?;
     if !output.status.success() {
@@ -534,10 +628,10 @@ mod tests {
         let tesseract = root.join("tesseract");
         fs::write(
             &renderer,
-            "#!/bin/sh\n[ \"$2\" = -r ] && [ \"$3\" = 300 ] || exit 1\ntouch \"$5-10.png\" \"$5-2.png\" \"$5-1.png\"\n",
+            "#!/bin/sh\n[ \"$1\" = -png ] && [ \"$2\" = -gray ] && [ \"$3\" = -r ] && [ \"$4\" = 200 ] || exit 1\ntouch \"$6-10.png\" \"$6-2.png\" \"$6-1.png\"\n",
         )
         .unwrap();
-        fs::write(&tesseract, "#!/bin/sh\n[ \"$2\" = stdout ] && [ \"$3\" = -l ] && [ \"$4\" = por+eng+spa ] && [ \"$5\" = --psm ] && [ \"$6\" = 1 ] || exit 1\nprintf '%s' \"${1##*/}\"\n").unwrap();
+        fs::write(&tesseract, "#!/bin/sh\n[ \"$2\" = stdout ] && [ \"$3\" = -l ] && [ \"$4\" = por+eng+spa ] && [ \"$5\" = --psm ] && [ \"$6\" = 1 ] && [ \"$OMP_THREAD_LIMIT\" = 1 ] || exit 1\nprintf '%s' \"${1##*/}\"\n").unwrap();
         for program in [&renderer, &tesseract] {
             fs::set_permissions(program, fs::Permissions::from_mode(0o700)).unwrap();
         }
@@ -644,6 +738,58 @@ mod tests {
         assert!(failed.text.is_empty());
         assert!(failed.regex_analysis.is_none());
         assert_eq!(failed.warnings, vec!["ocr_failed"]);
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn avoids_png_reencoding_for_normal_orientation_images_and_rotates_exif_images() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = create_temp_directory().unwrap();
+        let tesseract = root.join("tesseract");
+        let captured_ext = root.join("ext.txt");
+        let captured_bytes = root.join("bytes.bin");
+        let captured_path = root.join("path.txt");
+        fs::write(
+            &tesseract,
+            format!(
+                "#!/bin/sh\nprintf '%s' \"${{1##*.}}\" > \"{}\"\nprintf '%s' \"$1\" > \"{}\"\ncp \"$1\" \"{}\"\nprintf 'Recognized text'\n",
+                captured_ext.display(),
+                captured_path.display(),
+                captured_bytes.display(),
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&tesseract, fs::Permissions::from_mode(0o700)).unwrap();
+
+        let mut normal_jpeg = Vec::new();
+        DynamicImage::new_rgb8(4, 2)
+            .write_to(&mut Cursor::new(&mut normal_jpeg), ImageFormat::Jpeg)
+            .unwrap();
+        let extracted = read_image_file(None, &normal_jpeg, &tesseract).unwrap();
+        assert!(extracted.used_ocr);
+        assert_eq!(fs::read_to_string(&captured_ext).unwrap(), "jpg");
+        assert_eq!(fs::read(&captured_bytes).unwrap(), normal_jpeg);
+
+        let existing_jpg = root.join("staged.jpg");
+        fs::write(&existing_jpg, &normal_jpeg).unwrap();
+        read_image_file(Some(&existing_jpg), &normal_jpeg, &tesseract).unwrap();
+        assert_eq!(
+            fs::read_to_string(&captured_path).unwrap(),
+            existing_jpg.to_string_lossy()
+        );
+
+        let oriented_jpeg = jpeg_with_exif_orientation(4, 2, 6);
+        let oriented_path = root.join("oriented.jpg");
+        fs::write(&oriented_path, &oriented_jpeg).unwrap();
+        read_image_file(Some(&oriented_path), &oriented_jpeg, &tesseract).unwrap();
+        assert_eq!(fs::read_to_string(&captured_ext).unwrap(), "png");
+        assert_ne!(
+            fs::read_to_string(&captured_path).unwrap(),
+            oriented_path.to_string_lossy()
+        );
+        assert_eq!(&fs::read(&captured_bytes).unwrap()[..4], b"\x89PNG");
 
         fs::remove_dir_all(root).unwrap();
     }
