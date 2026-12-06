@@ -41,26 +41,52 @@ test("normalizes legacy or partial CV fields to form state and back to trimmed p
   const form = toProfileCvForm({
     headline: "Researcher",
     education: [{ degree: "Ph.D.", institution: "IFSul", location: "", period: "2024", details: "" }],
-    experience: [{ role: "PI", organization: "Lab", period: "2025", highlights: ["Line A", "Line B"] }],
+    experience: [{ role: "PI", organization: "Lab", period: "2024 - Atual", highlights: ["Line A", "Line B"] }],
     skills: [{ category: "Core", items: ["Rust", "LaTeX"] }],
-    languages: [{ language: "English", proficiency: "Fluent" }],
+    languages: [{ language: "English", proficiency: "Fluent" }, { language: "Portuguese", proficiency: "Native" }],
   });
 
   assert.equal(form.google_scholar, "");
   assert.equal(form.additional_info, "");
+  assert.equal(form.education[0].start_date, "2024");
+  assert.equal(form.education[0].period, "");
+  assert.equal(form.experience[0].start_date, "2024");
+  assert.equal(form.experience[0].is_current, true);
   assert.equal(form.experience[0].highlightsText, "Line A\nLine B");
   assert.equal(form.skills[0].itemsText, "Rust, LaTeX");
+  assert.equal(form.languages[0].language, "en");
+  assert.equal(form.languages[0].proficiency, "Fluent");
+  assert.equal(form.languages[1].language, "pt");
+  assert.equal(form.languages[1].is_native, true);
 
   const payload = toProfileCvPayload({
     headline: "Lead Engineer",
     google_scholar: "https://scholar.example.com/id",
     additional_info: "Reviewer",
     education: [
-      { degree: " B.S. ", institution: " IFSul ", location: " Pelotas ", period: " 2020 ", details: " " },
+      {
+        degree_level: "bachelor",
+        degree: " Systems Analysis ",
+        institution: " IFSul ",
+        location: " Pelotas ",
+        start_date: " 2020-03 ",
+        end_date: " 2024-12 ",
+        is_current: true,
+        period: " legacy ",
+        details: " ",
+      },
       emptyEducationEntry(),
     ],
     experience: [
-      { role: " ", organization: " ", period: " ", highlightsText: " Delivered feature \r\n " },
+      {
+        role: " ",
+        organization: " ",
+        start_date: "",
+        end_date: "",
+        is_current: false,
+        period: " ",
+        highlightsText: " Delivered feature \r\n ",
+      },
       emptyExperienceEntry(),
     ],
     skills: [
@@ -68,8 +94,27 @@ test("normalizes legacy or partial CV fields to form state and back to trimmed p
       emptySkillGroup(),
     ],
     languages: [
-      { language: " Spanish ", proficiency: " Native " },
-      emptyLanguageEntry(),
+      {
+        language: " es ",
+        custom_language: " Ignored ",
+        is_native: true,
+        comprehension: "well",
+        speaking: "well",
+        reading: "well",
+        writing: "well",
+        proficiency: " Native ",
+      },
+      {
+        language: "other",
+        custom_language: " Guarani ",
+        is_native: false,
+        comprehension: "well",
+        speaking: "fair",
+        reading: "well",
+        writing: "poor",
+        proficiency: "",
+      },
+      { ...emptyLanguageEntry(), language: "other" },
     ],
   });
 
@@ -77,10 +122,49 @@ test("normalizes legacy or partial CV fields to form state and back to trimmed p
     headline: "Lead Engineer",
     google_scholar: "https://scholar.example.com/id",
     additional_info: "Reviewer",
-    education: [{ degree: "B.S.", institution: "IFSul", location: "Pelotas", period: "2020", details: "" }],
-    experience: [{ role: "", organization: "", period: "", highlights: ["Delivered feature"] }],
+    education: [{
+      degree_level: "bachelor",
+      degree: "Systems Analysis",
+      institution: "IFSul",
+      location: "Pelotas",
+      start_date: "2020-03",
+      end_date: "",
+      is_current: true,
+      period: "",
+      details: "",
+    }],
+    experience: [{
+      role: "",
+      organization: "",
+      start_date: "",
+      end_date: "",
+      is_current: false,
+      period: "",
+      highlights: ["Delivered feature"],
+    }],
     skills: [{ category: "Tools", items: ["Git", "Docker"] }],
-    languages: [{ language: "Spanish", proficiency: "Native" }],
+    languages: [
+      {
+        language: "es",
+        custom_language: "",
+        is_native: true,
+        comprehension: "",
+        speaking: "",
+        reading: "",
+        writing: "",
+        proficiency: "",
+      },
+      {
+        language: "other",
+        custom_language: "Guarani",
+        is_native: false,
+        comprehension: "well",
+        speaking: "fair",
+        reading: "well",
+        writing: "poor",
+        proficiency: "",
+      },
+    ],
   });
 });
 
@@ -121,44 +205,74 @@ test("ProfileCvSections renders localized labels and adds, edits, and removes en
   );
 
   const buttonByText = (text) => view.find((node) => node.type === "button" && node.props.children === text);
-  const inputByLabel = (label) => view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === label).props.children[1];
+  const controlByLabel = (label) => view.find((node) => node.type === "label" && node.props.children?.[0]?.props?.children === label).props.children[1];
+  const selectByAria = (label) => view.find((node) => node.type === "select" && node.props["aria-label"] === label);
+  const checkboxByText = (text) => view.find((node) => node.type === "label" && node.props.className === "cv-checkbox" && node.props.children?.[1]?.props?.children === text).props.children[0];
 
   buttonByText("Add education").props.onClick();
   assert.equal(current.education.length, 1);
-  inputByLabel("Degree").props.onChange({ target: { value: "B.S. in CS" } });
-  inputByLabel("Institution").props.onChange({ target: { value: "IFSul" } });
-  inputByLabel("Location").props.onChange({ target: { value: "Pelotas" } });
-  inputByLabel("Period").props.onChange({ target: { value: "2021 - 2025" } });
-  inputByLabel("Thesis, advisor, or details").props.onChange({ target: { value: "Advisor: Prof. Ada" } });
+  controlByLabel("Degree level").props.onChange({ target: { value: "technologist" } });
+  controlByLabel("Course / Field").props.onChange({ target: { value: "Systems Analysis" } });
+  controlByLabel("Institution").props.onChange({ target: { value: "IFSul" } });
+  controlByLabel("Location").props.onChange({ target: { value: "Pelotas" } });
+  selectByAria("Start date — Year").props.onChange({ target: { value: "2021" } });
+  selectByAria("Start date — Month").props.onChange({ target: { value: "03" } });
+  selectByAria("End date — Year").props.onChange({ target: { value: "2025" } });
+  checkboxByText("In progress").props.onChange({ target: { checked: true } });
+  assert.equal(selectByAria("End date — Year").props.disabled, true);
+  controlByLabel("Thesis, advisor, or details").props.onChange({ target: { value: "Advisor: Prof. Ada" } });
   assert.deepEqual(JSON.parse(JSON.stringify(current.education[0])), {
-    degree: "B.S. in CS",
+    degree_level: "technologist",
+    degree: "Systems Analysis",
     institution: "IFSul",
     location: "Pelotas",
-    period: "2021 - 2025",
+    start_date: "2021-03",
+    end_date: "",
+    is_current: true,
+    period: "",
     details: "Advisor: Prof. Ada",
   });
 
   buttonByText("Add experience").props.onClick();
   assert.equal(current.experience.length, 1);
-  inputByLabel("Role").props.onChange({ target: { value: "Researcher" } });
-  inputByLabel("Organization").props.onChange({ target: { value: "Certdex Lab" } });
-  inputByLabel("Highlights (one per line)").props.onChange({ target: { value: "Built search\nWrote tests" } });
+  controlByLabel("Role").props.onChange({ target: { value: "Researcher" } });
+  controlByLabel("Organization").props.onChange({ target: { value: "Certdex Lab" } });
+  checkboxByText("I currently work here").props.onChange({ target: { checked: true } });
+  controlByLabel("Highlights (one per line)").props.onChange({ target: { value: "Built search\nWrote tests" } });
   assert.equal(current.experience[0].role, "Researcher");
+  assert.equal(current.experience[0].is_current, true);
   assert.equal(current.experience[0].highlightsText, "Built search\nWrote tests");
 
   buttonByText("Add skill group").props.onClick();
   assert.equal(current.skills.length, 1);
-  inputByLabel("Category").props.onChange({ target: { value: "Backend" } });
-  inputByLabel("Skills (separated by commas)").props.onChange({ target: { value: "Rust, SQLite" } });
+  controlByLabel("Category").props.onChange({ target: { value: "Backend" } });
+  controlByLabel("Skills (separated by commas)").props.onChange({ target: { value: "Rust, SQLite" } });
   assert.deepEqual(JSON.parse(JSON.stringify(current.skills[0])), { category: "Backend", itemsText: "Rust, SQLite" });
 
   buttonByText("Add language").props.onClick();
   assert.equal(current.languages.length, 1);
-  inputByLabel("Language").props.onChange({ target: { value: "Portuguese" } });
-  inputByLabel("Proficiency").props.onChange({ target: { value: "Native" } });
-  assert.deepEqual(JSON.parse(JSON.stringify(current.languages[0])), { language: "Portuguese", proficiency: "Native" });
+  controlByLabel("Language").props.onChange({ target: { value: "other" } });
+  controlByLabel("Other language").props.onChange({ target: { value: "Guarani" } });
+  controlByLabel("Comprehension").props.onChange({ target: { value: "well" } });
+  controlByLabel("Speaking").props.onChange({ target: { value: "fair" } });
+  controlByLabel("Reading").props.onChange({ target: { value: "well" } });
+  controlByLabel("Writing").props.onChange({ target: { value: "poor" } });
+  assert.deepEqual(JSON.parse(JSON.stringify(current.languages[0])), {
+    language: "other",
+    custom_language: "Guarani",
+    is_native: false,
+    comprehension: "well",
+    speaking: "fair",
+    reading: "well",
+    writing: "poor",
+    proficiency: "",
+  });
 
-  assert.equal(view.find((node) => node.type === "select"), undefined);
+  checkboxByText("Native language").props.onChange({ target: { checked: true } });
+  assert.equal(controlByLabel("Comprehension").props.disabled, true);
+  assert.equal(current.languages[0].is_native, true);
+  assert.equal(current.languages[0].comprehension, "");
+
   assert.equal(view.find((node) => (node.type === "input" || node.type === "textarea") && node.props.required), undefined);
 
   for (let i = 0; i < 4; i++) {

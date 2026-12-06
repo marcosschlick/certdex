@@ -82,18 +82,55 @@ test("edits resume fields and CV lists, normalizes payload, and preserves profil
   const cvSections = () => view.find((node) => node.type?.name === "ProfileCvSections");
   cvSections().props.onChange({
     education: [
-      { degree: " B.S. in Systems Analysis ", institution: " IFSul ", location: "Pelotas", period: "2022 - 2026", details: "" },
-      { degree: "  ", institution: "", location: "", period: "", details: "" },
+      {
+        degree_level: "bachelor",
+        degree: " Systems Analysis ",
+        institution: " IFSul ",
+        location: "Pelotas",
+        start_date: "2022-03",
+        end_date: "2026-12",
+        is_current: false,
+        period: "",
+        details: "",
+      },
+      {
+        degree_level: "",
+        degree: "  ",
+        institution: "",
+        location: "",
+        start_date: "",
+        end_date: "",
+        is_current: false,
+        period: "",
+        details: "",
+      },
     ],
     experience: [
-      { role: " Researcher ", organization: "IFSul Lab", period: "2024 - 2026", highlightsText: " Built PDF pipeline \n\n Integrated local LLM " },
+      {
+        role: " Researcher ",
+        organization: "IFSul Lab",
+        start_date: "2024-02",
+        end_date: "",
+        is_current: true,
+        period: "",
+        highlightsText: " Built PDF pipeline \n\n Integrated local LLM ",
+      },
     ],
     skills: [
       { category: " Languages ", itemsText: " Rust , TypeScript , " },
       { category: "", itemsText: "   " },
     ],
     languages: [
-      { language: " Portuguese ", proficiency: " Native " },
+      {
+        language: "pt",
+        custom_language: "",
+        is_native: true,
+        comprehension: "",
+        speaking: "",
+        reading: "",
+        writing: "",
+        proficiency: "",
+      },
     ],
   });
 
@@ -116,16 +153,43 @@ test("edits resume fields and CV lists, normalizes payload, and preserves profil
     academic_summary: "Researches document indexing.",
     additional_info: "Open source contributor",
     education: [
-      { degree: "B.S. in Systems Analysis", institution: "IFSul", location: "Pelotas", period: "2022 - 2026", details: "" },
+      {
+        degree_level: "bachelor",
+        degree: "Systems Analysis",
+        institution: "IFSul",
+        location: "Pelotas",
+        start_date: "2022-03",
+        end_date: "2026-12",
+        is_current: false,
+        period: "",
+        details: "",
+      },
     ],
     experience: [
-      { role: "Researcher", organization: "IFSul Lab", period: "2024 - 2026", highlights: ["Built PDF pipeline", "Integrated local LLM"] },
+      {
+        role: "Researcher",
+        organization: "IFSul Lab",
+        start_date: "2024-02",
+        end_date: "",
+        is_current: true,
+        period: "",
+        highlights: ["Built PDF pipeline", "Integrated local LLM"],
+      },
     ],
     skills: [
       { category: "Languages", items: ["Rust", "TypeScript"] },
     ],
     languages: [
-      { language: "Portuguese", proficiency: "Native" },
+      {
+        language: "pt",
+        custom_language: "",
+        is_native: true,
+        comprehension: "",
+        speaking: "",
+        reading: "",
+        writing: "",
+        proficiency: "",
+      },
     ],
     cv_translations: {
       en: {
@@ -134,16 +198,43 @@ test("edits resume fields and CV lists, normalizes payload, and preserves profil
         academic_summary: "Researches document indexing.",
         additional_info: "Open source contributor",
         education: [
-          { degree: "B.S. in Systems Analysis", institution: "IFSul", location: "Pelotas", period: "2022 - 2026", details: "" },
+          {
+            degree_level: "bachelor",
+            degree: "Systems Analysis",
+            institution: "IFSul",
+            location: "Pelotas",
+            start_date: "2022-03",
+            end_date: "2026-12",
+            is_current: false,
+            period: "",
+            details: "",
+          },
         ],
         experience: [
-          { role: "Researcher", organization: "IFSul Lab", period: "2024 - 2026", highlights: ["Built PDF pipeline", "Integrated local LLM"] },
+          {
+            role: "Researcher",
+            organization: "IFSul Lab",
+            start_date: "2024-02",
+            end_date: "",
+            is_current: true,
+            period: "",
+            highlights: ["Built PDF pipeline", "Integrated local LLM"],
+          },
         ],
         skills: [
           { category: "Languages", items: ["Rust", "TypeScript"] },
         ],
         languages: [
-          { language: "Portuguese", proficiency: "Native" },
+          {
+            language: "pt",
+            custom_language: "",
+            is_native: true,
+            comprehension: "",
+            speaking: "",
+            reading: "",
+            writing: "",
+            proficiency: "",
+          },
         ],
       },
       "pt-BR": {

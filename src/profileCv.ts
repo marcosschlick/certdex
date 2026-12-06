@@ -3,10 +3,51 @@ import type { Residence } from "./profileLocation";
 
 export const cvContentLocales: readonly Locale[] = ["pt-BR", "en", "es-UY"];
 
+export const degreeLevelCodes = [
+  "high_school",
+  "technical",
+  "technologist",
+  "bachelor",
+  "licentiate",
+  "specialization",
+  "mba",
+  "masters",
+  "doctorate",
+  "postdoc",
+  "other",
+] as const;
+
+export type DegreeLevelCode = (typeof degreeLevelCodes)[number];
+
+export const languageCodes = [
+  "pt",
+  "en",
+  "es",
+  "fr",
+  "de",
+  "it",
+  "zh",
+  "ja",
+  "ko",
+  "ru",
+  "ar",
+  "other",
+] as const;
+
+export type LanguageCode = (typeof languageCodes)[number];
+
+export const languageProficiencyLevels = ["poor", "fair", "well", "fluent"] as const;
+
+export type LanguageProficiencyLevel = (typeof languageProficiencyLevels)[number];
+
 export type EducationEntry = {
+  degree_level: string;
   degree: string;
   institution: string;
   location: string;
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
   period: string;
   details: string;
 };
@@ -14,6 +55,9 @@ export type EducationEntry = {
 export type ExperienceEntry = {
   role: string;
   organization: string;
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
   period: string;
   highlights: string[];
 };
@@ -25,6 +69,12 @@ export type SkillGroup = {
 
 export type LanguageEntry = {
   language: string;
+  custom_language: string;
+  is_native: boolean;
+  comprehension: string;
+  speaking: string;
+  reading: string;
+  writing: string;
   proficiency: string;
 };
 
@@ -116,11 +166,29 @@ export function parseCommaList(value: string): string[] {
 }
 
 export function emptyEducationEntry(): EducationEntry {
-  return { degree: "", institution: "", location: "", period: "", details: "" };
+  return {
+    degree_level: "",
+    degree: "",
+    institution: "",
+    location: "",
+    start_date: "",
+    end_date: "",
+    is_current: false,
+    period: "",
+    details: "",
+  };
 }
 
 export function emptyExperienceEntry(): ExperienceFormEntry {
-  return { role: "", organization: "", period: "", highlightsText: "" };
+  return {
+    role: "",
+    organization: "",
+    start_date: "",
+    end_date: "",
+    is_current: false,
+    period: "",
+    highlightsText: "",
+  };
 }
 
 export function emptySkillGroup(): SkillFormGroup {
@@ -128,7 +196,16 @@ export function emptySkillGroup(): SkillFormGroup {
 }
 
 export function emptyLanguageEntry(): LanguageEntry {
-  return { language: "", proficiency: "" };
+  return {
+    language: "",
+    custom_language: "",
+    is_native: false,
+    comprehension: "",
+    speaking: "",
+    reading: "",
+    writing: "",
+    proficiency: "",
+  };
 }
 
 export function emptyCvContentForm(): CvContentForm {
@@ -144,12 +221,124 @@ export function emptyCvContentForm(): CvContentForm {
   };
 }
 
+function parseLegacyDateToken(raw: string): string {
+  const trimmed = raw.trim();
+  if (/^\d{4}$/.test(trimmed)) return trimmed;
+  const isoMonth = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(trimmed);
+  if (isoMonth) return `${isoMonth[1]}-${isoMonth[2]}`;
+  const slashMonth = /^(0[1-9]|1[0-2])\/(\d{4})$/.exec(trimmed);
+  if (slashMonth) return `${slashMonth[2]}-${slashMonth[1]}`;
+  return "";
+}
+
+function parseLegacyPeriod(raw?: string): {
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
+  period: string;
+} {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) {
+    return { start_date: "", end_date: "", is_current: false, period: "" };
+  }
+  const rangeMatch = /^(\S+)\s*[-–—]{1,2}\s*(\S+)$/.exec(trimmed);
+  if (rangeMatch) {
+    const start = parseLegacyDateToken(rangeMatch[1]);
+    if (start) {
+      const rightLower = rangeMatch[2].toLowerCase();
+      if (["atual", "present", "actual", "actualidad"].includes(rightLower)) {
+        return { start_date: start, end_date: "", is_current: true, period: "" };
+      }
+      const end = parseLegacyDateToken(rangeMatch[2]);
+      if (end) {
+        return { start_date: start, end_date: end, is_current: false, period: "" };
+      }
+    }
+  }
+  const single = parseLegacyDateToken(trimmed);
+  if (single) {
+    return { start_date: single, end_date: "", is_current: false, period: "" };
+  }
+  return { start_date: "", end_date: "", is_current: false, period: trimmed };
+}
+
+function normalizePeriodFields(entry: {
+  start_date?: string;
+  end_date?: string;
+  is_current?: boolean;
+  period?: string;
+}) {
+  const start = (entry.start_date ?? "").trim();
+  const isCurrent = Boolean(entry.is_current);
+  const end = isCurrent ? "" : (entry.end_date ?? "").trim();
+  if (start || end || isCurrent) {
+    return { start_date: start, end_date: end, is_current: isCurrent, period: "" };
+  }
+  return parseLegacyPeriod(entry.period);
+}
+
+const languageAliases: Record<string, LanguageCode> = {
+  pt: "pt",
+  portuguese: "pt",
+  "português": "pt",
+  portugues: "pt",
+  "portugués": "pt",
+  en: "en",
+  english: "en",
+  "inglês": "en",
+  ingles: "en",
+  "inglés": "en",
+  es: "es",
+  spanish: "es",
+  espanhol: "es",
+  "español": "es",
+  espanol: "es",
+  fr: "fr",
+  french: "fr",
+  "francês": "fr",
+  frances: "fr",
+  "francés": "fr",
+  de: "de",
+  german: "de",
+  "alemão": "de",
+  alemao: "de",
+  "alemán": "de",
+  aleman: "de",
+  it: "it",
+  italian: "it",
+  italiano: "it",
+  zh: "zh",
+  chinese: "zh",
+  mandarin: "zh",
+  mandarim: "zh",
+  "mandarín": "zh",
+  "chinês": "zh",
+  chino: "zh",
+  ja: "ja",
+  japanese: "ja",
+  "japonês": "ja",
+  japones: "ja",
+  "japonés": "ja",
+  ko: "ko",
+  korean: "ko",
+  coreano: "ko",
+  ru: "ru",
+  russian: "ru",
+  russo: "ru",
+  ruso: "ru",
+  ar: "ar",
+  arabic: "ar",
+  "árabe": "ar",
+  arabe: "ar",
+};
+
 function normalizeEducationEntries(entries?: Partial<EducationEntry>[]): EducationEntry[] {
   return (entries ?? []).map((entry) => ({
+    degree_level: entry.degree_level ?? "",
     degree: entry.degree ?? "",
     institution: entry.institution ?? "",
     location: entry.location ?? "",
-    period: entry.period ?? "",
+    ...normalizePeriodFields(entry),
     details: entry.details ?? "",
   }));
 }
@@ -158,7 +347,7 @@ function normalizeExperienceEntries(entries?: Partial<ExperienceEntry>[]): Exper
   return (entries ?? []).map((entry) => ({
     role: entry.role ?? "",
     organization: entry.organization ?? "",
-    period: entry.period ?? "",
+    ...normalizePeriodFields(entry),
     highlightsText: (entry.highlights ?? []).join("\n"),
   }));
 }
@@ -171,10 +360,34 @@ function normalizeSkillGroups(groups?: Partial<SkillGroup>[]): SkillFormGroup[] 
 }
 
 function normalizeLanguageEntries(entries?: Partial<LanguageEntry>[]): LanguageEntry[] {
-  return (entries ?? []).map((entry) => ({
-    language: entry.language ?? "",
-    proficiency: entry.proficiency ?? "",
-  }));
+  return (entries ?? []).map((entry) => {
+    const rawLanguage = (entry.language ?? "").trim();
+    const mapped = rawLanguage ? languageAliases[rawLanguage.toLowerCase()] : undefined;
+    const language = rawLanguage === "other"
+      ? "other"
+      : mapped ?? (rawLanguage ? "other" : "");
+    const customLanguage = language === "other"
+      ? ((entry.custom_language ?? "").trim() || (rawLanguage === "other" ? "" : rawLanguage))
+      : "";
+    const comprehension = entry.comprehension ?? "";
+    const speaking = entry.speaking ?? "";
+    const reading = entry.reading ?? "";
+    const writing = entry.writing ?? "";
+    const hasSkillLevels = Boolean(comprehension || speaking || reading || writing);
+    const legacyProficiency = (entry.proficiency ?? "").trim();
+    const legacyIsNative = !hasSkillLevels && ["native", "nativo", "nativa"].includes(legacyProficiency.toLowerCase());
+    const isNative = Boolean(entry.is_native) || legacyIsNative;
+    return {
+      language,
+      custom_language: customLanguage,
+      is_native: isNative,
+      comprehension: isNative ? "" : comprehension,
+      speaking: isNative ? "" : speaking,
+      reading: isNative ? "" : reading,
+      writing: isNative ? "" : writing,
+      proficiency: isNative || hasSkillLevels ? "" : legacyProficiency,
+    };
+  });
 }
 
 export function toCvContentForm(data?: Partial<CvContentPayload>): CvContentForm {
@@ -197,34 +410,99 @@ export function toCvContentPayload(form: CvContentForm): CvContentPayload {
     academic_summary: form.academic_summary,
     additional_info: form.additional_info,
     education: form.education
-      .map((entry) => ({
-        degree: entry.degree.trim(),
-        institution: entry.institution.trim(),
-        location: entry.location.trim(),
-        period: entry.period.trim(),
-        details: entry.details.trim(),
-      }))
-      .filter((entry) => Boolean(entry.degree || entry.institution || entry.location || entry.period || entry.details)),
+      .map((entry) => {
+        const startDate = (entry.start_date ?? "").trim();
+        const isCurrent = Boolean(entry.is_current);
+        const endDate = isCurrent ? "" : (entry.end_date ?? "").trim();
+        const legacyPeriod = (entry.period ?? "").trim();
+        const period = startDate || endDate || isCurrent ? "" : legacyPeriod;
+        return {
+          degree_level: (entry.degree_level ?? "").trim(),
+          degree: (entry.degree ?? "").trim(),
+          institution: (entry.institution ?? "").trim(),
+          location: (entry.location ?? "").trim(),
+          start_date: startDate,
+          end_date: endDate,
+          is_current: isCurrent,
+          period,
+          details: (entry.details ?? "").trim(),
+        };
+      })
+      .filter((entry) => Boolean(
+        entry.degree_level
+        || entry.degree
+        || entry.institution
+        || entry.location
+        || entry.start_date
+        || entry.end_date
+        || entry.is_current
+        || entry.period
+        || entry.details,
+      )),
     experience: form.experience
-      .map((entry) => ({
-        role: entry.role.trim(),
-        organization: entry.organization.trim(),
-        period: entry.period.trim(),
-        highlights: parseLineList(entry.highlightsText),
-      }))
-      .filter((entry) => Boolean(entry.role || entry.organization || entry.period || entry.highlights.length)),
+      .map((entry) => {
+        const startDate = (entry.start_date ?? "").trim();
+        const isCurrent = Boolean(entry.is_current);
+        const endDate = isCurrent ? "" : (entry.end_date ?? "").trim();
+        const legacyPeriod = (entry.period ?? "").trim();
+        const period = startDate || endDate || isCurrent ? "" : legacyPeriod;
+        return {
+          role: (entry.role ?? "").trim(),
+          organization: (entry.organization ?? "").trim(),
+          start_date: startDate,
+          end_date: endDate,
+          is_current: isCurrent,
+          period,
+          highlights: parseLineList(entry.highlightsText ?? ""),
+        };
+      })
+      .filter((entry) => Boolean(
+        entry.role
+        || entry.organization
+        || entry.start_date
+        || entry.end_date
+        || entry.is_current
+        || entry.period
+        || entry.highlights.length,
+      )),
     skills: form.skills
       .map((group) => ({
-        category: group.category.trim(),
-        items: parseCommaList(group.itemsText),
+        category: (group.category ?? "").trim(),
+        items: parseCommaList(group.itemsText ?? ""),
       }))
       .filter((group) => Boolean(group.category || group.items.length)),
     languages: form.languages
-      .map((entry) => ({
-        language: entry.language.trim(),
-        proficiency: entry.proficiency.trim(),
-      }))
-      .filter((entry) => Boolean(entry.language || entry.proficiency)),
+      .map((entry) => {
+        const language = (entry.language ?? "").trim();
+        const customLanguage = language === "other" ? (entry.custom_language ?? "").trim() : "";
+        const isNative = Boolean(entry.is_native);
+        const comprehension = isNative ? "" : (entry.comprehension ?? "").trim();
+        const speaking = isNative ? "" : (entry.speaking ?? "").trim();
+        const reading = isNative ? "" : (entry.reading ?? "").trim();
+        const writing = isNative ? "" : (entry.writing ?? "").trim();
+        const hasSkillLevels = Boolean(comprehension || speaking || reading || writing);
+        const proficiency = isNative || hasSkillLevels ? "" : (entry.proficiency ?? "").trim();
+        return {
+          language,
+          custom_language: customLanguage,
+          is_native: isNative,
+          comprehension,
+          speaking,
+          reading,
+          writing,
+          proficiency,
+        };
+      })
+      .filter((entry) => Boolean(
+        (entry.language && entry.language !== "other")
+        || entry.custom_language
+        || entry.is_native
+        || entry.comprehension
+        || entry.speaking
+        || entry.reading
+        || entry.writing
+        || entry.proficiency,
+      )),
   };
 }
 
@@ -399,16 +677,37 @@ function arraysEqual<T>(a: T[], b: T[], equal: (left: T, right: T) => boolean): 
 function cvContentEquals(current: CvContentForm, saved: CvContentForm): boolean {
   if (resumeTextFields.some((field) => current[field] !== saved[field])) return false;
   if (!arraysEqual(current.education, saved.education, (a, b) =>
-    a.degree === b.degree && a.institution === b.institution && a.location === b.location && a.period === b.period && a.details === b.details,
+    a.degree_level === b.degree_level
+    && a.degree === b.degree
+    && a.institution === b.institution
+    && a.location === b.location
+    && a.start_date === b.start_date
+    && a.end_date === b.end_date
+    && a.is_current === b.is_current
+    && a.period === b.period
+    && a.details === b.details,
   )) return false;
   if (!arraysEqual(current.experience, saved.experience, (a, b) =>
-    a.role === b.role && a.organization === b.organization && a.period === b.period && a.highlightsText === b.highlightsText,
+    a.role === b.role
+    && a.organization === b.organization
+    && a.start_date === b.start_date
+    && a.end_date === b.end_date
+    && a.is_current === b.is_current
+    && a.period === b.period
+    && a.highlightsText === b.highlightsText,
   )) return false;
   if (!arraysEqual(current.skills, saved.skills, (a, b) =>
     a.category === b.category && a.itemsText === b.itemsText,
   )) return false;
   return arraysEqual(current.languages, saved.languages, (a, b) =>
-    a.language === b.language && a.proficiency === b.proficiency,
+    a.language === b.language
+    && a.custom_language === b.custom_language
+    && a.is_native === b.is_native
+    && a.comprehension === b.comprehension
+    && a.speaking === b.speaking
+    && a.reading === b.reading
+    && a.writing === b.writing
+    && a.proficiency === b.proficiency,
   );
 }
 

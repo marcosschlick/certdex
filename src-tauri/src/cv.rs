@@ -465,14 +465,129 @@ fn render_resume_entry(title: &str, subtitle: &str, period: &str) -> String {
     )
 }
 
-fn render_education(template: CvTemplate, education: &[EducationEntry]) -> String {
+fn format_cv_date(raw: &str, locale: CvLocale) -> String {
+    let trimmed = raw.trim();
+    if trimmed.len() == 7
+        && trimmed.as_bytes()[4] == b'-'
+        && trimmed[..4].bytes().all(|byte| byte.is_ascii_digit())
+        && let Ok(month) = trimmed[5..7].parse::<usize>()
+        && (1..=12).contains(&month)
+    {
+        let year = &trimmed[..4];
+        return match locale {
+            CvLocale::En => {
+                const MONTHS: [&str; 12] = [
+                    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
+                    "Dec",
+                ];
+                format!("{} {year}", MONTHS[month - 1])
+            }
+            CvLocale::PtBr | CvLocale::EsUy => format!("{month:02}/{year}"),
+        };
+    }
+    trimmed.to_string()
+}
+
+fn format_cv_period(
+    start_date: &str,
+    end_date: &str,
+    is_current: bool,
+    legacy_period: &str,
+    locale: CvLocale,
+) -> String {
+    let start = format_cv_date(start_date, locale);
+    let end = if is_current {
+        String::new()
+    } else {
+        format_cv_date(end_date, locale)
+    };
+    let present = match locale {
+        CvLocale::En => "Present",
+        CvLocale::PtBr => "Atual",
+        CvLocale::EsUy => "Actualidad",
+    };
+    match (start.is_empty(), end.is_empty(), is_current) {
+        (false, _, true) => format!("{start} -- {present}"),
+        (false, false, false) if start == end => start,
+        (false, false, false) => format!("{start} -- {end}"),
+        (false, true, false) => start,
+        (true, _, true) => present.to_string(),
+        (true, false, false) => end,
+        (true, true, false) => collapse_whitespace(legacy_period),
+    }
+}
+
+fn localized_degree_level(level: &str, locale: CvLocale) -> Option<(&'static str, bool)> {
+    let (en, pt, es, with_connector) = match level.trim() {
+        "high_school" => ("High School", "Ensino Médio", "Bachillerato", false),
+        "technical" => ("Technical Degree", "Ensino Técnico", "Tecnicatura", true),
+        "technologist" => (
+            "Associate Degree (Technologist)",
+            "Tecnólogo",
+            "Tecnólogo",
+            true,
+        ),
+        "bachelor" => ("Bachelor's Degree", "Graduação", "Grado Universitario", true),
+        "licentiate" => ("Licentiate Degree", "Licenciatura", "Licenciatura", true),
+        "specialization" => (
+            "Postgraduate Specialization",
+            "Especialização",
+            "Especialización",
+            true,
+        ),
+        "mba" => ("MBA", "MBA", "MBA", true),
+        "masters" => ("Master's Degree", "Mestrado", "Maestría", true),
+        "doctorate" => ("Ph.D.", "Doutorado", "Doctorado", true),
+        "postdoc" => ("Postdoctoral", "Pós-doutorado", "Posdoctorado", true),
+        _ => return None,
+    };
+    let label = match locale {
+        CvLocale::En => en,
+        CvLocale::PtBr => pt,
+        CvLocale::EsUy => es,
+    };
+    Some((label, with_connector))
+}
+
+fn format_education_degree(entry: &EducationEntry, locale: CvLocale) -> String {
+    let course = collapse_whitespace(&entry.degree);
+    match (
+        localized_degree_level(&entry.degree_level, locale),
+        course.is_empty(),
+    ) {
+        (Some((level, true)), false) => {
+            let connector = match locale {
+                CvLocale::En => "in",
+                CvLocale::PtBr => "em",
+                CvLocale::EsUy => "en",
+            };
+            format!("{level} {connector} {course}")
+        }
+        (Some((level, false)), false) => format!("{level} — {course}"),
+        (Some((level, _)), true) => level.to_string(),
+        (None, false) => course,
+        (None, true) => String::new(),
+    }
+}
+
+fn render_education(
+    template: CvTemplate,
+    education: &[EducationEntry],
+    locale: CvLocale,
+) -> String {
     education
         .iter()
         .filter_map(|entry| {
-            let degree = collapse_whitespace(&entry.degree);
+            let degree = format_education_degree(entry, locale);
             let institution = collapse_whitespace(&entry.institution);
             let location = collapse_whitespace(&entry.location);
-            let period = collapse_whitespace(&entry.period);
+            let period = format_cv_period(
+                &entry.start_date,
+                &entry.end_date,
+                entry.is_current,
+                &entry.period,
+                locale,
+            );
             let details = collapse_whitespace(&entry.details);
             if degree.is_empty()
                 && institution.is_empty()
@@ -531,7 +646,13 @@ fn render_experience(
         .filter_map(|entry| {
             let role = collapse_whitespace(&entry.role);
             let organization = collapse_whitespace(&entry.organization);
-            let period = collapse_whitespace(&entry.period);
+            let period = format_cv_period(
+                &entry.start_date,
+                &entry.end_date,
+                entry.is_current,
+                &entry.period,
+                locale,
+            );
             let highlights: Vec<String> = entry
                 .highlights
                 .iter()
@@ -805,12 +926,113 @@ fn render_skills(skills: &[SkillGroup]) -> String {
         .join(" \\\\\n")
 }
 
-fn render_languages(languages: &[LanguageEntry]) -> String {
+fn localized_language_name(code: &str, custom: &str, locale: CvLocale) -> String {
+    let label = match code.trim() {
+        "pt" => ("Portuguese", "Português", "Portugués"),
+        "en" => ("English", "Inglês", "Inglés"),
+        "es" => ("Spanish", "Espanhol", "Español"),
+        "fr" => ("French", "Francês", "Francés"),
+        "de" => ("German", "Alemão", "Alemán"),
+        "it" => ("Italian", "Italiano", "Italiano"),
+        "zh" => ("Mandarin", "Mandarim", "Mandarín"),
+        "ja" => ("Japanese", "Japonês", "Japonés"),
+        "ko" => ("Korean", "Coreano", "Coreano"),
+        "ru" => ("Russian", "Russo", "Ruso"),
+        "ar" => ("Arabic", "Árabe", "Árabe"),
+        "other" => return collapse_whitespace(custom),
+        _ => {
+            let custom_trimmed = collapse_whitespace(custom);
+            return if custom_trimmed.is_empty() {
+                collapse_whitespace(code)
+            } else {
+                custom_trimmed
+            };
+        }
+    };
+    match locale {
+        CvLocale::En => label.0,
+        CvLocale::PtBr => label.1,
+        CvLocale::EsUy => label.2,
+    }
+    .to_string()
+}
+
+fn localized_proficiency_word(level: &str, locale: CvLocale) -> Option<&'static str> {
+    let labels = match level.trim() {
+        "poor" => ("Poor", "Pouco", "Poco"),
+        "fair" => ("Fair", "Razoavelmente", "Razonablemente"),
+        "well" => ("Well", "Bem", "Bien"),
+        "fluent" => ("Fluent", "Fluentemente", "Fluidamente"),
+        _ => return None,
+    };
+    Some(match locale {
+        CvLocale::En => labels.0,
+        CvLocale::PtBr => labels.1,
+        CvLocale::EsUy => labels.2,
+    })
+}
+
+fn format_language_proficiency(entry: &LanguageEntry, locale: CvLocale) -> String {
+    if entry.is_native {
+        return match locale {
+            CvLocale::En => "Native",
+            CvLocale::PtBr => "Nativo",
+            CvLocale::EsUy => "Nativo",
+        }
+        .to_string();
+    }
+    let skills = [
+        (
+            match locale {
+                CvLocale::En => "Understands",
+                CvLocale::PtBr => "Compreende",
+                CvLocale::EsUy => "Comprende",
+            },
+            &entry.comprehension,
+        ),
+        (
+            match locale {
+                CvLocale::En => "Speaks",
+                CvLocale::PtBr => "Fala",
+                CvLocale::EsUy => "Habla",
+            },
+            &entry.speaking,
+        ),
+        (
+            match locale {
+                CvLocale::En => "Reads",
+                CvLocale::PtBr => "Lê",
+                CvLocale::EsUy => "Lee",
+            },
+            &entry.reading,
+        ),
+        (
+            match locale {
+                CvLocale::En => "Writes",
+                CvLocale::PtBr => "Escreve",
+                CvLocale::EsUy => "Escribe",
+            },
+            &entry.writing,
+        ),
+    ];
+    let formatted: Vec<String> = skills
+        .into_iter()
+        .filter_map(|(verb, value)| {
+            localized_proficiency_word(value, locale).map(|word| format!("{verb} {word}"))
+        })
+        .collect();
+    if !formatted.is_empty() {
+        return formatted.join(", ");
+    }
+    collapse_whitespace(&entry.proficiency)
+}
+
+fn render_languages(languages: &[LanguageEntry], locale: CvLocale) -> String {
     languages
         .iter()
         .filter_map(|entry| {
-            let language = collapse_whitespace(&entry.language);
-            let proficiency = collapse_whitespace(&entry.proficiency);
+            let language = localized_language_name(&entry.language, &entry.custom_language, locale);
+            let proficiency = format_language_proficiency(entry, locale);
             if language.is_empty() && proficiency.is_empty() {
                 return None;
             }
@@ -827,7 +1049,7 @@ fn render_languages(languages: &[LanguageEntry]) -> String {
             }
         })
         .collect::<Vec<_>>()
-        .join(" \\quad\n")
+        .join(" \\\\\n")
 }
 
 fn render_content_tex(
@@ -851,7 +1073,7 @@ fn render_content_tex(
             push_section(
                 &mut parts,
                 "academiceducationtitle",
-                render_education(template, &content.education),
+                render_education(template, &content.education, locale),
             );
             let monitoring = sorted_documents_by_types(documents, &["monitoring"]);
             push_section(
@@ -879,7 +1101,11 @@ fn render_content_tex(
                 render_awards(&awards, locale),
             );
             push_section(&mut parts, "researchskillstitle", render_skills(&content.skills));
-            push_section(&mut parts, "languagestitle", render_languages(&content.languages));
+            push_section(
+                &mut parts,
+                "languagestitle",
+                render_languages(&content.languages, locale),
+            );
         }
         CvTemplate::Professional => {
             push_section(
@@ -890,7 +1116,7 @@ fn render_content_tex(
             push_section(
                 &mut parts,
                 "educationtitle",
-                render_education(template, &content.education),
+                render_education(template, &content.education, locale),
             );
             let internships = sorted_documents_by_types(documents, &["internship"]);
             push_section(
@@ -925,7 +1151,11 @@ fn render_content_tex(
                 "additionalinfotitle",
                 additional_blocks.join("\n\n"),
             );
-            push_section(&mut parts, "languagestitle", render_languages(&content.languages));
+            push_section(
+                &mut parts,
+                "languagestitle",
+                render_languages(&content.languages, locale),
+            );
         }
     }
 
@@ -1081,6 +1311,7 @@ mod tests {
                 location: "Pelotas, RS".into(),
                 period: "2022 -- 2026".into(),
                 details: "Thesis: \"100% Verified\" | Advisor: Prof. Babbage".into(),
+                ..EducationEntry::default()
             }],
             experience: vec![ExperienceEntry {
                 role: "Lead Researcher".into(),
@@ -1090,6 +1321,7 @@ mod tests {
                     "Reduced build cost by 40% using $0 budget.".into(),
                     "Built parser for {key_value} ~ ^2.".into(),
                 ],
+                ..ExperienceEntry::default()
             }],
             skills: vec![
                 SkillGroup {
@@ -1105,10 +1337,12 @@ mod tests {
                 LanguageEntry {
                     language: "Portuguese".into(),
                     proficiency: "Native".into(),
+                    ..LanguageEntry::default()
                 },
                 LanguageEntry {
                     language: "English".into(),
                     proficiency: "Fluent".into(),
+                    ..LanguageEntry::default()
                 },
             ],
             cv_translations: CvTranslations::default(),
@@ -1346,10 +1580,12 @@ mod tests {
                 organization: "Acme".into(),
                 period: "2025".into(),
                 highlights: vec!["   ".into(), "".into()],
+                ..ExperienceEntry::default()
             }],
             languages: vec![LanguageEntry {
                 language: "Spanish".into(),
                 proficiency: "Native".into(),
+                ..LanguageEntry::default()
             }],
             ..Profile::default()
         };
@@ -1373,6 +1609,7 @@ mod tests {
                 location: "Pelotas".into(),
                 period: "2024".into(),
                 details: String::new(),
+                ..EducationEntry::default()
             }],
             ..Profile::default()
         };
@@ -1495,12 +1732,14 @@ mod tests {
                 location: "Pelotas".into(),
                 period: "2022".into(),
                 details: String::new(),
+                ..EducationEntry::default()
             }],
             experience: vec![ExperienceEntry {
                 role: "Primary Role".into(),
                 organization: "Primary Lab".into(),
                 period: "2024".into(),
                 highlights: vec!["Primary highlight".into()],
+                ..ExperienceEntry::default()
             }],
             skills: vec![SkillGroup {
                 category: "Primary Skills".into(),
@@ -1509,6 +1748,7 @@ mod tests {
             languages: vec![LanguageEntry {
                 language: "Portuguese".into(),
                 proficiency: "Native".into(),
+                ..LanguageEntry::default()
             }],
             cv_translations: CvTranslations {
                 pt_br: CvContent {
@@ -1522,6 +1762,7 @@ mod tests {
                         location: "Pelotas".into(),
                         period: "2022".into(),
                         details: String::new(),
+                        ..EducationEntry::default()
                     }],
                     experience: Vec::new(),
                     skills: Vec::new(),
@@ -1538,6 +1779,7 @@ mod tests {
                         organization: String::new(),
                         period: String::new(),
                         highlights: vec!["   ".into()],
+                        ..ExperienceEntry::default()
                     }],
                     skills: Vec::new(),
                     languages: Vec::new(),
@@ -1579,5 +1821,75 @@ mod tests {
 
         let en_cross_locale_fallback = resolve_cv_content(&profile, CvLocale::En);
         assert_eq!(en_cross_locale_fallback.headline, "Engenheira de Software");
+    }
+
+    #[test]
+    fn formats_structured_degree_levels_dates_and_lattes_languages_across_locales() {
+        let profile = Profile {
+            name: "Marcos".into(),
+            education: vec![EducationEntry {
+                degree_level: "technologist".into(),
+                degree: "Análise e Desenvolvimento de Sistemas".into(),
+                institution: "IFSul".into(),
+                location: "Santana do Livramento".into(),
+                start_date: "2024-03".into(),
+                is_current: true,
+                ..EducationEntry::default()
+            }],
+            experience: vec![ExperienceEntry {
+                role: "Researcher".into(),
+                organization: "IFSul".into(),
+                start_date: "2025-03".into(),
+                end_date: "2025-12".into(),
+                highlights: vec!["Built prototype".into()],
+                ..ExperienceEntry::default()
+            }],
+            languages: vec![
+                LanguageEntry {
+                    language: "pt".into(),
+                    is_native: true,
+                    ..LanguageEntry::default()
+                },
+                LanguageEntry {
+                    language: "en".into(),
+                    comprehension: "well".into(),
+                    speaking: "fair".into(),
+                    reading: "well".into(),
+                    writing: "poor".into(),
+                    ..LanguageEntry::default()
+                },
+                LanguageEntry {
+                    language: "other".into(),
+                    custom_language: "Guarani".into(),
+                    comprehension: "fluent".into(),
+                    ..LanguageEntry::default()
+                },
+            ],
+            ..Profile::default()
+        };
+
+        let pt = render_content_tex(CvTemplate::Academic, CvLocale::PtBr, &profile, &[]);
+        assert!(pt.contains("Tecnólogo em Análise e Desenvolvimento de Sistemas"));
+        assert!(pt.contains("03/2024 -- Atual"));
+        assert!(pt.contains("03/2025 -- 12/2025"));
+        assert!(pt.contains("\\textbf{Português:} Nativo \\\\"));
+        assert!(pt.contains("\\textbf{Inglês:} Compreende Bem, Fala Razoavelmente, Lê Bem, Escreve Pouco \\\\"));
+        assert!(pt.contains("\\textbf{Guarani:} Compreende Fluentemente"));
+
+        let en = render_content_tex(CvTemplate::Academic, CvLocale::En, &profile, &[]);
+        assert!(en.contains("Associate Degree (Technologist) in Análise e Desenvolvimento de Sistemas"));
+        assert!(en.contains("Mar 2024 -- Present"));
+        assert!(en.contains("Mar 2025 -- Dec 2025"));
+        assert!(en.contains("\\textbf{Portuguese:} Native \\\\"));
+        assert!(en.contains("\\textbf{English:} Understands Well, Speaks Fair, Reads Well, Writes Poor \\\\"));
+        assert!(en.contains("\\textbf{Guarani:} Understands Fluent"));
+
+        let es = render_content_tex(CvTemplate::Professional, CvLocale::EsUy, &profile, &[]);
+        assert!(es.contains("Tecnólogo en Análise e Desenvolvimento de Sistemas"));
+        assert!(es.contains("03/2024 -- Actualidad"));
+        assert!(es.contains("03/2025 -- 12/2025"));
+        assert!(es.contains("\\textbf{Portugués:} Nativo \\\\"));
+        assert!(es.contains("\\textbf{Inglés:} Comprende Bien, Habla Razonablemente, Lee Bien, Escribe Poco \\\\"));
+        assert!(es.contains("\\textbf{Guarani:} Comprende Fluidamente"));
     }
 }

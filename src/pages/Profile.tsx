@@ -131,6 +131,22 @@ function Profile({
     }
   }
 
+  async function handlePhotoRemove() {
+    if (saving || !photoUrl) return;
+    setSaving(true);
+    setMessage(null);
+    try {
+      await window.__TAURI__.core.invoke("remove_profile_photo");
+      setPhotoName("");
+      onPhotoChange?.();
+      setMessage({ key: "profile.photoRemoved" });
+    } catch (error) {
+      setMessage({ error, fallback: "profile.photoRemoveError" });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const renderedMessage = !message
     ? ""
     : "key" in message
@@ -192,7 +208,19 @@ function Profile({
                   disabled={saving}
                   onSelect={handlePhotoChange}
                 />
-                <span className="photo-hint">{t("profile.photoHint")}</span>
+                <div className="photo-actions">
+                  {photoUrl && (
+                    <button
+                      type="button"
+                      className="delete-confirm photo-remove"
+                      disabled={saving}
+                      onClick={handlePhotoRemove}
+                    >
+                      {t("profile.removePhoto")}
+                    </button>
+                  )}
+                  <span className="photo-hint">{t("profile.photoHint")}</span>
+                </div>
               </div>
             </div>
           )}

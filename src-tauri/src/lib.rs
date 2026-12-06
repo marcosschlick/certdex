@@ -21,6 +21,7 @@ pub fn run() {
             profile::save_profile,
             profile::save_profile_photo,
             profile::get_profile_photo,
+            profile::remove_profile_photo,
             document::prepare_document,
             document::store_document,
             document::list_documents,

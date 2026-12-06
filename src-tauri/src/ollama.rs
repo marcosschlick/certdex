@@ -365,7 +365,7 @@ pub(crate) async fn check_ollama() -> Result<OllamaStatus, String> {
     check_status(&local_endpoint("tags")).await
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct LlmEducationEntry {
     degree: String,
@@ -375,7 +375,7 @@ struct LlmEducationEntry {
     details: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct LlmExperienceEntry {
     role: String,
@@ -384,21 +384,21 @@ struct LlmExperienceEntry {
     highlights: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct LlmSkillGroup {
     category: String,
     items: Vec<String>,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct LlmLanguageEntry {
     language: String,
     proficiency: String,
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 struct LlmCvContent {
     headline: String,
@@ -517,6 +517,92 @@ fn preserve_list(source: &[String], translated: &[String]) -> Vec<String> {
     }
 }
 
+fn is_predefined_language_code(code: &str) -> bool {
+    matches!(
+        code,
+        "pt" | "en" | "es" | "fr" | "de" | "it" | "zh" | "ja" | "ko" | "ru" | "ar"
+    )
+}
+
+fn to_llm_cv_content(content: &CvContent) -> LlmCvContent {
+    LlmCvContent {
+        headline: content.headline.clone(),
+        professional_summary: content.professional_summary.clone(),
+        academic_summary: content.academic_summary.clone(),
+        additional_info: content.additional_info.clone(),
+        education: content
+            .education
+            .iter()
+            .map(|entry| LlmEducationEntry {
+                degree: entry.degree.clone(),
+                institution: entry.institution.clone(),
+                location: entry.location.clone(),
+                period: entry.period.clone(),
+                details: entry.details.clone(),
+            })
+            .collect(),
+        experience: content
+            .experience
+            .iter()
+            .map(|entry| LlmExperienceEntry {
+                role: entry.role.clone(),
+                organization: entry.organization.clone(),
+                period: entry.period.clone(),
+                highlights: entry.highlights.clone(),
+            })
+            .collect(),
+        skills: content
+            .skills
+            .iter()
+            .map(|group| LlmSkillGroup {
+                category: group.category.clone(),
+                items: group.items.clone(),
+            })
+            .collect(),
+        languages: content
+            .languages
+            .iter()
+            .map(|entry| LlmLanguageEntry {
+                language: if entry.language == "other" {
+                    entry.custom_language.clone()
+                } else if is_predefined_language_code(&entry.language) {
+                    String::new()
+                } else {
+                    entry.language.clone()
+                },
+                proficiency: entry.proficiency.clone(),
+            })
+            .collect(),
+    }
+}
+
+fn llm_cv_content_is_empty(content: &LlmCvContent) -> bool {
+    content.headline.trim().is_empty()
+        && content.professional_summary.trim().is_empty()
+        && content.academic_summary.trim().is_empty()
+        && content.additional_info.trim().is_empty()
+        && content.education.iter().all(|entry| {
+            entry.degree.trim().is_empty()
+                && entry.institution.trim().is_empty()
+                && entry.location.trim().is_empty()
+                && entry.period.trim().is_empty()
+                && entry.details.trim().is_empty()
+        })
+        && content.experience.iter().all(|entry| {
+            entry.role.trim().is_empty()
+                && entry.organization.trim().is_empty()
+                && entry.period.trim().is_empty()
+                && !entry.highlights.iter().any(|item| !item.trim().is_empty())
+        })
+        && content.skills.iter().all(|group| {
+            group.category.trim().is_empty()
+                && !group.items.iter().any(|item| !item.trim().is_empty())
+        })
+        && content.languages.iter().all(|entry| {
+            entry.language.trim().is_empty() && entry.proficiency.trim().is_empty()
+        })
+}
+
 fn normalize_cv_content(content: &CvContent) -> CvContent {
     CvContent {
         headline: content.headline.trim().to_string(),
@@ -527,9 +613,17 @@ fn normalize_cv_content(content: &CvContent) -> CvContent {
             .education
             .iter()
             .map(|entry| EducationEntry {
+                degree_level: entry.degree_level.trim().to_string(),
                 degree: entry.degree.trim().to_string(),
                 institution: entry.institution.trim().to_string(),
                 location: entry.location.trim().to_string(),
+                start_date: entry.start_date.trim().to_string(),
+                end_date: if entry.is_current {
+                    String::new()
+                } else {
+                    entry.end_date.trim().to_string()
+                },
+                is_current: entry.is_current,
                 period: entry.period.trim().to_string(),
                 details: entry.details.trim().to_string(),
             })
@@ -541,6 +635,13 @@ fn normalize_cv_content(content: &CvContent) -> CvContent {
             .map(|entry| ExperienceEntry {
                 role: entry.role.trim().to_string(),
                 organization: entry.organization.trim().to_string(),
+                start_date: entry.start_date.trim().to_string(),
+                end_date: if entry.is_current {
+                    String::new()
+                } else {
+                    entry.end_date.trim().to_string()
+                },
+                is_current: entry.is_current,
                 period: entry.period.trim().to_string(),
                 highlights: trim_non_empty_list(&entry.highlights),
             })
@@ -558,9 +659,39 @@ fn normalize_cv_content(content: &CvContent) -> CvContent {
         languages: content
             .languages
             .iter()
-            .map(|entry| LanguageEntry {
-                language: entry.language.trim().to_string(),
-                proficiency: entry.proficiency.trim().to_string(),
+            .map(|entry| {
+                let language = entry.language.trim().to_string();
+                let is_native = entry.is_native;
+                LanguageEntry {
+                    custom_language: if language == "other" {
+                        entry.custom_language.trim().to_string()
+                    } else {
+                        String::new()
+                    },
+                    language,
+                    is_native,
+                    comprehension: if is_native {
+                        String::new()
+                    } else {
+                        entry.comprehension.trim().to_string()
+                    },
+                    speaking: if is_native {
+                        String::new()
+                    } else {
+                        entry.speaking.trim().to_string()
+                    },
+                    reading: if is_native {
+                        String::new()
+                    } else {
+                        entry.reading.trim().to_string()
+                    },
+                    writing: if is_native {
+                        String::new()
+                    } else {
+                        entry.writing.trim().to_string()
+                    },
+                    proficiency: entry.proficiency.trim().to_string(),
+                }
             })
             .filter(|entry| !entry.is_empty())
             .collect(),
@@ -593,9 +724,13 @@ pub(crate) fn parse_translated_cv_content(
             .iter()
             .zip(llm.education.iter())
             .map(|(src, dst)| EducationEntry {
+                degree_level: src.degree_level.clone(),
                 degree: preserve_text(&src.degree, &dst.degree),
                 institution: preserve_text(&src.institution, &dst.institution),
                 location: preserve_text(&src.location, &dst.location),
+                start_date: src.start_date.clone(),
+                end_date: src.end_date.clone(),
+                is_current: src.is_current,
                 period: preserve_text(&src.period, &dst.period),
                 details: preserve_text(&src.details, &dst.details),
             })
@@ -607,6 +742,9 @@ pub(crate) fn parse_translated_cv_content(
             .map(|(src, dst)| ExperienceEntry {
                 role: preserve_text(&src.role, &dst.role),
                 organization: preserve_text(&src.organization, &dst.organization),
+                start_date: src.start_date.clone(),
+                end_date: src.end_date.clone(),
+                is_current: src.is_current,
                 period: preserve_text(&src.period, &dst.period),
                 highlights: preserve_list(&src.highlights, &dst.highlights),
             })
@@ -624,13 +762,36 @@ pub(crate) fn parse_translated_cv_content(
             .languages
             .iter()
             .zip(llm.languages.iter())
-            .map(|(src, dst)| LanguageEntry {
-                language: preserve_text(&src.language, &dst.language),
-                proficiency: preserve_text(&src.proficiency, &dst.proficiency),
+            .map(|(src, dst)| {
+                let (language, custom_language) = if src.language == "other" {
+                    (
+                        "other".to_string(),
+                        preserve_text(&src.custom_language, &dst.language),
+                    )
+                } else if is_predefined_language_code(&src.language) {
+                    (src.language.clone(), String::new())
+                } else {
+                    (preserve_text(&src.language, &dst.language), String::new())
+                };
+                LanguageEntry {
+                    language,
+                    custom_language,
+                    is_native: src.is_native,
+                    comprehension: src.comprehension.clone(),
+                    speaking: src.speaking.clone(),
+                    reading: src.reading.clone(),
+                    writing: src.writing.clone(),
+                    proficiency: preserve_text(&src.proficiency, &dst.proficiency),
+                }
             })
             .collect(),
     };
-    if !source.is_empty() && result.is_empty() {
+    let source_translatable = to_llm_cv_content(source);
+    let result_translatable = to_llm_cv_content(&result);
+    if (!llm_cv_content_is_empty(&source_translatable)
+        && llm_cv_content_is_empty(&result_translatable))
+        || (!source.is_empty() && result.is_empty())
+    {
         return Err("ollama.invalid_translation".into());
     }
     Ok(result)
@@ -655,8 +816,8 @@ async fn translate_cv_at(
         OllamaStatus::ModelMissing => return Err("ollama.model_missing".into()),
         OllamaStatus::ModelAvailable => {}
     }
-    let serialized =
-        serde_json::to_string(&normalized).map_err(|_| "ollama.translation_failed".to_string())?;
+    let serialized = serde_json::to_string(&to_llm_cv_content(&normalized))
+        .map_err(|_| "ollama.translation_failed".to_string())?;
     let system_prompt = CV_TRANSLATION_PROMPT
         .replace("{source_language}", source_locale.english_name())
         .replace("{target_language}", target_locale.english_name());
@@ -1014,25 +1175,31 @@ pub(crate) mod tests {
             academic_summary: String::new(),
             additional_info: String::new(),
             education: vec![EducationEntry {
-                degree: "Tecnólogo em ADS".into(),
+                degree_level: "technologist".into(),
+                degree: "ADS".into(),
                 institution: "IFSul".into(),
                 location: "Pelotas, RS".into(),
-                period: "2022 -- 2026".into(),
+                start_date: "2022-03".into(),
+                is_current: true,
                 details: "Projeto de catalogação".into(),
+                ..EducationEntry::default()
             }],
             experience: vec![ExperienceEntry {
                 role: "Pesquisadora".into(),
                 organization: "Lab IFSul".into(),
-                period: "2024 -- 2026".into(),
+                start_date: "2024-02".into(),
+                end_date: "2026-01".into(),
                 highlights: vec!["Construiu indexador PDF".into()],
+                ..ExperienceEntry::default()
             }],
             skills: vec![SkillGroup {
                 category: "Linguagens".into(),
                 items: vec!["Rust".into(), "TypeScript".into()],
             }],
             languages: vec![LanguageEntry {
-                language: "Português".into(),
-                proficiency: "Nativo".into(),
+                language: "pt".into(),
+                is_native: true,
+                ..LanguageEntry::default()
             }],
         }
     }
@@ -1078,10 +1245,17 @@ pub(crate) mod tests {
         assert_eq!(parsed.headline, "Software Engineer");
         assert_eq!(parsed.academic_summary, "");
         assert_eq!(parsed.additional_info, "");
+        assert_eq!(parsed.education[0].degree_level, "technologist");
         assert_eq!(parsed.education[0].degree, "B.S. in Systems Analysis");
+        assert_eq!(parsed.education[0].start_date, "2022-03");
+        assert!(parsed.education[0].is_current);
+        assert_eq!(parsed.experience[0].start_date, "2024-02");
+        assert_eq!(parsed.experience[0].end_date, "2026-01");
         assert_eq!(parsed.experience[0].highlights, vec!["Built PDF indexer"]);
         assert_eq!(parsed.skills[0].category, "Languages");
-        assert_eq!(parsed.languages[0].proficiency, "Native");
+        assert_eq!(parsed.languages[0].language, "pt");
+        assert!(parsed.languages[0].is_native);
+        assert_eq!(parsed.languages[0].proficiency, "");
 
         assert_eq!(
             parse_translated_cv_content("not json", &source).unwrap_err(),
@@ -1256,8 +1430,10 @@ pub(crate) mod tests {
             .await
             .unwrap();
             assert_eq!(result.headline, "Software Engineer");
+            assert_eq!(result.education[0].degree_level, "technologist");
             assert_eq!(result.education[0].degree, "B.S. in Systems Analysis");
-            assert_eq!(result.languages[0].language, "Portuguese");
+            assert_eq!(result.languages[0].language, "pt");
+            assert!(result.languages[0].is_native);
 
             let request = receiver.recv().unwrap();
             assert_eq!(request["model"], local_model());

@@ -166,8 +166,47 @@ test("edits links and documents folder while preserving existing CV data on save
   input("Documents folder").props.onChange({ target: { value: "~/Archive" } });
 
   await view.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} });
+  const expectedEducation = [
+    {
+      degree_level: "",
+      degree: "B.S. in Systems Analysis",
+      institution: "IFSul",
+      location: "Pelotas",
+      start_date: "2022",
+      end_date: "2026",
+      is_current: false,
+      period: "",
+      details: "",
+    },
+  ];
+  const expectedExperience = [
+    {
+      role: "Researcher",
+      organization: "IFSul Lab",
+      start_date: "2024",
+      end_date: "2026",
+      is_current: false,
+      period: "",
+      highlights: ["Built PDF pipeline"],
+    },
+  ];
+  const expectedLanguages = [
+    {
+      language: "pt",
+      custom_language: "",
+      is_native: true,
+      comprehension: "",
+      speaking: "",
+      reading: "",
+      writing: "",
+      proficiency: "",
+    },
+  ];
   assert.deepEqual(JSON.parse(JSON.stringify(savedProfile)), {
     ...profile,
+    education: expectedEducation,
+    experience: expectedExperience,
+    languages: expectedLanguages,
     github: "new-gh",
     linkedin: "https://linkedin.com/in/ada",
     orcid: "0000-0001-2345-6789",
@@ -180,10 +219,10 @@ test("edits links and documents folder while preserving existing CV data on save
         professional_summary: profile.professional_summary,
         academic_summary: profile.academic_summary,
         additional_info: profile.additional_info,
-        education: profile.education,
-        experience: profile.experience,
+        education: expectedEducation,
+        experience: expectedExperience,
         skills: profile.skills,
-        languages: profile.languages,
+        languages: expectedLanguages,
       },
       "pt-BR": {
         headline: "",
@@ -279,4 +318,49 @@ test("uploads profile photo as raw binary Uint8Array without JSON byte array con
   assert.deepEqual([...uploadedData], [137, 80, 78, 71]);
   assert.equal(photoChanged, 1);
   assert.equal(view.find((node) => node.type === "p" && node.props.role === "status").props.children, "Profile photo saved.");
+});
+
+test("shows remove photo button only when a photo exists and removes the photo on click", async () => {
+  const profile = {
+    name: "Name", email: "name@example.com", phone: "123", city: "City", state: "State", country: "Country",
+    github: "", linkedin: "", orcid: "", google_scholar: "", website: "",
+    professional_summary: "", academic_summary: "", documents_dir: "",
+  };
+  let removeCalls = 0;
+  let shouldFail = false;
+  let photoChanged = 0;
+  const view = createComponent("Profile", (command) => {
+    if (command === "get_profile") return Promise.resolve(profile);
+    if (command === "remove_profile_photo") {
+      removeCalls += 1;
+      return shouldFail ? Promise.reject("profile.photo_remove_failed") : Promise.resolve();
+    }
+    throw new Error(command);
+  }, true, { setup: false, photoUrl: null, onPhotoChange: () => { photoChanged += 1; } });
+  view.find(() => false);
+  await new Promise(setImmediate);
+
+  const removeButton = () => view.find((node) => node.type === "button" && node.props.children === "Remove");
+  assert.equal(removeButton(), undefined);
+
+  view.setProps({ setup: false, photoUrl: "blob:saved-photo", onPhotoChange: () => { photoChanged += 1; } });
+  assert.ok(removeButton());
+
+  shouldFail = true;
+  await removeButton().props.onClick();
+  assert.equal(removeCalls, 1);
+  assert.equal(photoChanged, 0);
+  assert.equal(
+    view.find((node) => node.type === "p" && node.props.role === "status").props.children,
+    "Could not remove the profile photo.",
+  );
+
+  shouldFail = false;
+  await removeButton().props.onClick();
+  assert.equal(removeCalls, 2);
+  assert.equal(photoChanged, 1);
+  assert.equal(
+    view.find((node) => node.type === "p" && node.props.role === "status").props.children,
+    "Profile photo removed.",
+  );
 });

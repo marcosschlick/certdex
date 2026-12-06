@@ -11,18 +11,26 @@ use tauri::{Manager, State};
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq)]
 #[serde(default)]
 pub(crate) struct EducationEntry {
+    pub(crate) degree_level: String,
     pub(crate) degree: String,
     pub(crate) institution: String,
     pub(crate) location: String,
+    pub(crate) start_date: String,
+    pub(crate) end_date: String,
+    pub(crate) is_current: bool,
     pub(crate) period: String,
     pub(crate) details: String,
 }
 
 impl EducationEntry {
     pub(crate) fn is_empty(&self) -> bool {
-        self.degree.trim().is_empty()
+        self.degree_level.trim().is_empty()
+            && self.degree.trim().is_empty()
             && self.institution.trim().is_empty()
             && self.location.trim().is_empty()
+            && self.start_date.trim().is_empty()
+            && self.end_date.trim().is_empty()
+            && !self.is_current
             && self.period.trim().is_empty()
             && self.details.trim().is_empty()
     }
@@ -33,6 +41,9 @@ impl EducationEntry {
 pub(crate) struct ExperienceEntry {
     pub(crate) role: String,
     pub(crate) organization: String,
+    pub(crate) start_date: String,
+    pub(crate) end_date: String,
+    pub(crate) is_current: bool,
     pub(crate) period: String,
     pub(crate) highlights: Vec<String>,
 }
@@ -41,6 +52,9 @@ impl ExperienceEntry {
     pub(crate) fn is_empty(&self) -> bool {
         self.role.trim().is_empty()
             && self.organization.trim().is_empty()
+            && self.start_date.trim().is_empty()
+            && self.end_date.trim().is_empty()
+            && !self.is_current
             && self.period.trim().is_empty()
             && !self.highlights.iter().any(|item| !item.trim().is_empty())
     }
@@ -63,12 +77,25 @@ impl SkillGroup {
 #[serde(default)]
 pub(crate) struct LanguageEntry {
     pub(crate) language: String,
+    pub(crate) custom_language: String,
+    pub(crate) is_native: bool,
+    pub(crate) comprehension: String,
+    pub(crate) speaking: String,
+    pub(crate) reading: String,
+    pub(crate) writing: String,
     pub(crate) proficiency: String,
 }
 
 impl LanguageEntry {
     pub(crate) fn is_empty(&self) -> bool {
-        self.language.trim().is_empty() && self.proficiency.trim().is_empty()
+        self.language.trim().is_empty()
+            && self.custom_language.trim().is_empty()
+            && !self.is_native
+            && self.comprehension.trim().is_empty()
+            && self.speaking.trim().is_empty()
+            && self.reading.trim().is_empty()
+            && self.writing.trim().is_empty()
+            && self.proficiency.trim().is_empty()
     }
 }
 
@@ -480,6 +507,36 @@ async fn load_photo(root: &Path, pool: &SqlitePool) -> Result<Option<ProfilePhot
     Ok(Some(ProfilePhoto { data, mime_type }))
 }
 
+async fn delete_photo(root: &Path, pool: &SqlitePool) -> Result<(), String> {
+    let directory = root.join("profile");
+    let mut transaction = pool
+        .begin_with("BEGIN IMMEDIATE")
+        .await
+        .map_err(|_| "database.error".to_string())?;
+    let stored_path: Option<String> =
+        sqlx::query_scalar("SELECT photo_path FROM profile WHERE id = 1")
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(|_| "database.error".to_string())?
+            .flatten();
+    let previous = resolve_managed_file(&[&directory], stored_path.as_deref())?;
+    sqlx::query("UPDATE profile SET photo_path = NULL WHERE id = 1")
+        .execute(&mut *transaction)
+        .await
+        .map_err(|_| "database.error".to_string())?;
+    transaction
+        .commit()
+        .await
+        .map_err(|_| "database.error".to_string())?;
+    if let Some(path) = previous
+        && let Err(error) = fs::remove_file(path)
+        && error.kind() != std::io::ErrorKind::NotFound
+    {
+        return Err("profile.photo_remove_failed".into());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub(crate) async fn save_profile_photo(
     app: tauri::AppHandle,
@@ -507,6 +564,18 @@ pub(crate) async fn get_profile_photo(
         .app_data_dir()
         .map_err(|_| "app.directory_unavailable".to_string())?;
     load_photo(&root, &pool).await
+}
+
+#[tauri::command]
+pub(crate) async fn remove_profile_photo(
+    app: tauri::AppHandle,
+    pool: State<'_, SqlitePool>,
+) -> Result<(), String> {
+    let root = app
+        .path()
+        .app_data_dir()
+        .map_err(|_| "app.directory_unavailable".to_string())?;
+    delete_photo(&root, &pool).await
 }
 
 #[cfg(test)]
@@ -600,16 +669,23 @@ mod tests {
                 google_scholar: "https://scholar.google.com/citations?user=test".into(),
                 additional_info: "Open source maintainer".into(),
                 education: vec![EducationEntry {
-                    degree: "B.S. in Computer Science".into(),
+                    degree_level: "bachelor".into(),
+                    degree: "Computer Science".into(),
                     institution: "IFSul".into(),
                     location: "Pelotas, RS".into(),
-                    period: "2020 -- 2024".into(),
+                    start_date: "2020-03".into(),
+                    end_date: "2024-12".into(),
+                    is_current: false,
+                    period: String::new(),
                     details: "Thesis on document cataloging".into(),
                 }],
                 experience: vec![ExperienceEntry {
                     role: "Software Developer".into(),
                     organization: "Certdex Lab".into(),
-                    period: "2023 -- Present".into(),
+                    start_date: "2023-05".into(),
+                    end_date: String::new(),
+                    is_current: true,
+                    period: String::new(),
                     highlights: vec![
                         "Built desktop cataloging pipelines".into(),
                         "Integrated local LLM extraction".into(),
@@ -620,8 +696,9 @@ mod tests {
                     items: vec!["Rust".into(), "TypeScript".into()],
                 }],
                 languages: vec![LanguageEntry {
-                    language: "Portuguese".into(),
-                    proficiency: "Native".into(),
+                    language: "pt".into(),
+                    is_native: true,
+                    ..LanguageEntry::default()
                 }],
                 cv_translations: CvTranslations::default(),
             };
@@ -630,8 +707,12 @@ mod tests {
             profile.name = "Updated".into();
             profile.headline = "Principal Engineer".into();
             profile.languages.push(LanguageEntry {
-                language: "English".into(),
-                proficiency: "Fluent".into(),
+                language: "en".into(),
+                comprehension: "well".into(),
+                speaking: "fair".into(),
+                reading: "well".into(),
+                writing: "fair".into(),
+                ..LanguageEntry::default()
             });
             save(&pool, &home, &profile).await.unwrap();
             assert_eq!(load(&pool).await.unwrap(), profile);
@@ -707,6 +788,55 @@ mod tests {
             fs::remove_file(photo_path).unwrap();
             save_photo(&root, &pool, &first).await.unwrap();
             assert_eq!(fs::read_dir(root.join("profile")).unwrap().count(), 1);
+            fs::remove_dir_all(root).unwrap();
+        });
+    }
+
+    #[test]
+    fn removes_profile_photo_without_changing_profile_and_preserves_file_on_db_error() {
+        tauri::async_runtime::block_on(async {
+            let root = std::env::temp_dir().join(format!(
+                "profile-photo-remove-test-{}-{}",
+                std::process::id(),
+                std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .unwrap()
+                    .as_nanos()
+            ));
+            let pool = SqlitePool::connect("sqlite::memory:").await.unwrap();
+            crate::database::create_tables(&pool).await.unwrap();
+            let home = std::env::temp_dir();
+            let profile = complete_profile();
+            save(&pool, &home, &profile).await.unwrap();
+            delete_photo(&root, &pool).await.unwrap();
+            assert!(load_photo(&root, &pool).await.unwrap().is_none());
+
+            let bytes = encoded_image(image::ImageFormat::Png);
+            save_photo(&root, &pool, &bytes).await.unwrap();
+            assert_eq!(fs::read_dir(root.join("profile")).unwrap().count(), 1);
+
+            sqlx::query("CREATE TRIGGER reject_photo_clear BEFORE UPDATE OF photo_path ON profile BEGIN SELECT RAISE(ABORT, 'rejected'); END")
+                .execute(&pool)
+                .await
+                .unwrap();
+            assert!(delete_photo(&root, &pool).await.is_err());
+            assert_eq!(load_photo(&root, &pool).await.unwrap().unwrap().data, bytes);
+            assert_eq!(fs::read_dir(root.join("profile")).unwrap().count(), 1);
+
+            sqlx::query("DROP TRIGGER reject_photo_clear")
+                .execute(&pool)
+                .await
+                .unwrap();
+            delete_photo(&root, &pool).await.unwrap();
+            assert!(load_photo(&root, &pool).await.unwrap().is_none());
+            assert_eq!(fs::read_dir(root.join("profile")).unwrap().count(), 0);
+            let stored_path: Option<String> =
+                sqlx::query_scalar("SELECT photo_path FROM profile WHERE id = 1")
+                    .fetch_one(&pool)
+                    .await
+                    .unwrap();
+            assert!(stored_path.is_none());
+            assert_eq!(load(&pool).await.unwrap(), profile);
             fs::remove_dir_all(root).unwrap();
         });
     }
@@ -919,12 +1049,14 @@ mod tests {
                 location: "Pelotas, RS".into(),
                 period: "2022 -- 2026".into(),
                 details: "Advisor: Prof. Ada".into(),
+                ..EducationEntry::default()
             }];
             updated.experience = vec![ExperienceEntry {
                 role: "Research Assistant".into(),
                 organization: "IFSul Lab".into(),
                 period: "2024 -- 2026".into(),
                 highlights: vec!["Built Rust PDF indexer".into()],
+                ..ExperienceEntry::default()
             }];
             updated.skills = vec![SkillGroup {
                 category: "Tools".into(),
@@ -933,6 +1065,7 @@ mod tests {
             updated.languages = vec![LanguageEntry {
                 language: "English".into(),
                 proficiency: "Fluent".into(),
+                ..LanguageEntry::default()
             }];
 
             save(&pool, &std::env::temp_dir(), &updated).await.unwrap();
@@ -1021,6 +1154,7 @@ mod tests {
                         location: "Pelotas".into(),
                         period: "2022 - 2026".into(),
                         details: String::new(),
+                        ..EducationEntry::default()
                     }],
                     experience: Vec::new(),
                     skills: Vec::new(),
@@ -1037,6 +1171,7 @@ mod tests {
                         organization: "IFSul".into(),
                         period: "2024".into(),
                         highlights: vec!["Built search".into()],
+                        ..ExperienceEntry::default()
                     }],
                     skills: vec![SkillGroup {
                         category: "Backend".into(),
@@ -1045,6 +1180,7 @@ mod tests {
                     languages: vec![LanguageEntry {
                         language: "English".into(),
                         proficiency: "Fluent".into(),
+                        ..LanguageEntry::default()
                     }],
                 },
                 es_uy: CvContent {

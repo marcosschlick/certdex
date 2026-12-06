@@ -1,9 +1,16 @@
+import type { TranslationKey } from "../i18n.ts";
 import { useI18n } from "../i18nContext";
 import {
+  degreeLevelCodes,
   emptyEducationEntry,
   emptyExperienceEntry,
   emptyLanguageEntry,
   emptySkillGroup,
+  languageCodes,
+  languageProficiencyLevels,
+  type DegreeLevelCode,
+  type LanguageCode,
+  type LanguageProficiencyLevel,
   type ProfileCvLists,
 } from "../profileCv";
 
@@ -11,6 +18,42 @@ type ProfileCvSectionsProps = {
   value: ProfileCvLists;
   disabled?: boolean;
   onChange: (value: ProfileCvLists) => void;
+};
+
+const degreeLevelLabelKeys: Record<DegreeLevelCode, TranslationKey> = {
+  high_school: "profile.degreeLevel.high_school",
+  technical: "profile.degreeLevel.technical",
+  technologist: "profile.degreeLevel.technologist",
+  bachelor: "profile.degreeLevel.bachelor",
+  licentiate: "profile.degreeLevel.licentiate",
+  specialization: "profile.degreeLevel.specialization",
+  mba: "profile.degreeLevel.mba",
+  masters: "profile.degreeLevel.masters",
+  doctorate: "profile.degreeLevel.doctorate",
+  postdoc: "profile.degreeLevel.postdoc",
+  other: "profile.degreeLevel.other",
+};
+
+const languageOptionLabelKeys: Record<LanguageCode, TranslationKey> = {
+  pt: "profile.languageOption.pt",
+  en: "profile.languageOption.en",
+  es: "profile.languageOption.es",
+  fr: "profile.languageOption.fr",
+  de: "profile.languageOption.de",
+  it: "profile.languageOption.it",
+  zh: "profile.languageOption.zh",
+  ja: "profile.languageOption.ja",
+  ko: "profile.languageOption.ko",
+  ru: "profile.languageOption.ru",
+  ar: "profile.languageOption.ar",
+  other: "profile.languageOption.other",
+};
+
+const proficiencyLevelLabelKeys: Record<LanguageProficiencyLevel, TranslationKey> = {
+  poor: "profile.proficiencyLevel.poor",
+  fair: "profile.proficiencyLevel.fair",
+  well: "profile.proficiencyLevel.well",
+  fluent: "profile.proficiencyLevel.fluent",
 };
 
 function updateAt<T>(items: T[], index: number, patch: Partial<T>): T[] {
@@ -21,8 +64,36 @@ function removeAt<T>(items: T[], index: number): T[] {
   return items.filter((_, position) => position !== index);
 }
 
+function splitMonthYear(value: string): { year: string; month: string } {
+  const trimmed = value.trim();
+  const year = /^\d{4}/.test(trimmed) ? trimmed.slice(0, 4) : "";
+  const monthMatch = /^\d{4}-(0[1-9]|1[0-2])$/.exec(trimmed);
+  return { year, month: monthMatch ? monthMatch[1] : "" };
+}
+
+function yearOptions(selectedYear: string): string[] {
+  const maxYear = new Date().getFullYear() + 8;
+  const years: string[] = [];
+  for (let year = maxYear; year >= 1950; year -= 1) {
+    years.push(String(year));
+  }
+  if (selectedYear && !years.includes(selectedYear)) {
+    years.unshift(selectedYear);
+  }
+  return years;
+}
+
+function monthOptions(locale: string): { value: string; label: string }[] {
+  const formatter = new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" });
+  return Array.from({ length: 12 }, (_, index) => ({
+    value: String(index + 1).padStart(2, "0"),
+    label: formatter.format(new Date(Date.UTC(2024, index, 1))).replace(/\.$/, ""),
+  }));
+}
+
 export default function ProfileCvSections({ value, disabled = false, onChange }: ProfileCvSectionsProps) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const months = monthOptions(locale);
 
   function sectionHeader(title: string, action: string, onAdd: () => void) {
     return (
@@ -38,6 +109,75 @@ export default function ProfileCvSections({ value, disabled = false, onChange }:
       <label className={className}>
         <span>{label}</span>
         <input type="text" value={fieldValue} onChange={(event) => onValueChange(event.target.value)} />
+      </label>
+    );
+  }
+
+  function monthYearField(
+    label: string,
+    fieldValue: string,
+    onValueChange: (next: string) => void,
+    fieldDisabled = false,
+  ) {
+    const { year, month } = splitMonthYear(fieldValue);
+    const years = yearOptions(year);
+    return (
+      <div className="cv-date-field">
+        <span className="cv-field-label">{label}</span>
+        <div className="cv-date-inputs">
+          <select
+            aria-label={`${label} — ${t("profile.dateMonth")}`}
+            value={month}
+            disabled={disabled || fieldDisabled}
+            onChange={(event) => {
+              const nextMonth = event.target.value;
+              const targetYear = year || String(new Date().getFullYear());
+              onValueChange(nextMonth ? `${targetYear}-${nextMonth}` : year);
+            }}
+          >
+            <option value="">{t("profile.dateMonth")}</option>
+            {months.map((item) => (
+              <option key={item.value} value={item.value}>{item.label}</option>
+            ))}
+          </select>
+          <select
+            aria-label={`${label} — ${t("profile.dateYear")}`}
+            value={year}
+            disabled={disabled || fieldDisabled}
+            onChange={(event) => {
+              const nextYear = event.target.value;
+              onValueChange(nextYear ? (month ? `${nextYear}-${month}` : nextYear) : "");
+            }}
+          >
+            <option value="">{t("profile.dateYear")}</option>
+            {years.map((item) => (
+              <option key={item} value={item}>{item}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+    );
+  }
+
+  function proficiencySelect(
+    label: string,
+    fieldValue: string,
+    onValueChange: (next: string) => void,
+    fieldDisabled: boolean,
+  ) {
+    return (
+      <label>
+        <span>{label}</span>
+        <select
+          value={fieldValue}
+          disabled={disabled || fieldDisabled}
+          onChange={(event) => onValueChange(event.target.value)}
+        >
+          <option value="">{t("profile.selectProficiency")}</option>
+          {languageProficiencyLevels.map((level) => (
+            <option key={level} value={level}>{t(proficiencyLevelLabelKeys[level])}</option>
+          ))}
+        </select>
       </label>
     );
   }
@@ -59,6 +199,20 @@ export default function ProfileCvSections({ value, disabled = false, onChange }:
           value.education.map((entry, index) => (
             <div className="cv-entry" key={index}>
               <div className="cv-entry-grid">
+                <label>
+                  <span>{t("profile.educationDegreeLevel")}</span>
+                  <select
+                    value={entry.degree_level}
+                    onChange={(event) => {
+                      onChange({ ...value, education: updateAt(value.education, index, { degree_level: event.target.value }) });
+                    }}
+                  >
+                    <option value="">{t("profile.selectDegreeLevel")}</option>
+                    {degreeLevelCodes.map((code) => (
+                      <option key={code} value={code}>{t(degreeLevelLabelKeys[code])}</option>
+                    ))}
+                  </select>
+                </label>
                 {textInput(t("profile.educationDegree"), entry.degree, (degree) => {
                   onChange({ ...value, education: updateAt(value.education, index, { degree }) });
                 })}
@@ -68,9 +222,40 @@ export default function ProfileCvSections({ value, disabled = false, onChange }:
                 {textInput(t("profile.educationLocation"), entry.location, (location) => {
                   onChange({ ...value, education: updateAt(value.education, index, { location }) });
                 })}
-                {textInput(t("profile.educationPeriod"), entry.period, (period) => {
-                  onChange({ ...value, education: updateAt(value.education, index, { period }) });
+                {monthYearField(t("profile.startDate"), entry.start_date, (start_date) => {
+                  onChange({ ...value, education: updateAt(value.education, index, { start_date, period: "" }) });
                 })}
+                <div className="cv-date-column">
+                  {monthYearField(
+                    t("profile.endDate"),
+                    entry.end_date,
+                    (end_date) => {
+                      onChange({ ...value, education: updateAt(value.education, index, { end_date, period: "" }) });
+                    },
+                    entry.is_current,
+                  )}
+                  <label className="cv-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={entry.is_current}
+                      onChange={(event) => {
+                        const is_current = event.target.checked;
+                        onChange({
+                          ...value,
+                          education: updateAt(value.education, index, {
+                            is_current,
+                            end_date: is_current ? "" : entry.end_date,
+                            period: "",
+                          }),
+                        });
+                      }}
+                    />
+                    <span>{t("profile.educationCurrent")}</span>
+                  </label>
+                </div>
+                {!entry.start_date && !entry.end_date && !entry.is_current && entry.period && (
+                  <p className="cv-hint profile-field-wide">{t("profile.legacyPeriod", { value: entry.period })}</p>
+                )}
                 {textInput(
                   t("profile.educationDetails"),
                   entry.details,
@@ -101,16 +286,47 @@ export default function ProfileCvSections({ value, disabled = false, onChange }:
         ) : (
           value.experience.map((entry, index) => (
             <div className="cv-entry" key={index}>
-              <div className="cv-entry-grid cv-entry-grid-three">
+              <div className="cv-entry-grid">
                 {textInput(t("profile.experienceRole"), entry.role, (role) => {
                   onChange({ ...value, experience: updateAt(value.experience, index, { role }) });
                 })}
                 {textInput(t("profile.experienceOrganization"), entry.organization, (organization) => {
                   onChange({ ...value, experience: updateAt(value.experience, index, { organization }) });
                 })}
-                {textInput(t("profile.experiencePeriod"), entry.period, (period) => {
-                  onChange({ ...value, experience: updateAt(value.experience, index, { period }) });
+                {monthYearField(t("profile.startDate"), entry.start_date, (start_date) => {
+                  onChange({ ...value, experience: updateAt(value.experience, index, { start_date, period: "" }) });
                 })}
+                <div className="cv-date-column">
+                  {monthYearField(
+                    t("profile.endDate"),
+                    entry.end_date,
+                    (end_date) => {
+                      onChange({ ...value, experience: updateAt(value.experience, index, { end_date, period: "" }) });
+                    },
+                    entry.is_current,
+                  )}
+                  <label className="cv-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={entry.is_current}
+                      onChange={(event) => {
+                        const is_current = event.target.checked;
+                        onChange({
+                          ...value,
+                          experience: updateAt(value.experience, index, {
+                            is_current,
+                            end_date: is_current ? "" : entry.end_date,
+                            period: "",
+                          }),
+                        });
+                      }}
+                    />
+                    <span>{t("profile.experienceCurrent")}</span>
+                  </label>
+                </div>
+                {!entry.start_date && !entry.end_date && !entry.is_current && entry.period && (
+                  <p className="cv-hint profile-field-wide">{t("profile.legacyPeriod", { value: entry.period })}</p>
+                )}
                 <label className="profile-field-wide">
                   <span>{t("profile.experienceHighlights")}</span>
                   <textarea
@@ -172,20 +388,111 @@ export default function ProfileCvSections({ value, disabled = false, onChange }:
           <p className="cv-empty">{t("profile.emptyLanguages")}</p>
         ) : (
           value.languages.map((entry, index) => (
-            <div className="cv-row" key={index}>
-              {textInput(t("profile.languageName"), entry.language, (language) => {
-                onChange({ ...value, languages: updateAt(value.languages, index, { language }) });
-              })}
-              {textInput(t("profile.languageProficiency"), entry.proficiency, (proficiency) => {
-                onChange({ ...value, languages: updateAt(value.languages, index, { proficiency }) });
-              })}
-              <button
-                type="button"
-                className="cv-remove"
-                onClick={() => onChange({ ...value, languages: removeAt(value.languages, index) })}
-              >
-                {t("profile.removeEntry")}
-              </button>
+            <div className="cv-entry" key={index}>
+              <div className="cv-entry-grid">
+                <label>
+                  <span>{t("profile.languageName")}</span>
+                  <select
+                    value={entry.language}
+                    onChange={(event) => {
+                      const language = event.target.value;
+                      onChange({
+                        ...value,
+                        languages: updateAt(value.languages, index, {
+                          language,
+                          custom_language: language === "other" ? entry.custom_language : "",
+                        }),
+                      });
+                    }}
+                  >
+                    <option value="">{t("profile.selectLanguage")}</option>
+                    {languageCodes.map((code) => (
+                      <option key={code} value={code}>{t(languageOptionLabelKeys[code])}</option>
+                    ))}
+                  </select>
+                </label>
+                {entry.language === "other" && textInput(
+                  t("profile.customLanguage"),
+                  entry.custom_language,
+                  (custom_language) => onChange({
+                    ...value,
+                    languages: updateAt(value.languages, index, { custom_language }),
+                  }),
+                )}
+                <div className="cv-checkbox-field">
+                  <label className="cv-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={entry.is_native}
+                      onChange={(event) => {
+                        const is_native = event.target.checked;
+                        onChange({
+                          ...value,
+                          languages: updateAt(value.languages, index, {
+                            is_native,
+                            comprehension: is_native ? "" : entry.comprehension,
+                            speaking: is_native ? "" : entry.speaking,
+                            reading: is_native ? "" : entry.reading,
+                            writing: is_native ? "" : entry.writing,
+                            proficiency: "",
+                          }),
+                        });
+                      }}
+                    />
+                    <span>{t("profile.languageNative")}</span>
+                  </label>
+                </div>
+              </div>
+              <div className="cv-language-skills">
+                {proficiencySelect(
+                  t("profile.languageComprehension"),
+                  entry.comprehension,
+                  (comprehension) => onChange({
+                    ...value,
+                    languages: updateAt(value.languages, index, { comprehension, proficiency: "" }),
+                  }),
+                  entry.is_native,
+                )}
+                {proficiencySelect(
+                  t("profile.languageSpeaking"),
+                  entry.speaking,
+                  (speaking) => onChange({
+                    ...value,
+                    languages: updateAt(value.languages, index, { speaking, proficiency: "" }),
+                  }),
+                  entry.is_native,
+                )}
+                {proficiencySelect(
+                  t("profile.languageReading"),
+                  entry.reading,
+                  (reading) => onChange({
+                    ...value,
+                    languages: updateAt(value.languages, index, { reading, proficiency: "" }),
+                  }),
+                  entry.is_native,
+                )}
+                {proficiencySelect(
+                  t("profile.languageWriting"),
+                  entry.writing,
+                  (writing) => onChange({
+                    ...value,
+                    languages: updateAt(value.languages, index, { writing, proficiency: "" }),
+                  }),
+                  entry.is_native,
+                )}
+              </div>
+              {!entry.is_native && !entry.comprehension && !entry.speaking && !entry.reading && !entry.writing && entry.proficiency && (
+                <p className="cv-hint">{t("profile.legacyProficiency", { value: entry.proficiency })}</p>
+              )}
+              <div className="cv-entry-actions">
+                <button
+                  type="button"
+                  className="cv-remove"
+                  onClick={() => onChange({ ...value, languages: removeAt(value.languages, index) })}
+                >
+                  {t("profile.removeEntry")}
+                </button>
+              </div>
             </div>
           ))
         )}
