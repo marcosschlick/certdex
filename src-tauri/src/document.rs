@@ -1,4 +1,4 @@
-use crate::entities::named_id;
+use crate::entities::{named_id, normalize_name};
 use crate::managed_file::{
     commit_file_change, discard_file, read_managed_file, resolve_managed_file,
 };
@@ -538,24 +538,62 @@ fn store_file(
     Err("document.unique_filename_failed".into())
 }
 
+const MAX_SLUG_LENGTH: usize = 80;
+const SLUG_STOPWORDS: &[&str] = &[
+    "de", "da", "do", "dos", "das", "e", "em", "para", "com", "con", "del", "y", "of", "the",
+    "and", "in", "for",
+];
+
 fn slugify(value: &str, fallback: &str) -> String {
-    let slug: String = value
-        .chars()
-        .take(80)
-        .map(|character| {
-            if character.is_ascii_alphanumeric() {
-                character.to_ascii_lowercase()
-            } else {
-                '-'
-            }
-        })
+    let normalized = normalize_name(value);
+    let words: Vec<&str> = normalized
+        .split(|character: char| !character.is_ascii_alphanumeric())
+        .filter(|word| !word.is_empty())
         .collect();
-    let trimmed = slug.trim_matches('-');
-    if trimmed.is_empty() {
-        fallback.to_string()
-    } else {
-        trimmed.to_string()
+    if words.is_empty() {
+        return fallback.to_string();
     }
+    let filtered: Vec<&str> = words
+        .iter()
+        .copied()
+        .filter(|word| !SLUG_STOPWORDS.contains(word))
+        .collect();
+    let selected = if filtered.is_empty() { words } else { filtered };
+    let mut slug = String::new();
+    for word in selected {
+        if slug.is_empty() {
+            if word.len() > MAX_SLUG_LENGTH {
+                slug.push_str(&word[..MAX_SLUG_LENGTH]);
+                break;
+            }
+            slug.push_str(word);
+        } else if slug.len() + 1 + word.len() <= MAX_SLUG_LENGTH {
+            slug.push('_');
+            slug.push_str(word);
+        } else {
+            break;
+        }
+    }
+    slug
+}
+
+fn organization_acronym(value: &str) -> Option<&str> {
+    value
+        .split('(')
+        .skip(1)
+        .filter_map(|segment| segment.split_once(')').map(|(inside, _)| inside.trim()))
+        .filter(|candidate| {
+            (2..=12).contains(&candidate.len())
+                && candidate.bytes().all(|byte| byte.is_ascii_alphanumeric())
+                && candidate.bytes().any(|byte| byte.is_ascii_alphabetic())
+        })
+        .last()
+}
+
+fn slugify_organization(organization: Option<&str>) -> String {
+    let raw = organization.unwrap_or("");
+    let preferred = organization_acronym(raw).unwrap_or(raw);
+    slugify(preferred, "unknown")
 }
 
 fn document_location(
@@ -584,12 +622,17 @@ fn document_location(
     if year != "unknown" && (year.len() != 4 || !year.bytes().all(|byte| byte.is_ascii_digit())) {
         return Err("document.invalid_year".into());
     }
-    let organization = slugify(organization.unwrap_or(""), "unknown");
+    let organization = slugify_organization(organization);
     let title = slugify(title, "document");
-    Ok((
-        PathBuf::from(year).join(organization),
-        format!("{year}-{document_type}-{title}"),
-    ))
+    let mut parts = vec![title.as_str()];
+    if organization != "unknown" {
+        parts.push(organization.as_str());
+    }
+    if year != "unknown" {
+        parts.push(year);
+    }
+    let base_name = parts.join("_");
+    Ok((PathBuf::from(year).join(organization), base_name))
 }
 
 fn document_year(date: Option<&str>) -> &str {
@@ -1523,7 +1566,7 @@ mod tests {
                 .await
                 .unwrap();
             let relocated = document_file_path(&pool, &root, id).await.unwrap();
-            assert!(relocated.ends_with("2026/ifsul/2026-article-updated-1.pdf"));
+            assert!(relocated.ends_with("2026/ifsul/updated_ifsul_2026-1.pdf"));
             assert!(!original.exists());
             assert_eq!(fs::read(&collision).unwrap(), REPLACEMENT_PDF);
             let metadata: (String, String, String, String) = sqlx::query_as("SELECT original_filename, file_hash, extracted_text, stored_filename FROM documents WHERE id = ?").bind(id).fetch_one(&pool).await.unwrap();
@@ -1533,7 +1576,7 @@ mod tests {
                     "source.pdf".into(),
                     sha256(ORIGINAL_PDF),
                     "Original text".into(),
-                    "2026-article-updated-1.pdf".into()
+                    "updated_ifsul_2026-1.pdf".into()
                 )
             );
             let unchanged: String =
@@ -1734,15 +1777,15 @@ mod tests {
         let without_org = store_file(&root, ORIGINAL_PDF, "course", "2026", None, "Title").unwrap();
         assert_eq!(
             first,
-            root.join("2026/my--org/2026-course-my--course.pdf")
+            root.join("2026/my_org/my_course_my_org_2026.pdf")
         );
         assert_eq!(
             second,
-            root.join("2026/my--org/2026-course-my--course-1.pdf")
+            root.join("2026/my_org/my_course_my_org_2026-1.pdf")
         );
         assert_eq!(
             without_org,
-            root.join("2026/unknown/2026-course-title.pdf")
+            root.join("2026/unknown/title_2026.pdf")
         );
         assert_eq!(fs::read(first).unwrap(), ORIGINAL_PDF);
         assert_eq!(fs::read(second).unwrap(), REPLACEMENT_PDF);
@@ -1750,6 +1793,112 @@ mod tests {
         assert!(store_file(&root, ORIGINAL_PDF, "course", "../x", None, "Title").is_err());
         assert!(store_file(&root, b"invalid", "course", "2026", None, "Title").is_err());
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn slugifies_ascii_snake_case_without_accents_duplicate_separators_or_broken_words() {
+        let accented = slugify("Certificação em Ação: São Paulo — Êxito & Inovação!", "document");
+        assert_eq!(accented, "certificacao_acao_sao_paulo_exito_inovacao");
+
+        let symbols = slugify("  ~~Ação^^Técnica___C++ / #1!!  ", "document");
+        assert_eq!(symbols, "acao_tecnica_c_1");
+
+        for value in [&accented, &symbols] {
+            assert!(value.bytes().all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_'));
+            assert!(!value.contains("__"));
+            assert!(!value.starts_with('_'));
+            assert!(!value.ends_with('_'));
+        }
+
+        assert_eq!(slugify("Banco de Dados", "document"), "banco_dados");
+        assert_eq!(slugify("AI e Segurança", "document"), "ai_seguranca");
+        assert_eq!(
+            slugify("Curso de Análisis del Datos con Python y SQL", "document"),
+            "curso_analisis_datos_python_sql"
+        );
+        assert_eq!(
+            slugify("Introduction to the Art of Programming in Rust for Beginners", "document"),
+            "introduction_to_art_programming_rust_beginners"
+        );
+        assert_eq!(slugify("de da do e para", "document"), "de_da_do_e_para");
+        assert_eq!(slugify("  --- / !!!  ", "document"), "document");
+
+        let long_slug = slugify(
+            "Desenvolvimento Sistemas Distribuidos Computacao Nuvem Seguranca Informacao Aplicada Engenharia Software",
+            "document",
+        );
+        assert_eq!(
+            long_slug,
+            "desenvolvimento_sistemas_distribuidos_computacao_nuvem_seguranca_informacao"
+        );
+        assert!(long_slug.len() <= MAX_SLUG_LENGTH);
+
+        assert_eq!(slugify(&"a".repeat(100), "document"), "a".repeat(MAX_SLUG_LENGTH));
+    }
+
+    #[test]
+    fn builds_document_location_with_acronym_and_omits_unknown_parts() {
+        assert_eq!(
+            document_location(
+                "certificate",
+                "2024",
+                Some("Instituto Federal Sul-rio-grandense (IFSul)"),
+                "Banco de Dados",
+            )
+            .unwrap(),
+            (PathBuf::from("2024/ifsul"), "banco_dados_ifsul_2024".into())
+        );
+        assert_eq!(
+            document_location("course", "2025", Some("Udemy"), "AI e Segurança").unwrap(),
+            (PathBuf::from("2025/udemy"), "ai_seguranca_udemy_2025".into())
+        );
+        assert_eq!(
+            document_location(
+                "course",
+                "2024",
+                Some("Instituto Federal (Campus Pelotas) (IFSul)"),
+                "Banco de Dados",
+            )
+            .unwrap(),
+            (PathBuf::from("2024/ifsul"), "banco_dados_ifsul_2024".into())
+        );
+        assert_eq!(
+            document_location(
+                "course",
+                "2024",
+                Some("Universidade (Campus Pelotas)"),
+                "Banco de Dados",
+            )
+            .unwrap(),
+            (
+                PathBuf::from("2024/universidade_campus_pelotas"),
+                "banco_dados_universidade_campus_pelotas_2024".into()
+            )
+        );
+        assert_eq!(
+            document_location("course", "2025", Some("Udemy (2025)"), "Rust").unwrap(),
+            (PathBuf::from("2025/udemy_2025"), "rust_udemy_2025_2025".into())
+        );
+        assert_eq!(
+            document_location("course", "2024", Some("IFSul"), "Banco de Dados (SQL)").unwrap(),
+            (PathBuf::from("2024/ifsul"), "banco_dados_sql_ifsul_2024".into())
+        );
+
+        for org in [None, Some(""), Some("Unknown"), Some("---")] {
+            assert_eq!(
+                document_location("certificate", "2024", org, "Banco de Dados").unwrap(),
+                (PathBuf::from("2024/unknown"), "banco_dados_2024".into())
+            );
+        }
+
+        assert_eq!(
+            document_location("certificate", "unknown", Some("IFSul"), "Banco de Dados").unwrap(),
+            (PathBuf::from("unknown/ifsul"), "banco_dados_ifsul".into())
+        );
+        assert_eq!(
+            document_location("certificate", "unknown", None, "Banco de Dados").unwrap(),
+            (PathBuf::from("unknown/unknown"), "banco_dados".into())
+        );
     }
 
     fn encoded_image(format: image::ImageFormat) -> Vec<u8> {
@@ -1930,7 +2079,7 @@ mod tests {
             assert_eq!(row.get::<String, _>("original_filename"), "original.pdf");
             assert_eq!(
                 row.get::<String, _>("stored_filename"),
-                "2026-course-title.pdf"
+                "title_2026.pdf"
             );
             assert_eq!(row.get::<String, _>("file_path"), path.to_string_lossy());
             assert_eq!(row.get::<String, _>("file_hash"), sha256(ORIGINAL_PDF));
@@ -2014,7 +2163,7 @@ mod tests {
             );
             let reorganized = document_file_path(&pool, &root, list[0].id).await.unwrap();
             assert!(!original.exists());
-            assert!(reorganized.ends_with("unknown-course-updated.pdf"));
+            assert!(reorganized.ends_with("updated_university.pdf"));
             assert_eq!(fs::read(&reorganized).unwrap(), ORIGINAL_PDF);
             assert_eq!(
                 sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM organizations")
@@ -2073,7 +2222,7 @@ mod tests {
             let first_path = register_document(&root, &pool, ORIGINAL_PDF, &document)
                 .await
                 .unwrap();
-            assert_eq!(first_path, root.join("2025/ifsul/2025-course-original.pdf"));
+            assert_eq!(first_path, root.join("2025/ifsul/original_ifsul_2025.pdf"));
             let id = load_documents(&pool).await.unwrap()[0].id;
             document.organization = Some("USP".into());
             update_document_record(&root, &pool, id, &document, None)
@@ -2082,7 +2231,7 @@ mod tests {
             let relocated = document_file_path(&pool, &root, id).await.unwrap();
             assert_eq!(
                 relocated,
-                root.join("2025/usp/2025-course-original.pdf")
+                root.join("2025/usp/original_usp_2025.pdf")
                     .canonicalize()
                     .unwrap()
             );
@@ -2127,7 +2276,7 @@ mod tests {
             reorganize_documents(&pool, &target_dir, &[&legacy_dir])
                 .await
                 .unwrap();
-            let expected = target_dir.join("2025/ifsul/2025-course-legacy.pdf");
+            let expected = target_dir.join("2025/ifsul/legacy_ifsul_2025.pdf");
             assert!(expected.exists());
             assert!(!legacy_file.exists());
             assert_eq!(fs::read(&expected).unwrap(), ORIGINAL_PDF);
@@ -2151,7 +2300,7 @@ mod tests {
             reorganize_documents(&pool, &custom_dir, &[&target_dir, &legacy_dir])
                 .await
                 .unwrap();
-            let custom_expected = custom_dir.join("2025/ifsul/2025-course-legacy.pdf");
+            let custom_expected = custom_dir.join("2025/ifsul/legacy_ifsul_2025.pdf");
             assert!(custom_expected.exists());
             assert!(!expected.exists());
             fs::remove_dir_all(root).unwrap();
