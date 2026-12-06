@@ -225,6 +225,24 @@ test("documentation includes complete trilingual content across all interactive 
 test("README links only to the unified HTML documentation", () => {
   const readme = fs.readFileSync(readmePath, "utf8");
   assert.ok(readme.includes("docs/index.html"));
+  assert.ok(readme.includes("public/certdex-logo-lockup.svg"));
+  assert.ok(readme.includes("docs/certdex-logo-lockup-light.svg"));
   assert.equal(readme.includes("docs/usage.md"), false);
   assert.equal(readme.includes("docs/technical.md"), false);
+});
+
+test("brand SVG assets exist without comments or live text and docs uses public symbol", () => {
+  for (const relPath of [
+    "public/certdex-logo.svg",
+    "public/certdex-logo-lockup.svg",
+    "docs/certdex-logo-lockup-light.svg",
+  ]) {
+    const svg = fs.readFileSync(path.join(rootDir, relPath), "utf8");
+    assert.ok(svg.includes("<svg"), `${relPath} must contain <svg`);
+    assert.equal(svg.includes("<!--"), false, `${relPath} must not contain XML comments`);
+    assert.equal(svg.includes("<text"), false, `${relPath} must not contain <text elements`);
+  }
+
+  assert.ok(html.includes('src="../public/certdex-logo.svg"'));
+  assert.equal(html.includes('d="M 52 24 H 160 L 208 72 V 232 H 52 Z"'), false);
 });

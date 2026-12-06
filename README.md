@@ -1,4 +1,10 @@
-# Certdex
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="public/certdex-logo-lockup.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="docs/certdex-logo-lockup-light.svg" />
+    <img src="docs/certdex-logo-lockup-light.svg" alt="Certdex" width="240" />
+  </picture>
+</h1>
 
 Certdex is an offline desktop app for cataloging PDF and image certificates. It extracts text from each file, runs a local LLM through Ollama to fill in metadata, stores everything in a local SQLite database, and exports filtered PDF reports and LaTeX CVs.
 

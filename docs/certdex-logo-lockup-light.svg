@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 656 220" width="656" height="220" role="img" aria-labelledby="title">
+  <title id="title">Certdex</title>
+  <defs>
+    <linearGradient id="back-card-light" x1="60" y1="22" x2="206" y2="186" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6ea8fe" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#bb9af7" stop-opacity="0.68"/>
+    </linearGradient>
+    <linearGradient id="front-glass-light" x1="36" y1="48" x2="196" y2="226" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8f8f8" stop-opacity="0.24"/>
+      <stop offset="50%" stop-color="#f8f8f8" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#6ea8fe" stop-opacity="0.16"/>
+    </linearGradient>
+    <linearGradient id="front-rim-light" x1="36" y1="48" x2="196" y2="226" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#282828" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#6ea8fe" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#bb9af7" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="orb-top-light" x1="130" y1="130" x2="218" y2="188" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d2b8ff"/>
+      <stop offset="55%" stop-color="#bb9af7"/>
+      <stop offset="100%" stop-color="#6ea8fe"/>
+    </linearGradient>
+    <linearGradient id="orb-bottom-light" x1="136" y1="186" x2="218" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8f8f8"/>
+      <stop offset="100%" stop-color="#d4dce8"/>
+    </linearGradient>
+  </defs>
+  <g id="symbol" transform="translate(-14, -10) scale(0.95)">
+    <rect x="62" y="22" width="144" height="172" rx="28" fill="url(#back-card-light)" stroke="#282828" stroke-opacity="0.16" stroke-width="2.5"/>
+    <rect x="38" y="46" width="148" height="176" rx="28" fill="#282828" fill-opacity="0.86"/>
+    <rect x="38" y="46" width="148" height="176" rx="28" fill="url(#front-glass-light)" stroke="url(#front-rim-light)" stroke-width="3.5"/>
+    <path d="M 66 49 H 158" fill="none" stroke="#f8f8f8" stroke-opacity="0.72" stroke-width="3" stroke-linecap="round"/>
+    <rect x="64" y="82" width="90" height="14" rx="7" fill="#f8f8f8" fill-opacity="0.96"/>
+    <rect x="64" y="110" width="62" height="11" rx="5.5" fill="#f8f8f8" fill-opacity="0.62"/>
+    <rect x="64" y="134" width="44" height="11" rx="5.5" fill="#bb9af7" fill-opacity="0.92"/>
+    <circle cx="178" cy="184" r="44" fill="#282828" stroke="#f8f8f8" stroke-opacity="0.65" stroke-width="2.5"/>
+    <path d="M 142 180 A 36 36 0 0 1 214 180 Z" fill="url(#orb-top-light)"/>
+    <path d="M 142 188 A 36 36 0 0 0 214 188 Z" fill="url(#orb-bottom-light)"/>
+    <path d="M 154 164 A 25 25 0 0 1 188 153" fill="none" stroke="#f8f8f8" stroke-opacity="0.84" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="178" cy="184" r="14" fill="#282828"/>
+    <circle cx="178" cy="184" r="8.5" fill="#f8f8f8"/>
+  </g>
+  <g id="wordmark" transform="translate(242, 66)">
+    <path d="M 48 39 A 21 21 0 1 0 48 73" fill="none" stroke="#282828" stroke-width="12" stroke-linecap="round"/>
+    <path d="M 71 55 H 111 A 20.5 20.5 0 1 0 105 71" fill="none" stroke="#282828" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 131 35 V 77 M 131 50 A 17 17 0 0 1 153 35" fill="none" stroke="#282828" stroke-width="12" stroke-linecap="round"/>
+    <path d="M 176 15 V 65 A 12 12 0 0 0 188 77 H 194 M 164 36 H 192" fill="none" stroke="#282828" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 248 15 V 77 M 248 56 A 21 21 0 1 1 248 55.9 Z" fill="none" stroke="#282828" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 270 55 H 310 A 20.5 20.5 0 1 0 304 71" fill="none" stroke="#282828" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M 332 36 L 368 77 M 368 36 L 332 77" fill="none" stroke="#282828" stroke-width="12" stroke-linecap="round"/>
+  </g>
+</svg>

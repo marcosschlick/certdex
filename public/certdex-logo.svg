@@ -1,12 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
-  <title>Certdex</title>
-  <path fill="#282828" d="M 52 24 H 160 L 208 72 V 232 H 52 Z"/>
-  <path fill="#f8f8f8" d="M 160 24 V 72 H 208 Z"/>
-  <rect x="76" y="108" width="88" height="12" fill="#f8f8f8"/>
-  <rect x="76" y="136" width="56" height="12" fill="#f8f8f8"/>
-  <circle cx="172" cy="184" r="44" fill="#282828"/>
-  <path fill="#bb9af7" d="M 138 180 A 34 34 0 0 1 206 180 Z"/>
-  <path fill="#f8f8f8" d="M 138 188 A 34 34 0 0 0 206 188 Z"/>
-  <circle cx="172" cy="184" r="15" fill="#282828"/>
-  <circle cx="172" cy="184" r="9" fill="#f8f8f8"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">Certdex</title>
+  <defs>
+    <linearGradient id="back-card" x1="60" y1="22" x2="206" y2="186" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#6ea8fe" stop-opacity="0.78"/>
+      <stop offset="100%" stop-color="#bb9af7" stop-opacity="0.50"/>
+    </linearGradient>
+    <linearGradient id="front-glass" x1="36" y1="48" x2="196" y2="226" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8f8f8" stop-opacity="0.30"/>
+      <stop offset="48%" stop-color="#f8f8f8" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#6ea8fe" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="front-rim" x1="36" y1="48" x2="196" y2="226" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8f8f8" stop-opacity="0.88"/>
+      <stop offset="45%" stop-color="#f8f8f8" stop-opacity="0.26"/>
+      <stop offset="100%" stop-color="#6ea8fe" stop-opacity="0.55"/>
+    </linearGradient>
+    <linearGradient id="orb-top" x1="130" y1="130" x2="218" y2="188" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#d2b8ff"/>
+      <stop offset="55%" stop-color="#bb9af7"/>
+      <stop offset="100%" stop-color="#6ea8fe"/>
+    </linearGradient>
+    <linearGradient id="orb-bottom" x1="136" y1="186" x2="218" y2="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#f8f8f8" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#c9d2e3" stop-opacity="0.84"/>
+    </linearGradient>
+  </defs>
+  <rect x="62" y="22" width="144" height="172" rx="28" fill="url(#back-card)" stroke="#f8f8f8" stroke-opacity="0.42" stroke-width="2.5"/>
+  <rect x="38" y="46" width="148" height="176" rx="28" fill="#2a2d37" fill-opacity="0.72"/>
+  <rect x="38" y="46" width="148" height="176" rx="28" fill="url(#front-glass)" stroke="url(#front-rim)" stroke-width="3.5"/>
+  <path d="M 66 49 H 158" fill="none" stroke="#f8f8f8" stroke-opacity="0.86" stroke-width="3" stroke-linecap="round"/>
+  <rect x="64" y="82" width="90" height="14" rx="7" fill="#f8f8f8" fill-opacity="0.94"/>
+  <rect x="64" y="110" width="62" height="11" rx="5.5" fill="#f8f8f8" fill-opacity="0.56"/>
+  <rect x="64" y="134" width="44" height="11" rx="5.5" fill="#bb9af7" fill-opacity="0.88"/>
+  <circle cx="178" cy="184" r="44" fill="#22242a" stroke="#f8f8f8" stroke-opacity="0.45" stroke-width="2.5"/>
+  <path d="M 142 180 A 36 36 0 0 1 214 180 Z" fill="url(#orb-top)"/>
+  <path d="M 142 188 A 36 36 0 0 0 214 188 Z" fill="url(#orb-bottom)"/>
+  <path d="M 154 164 A 25 25 0 0 1 188 153" fill="none" stroke="#f8f8f8" stroke-opacity="0.84" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="178" cy="184" r="14" fill="#22242a"/>
+  <circle cx="178" cy="184" r="8.5" fill="#f8f8f8"/>
 </svg>

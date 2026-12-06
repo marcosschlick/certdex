@@ -125,6 +125,10 @@ test("loads profile photo blob URL, revokes previous URL on refresh/unmount, and
   app.find(() => false);
   await new Promise(setImmediate);
 
+  const brand = app.find((node) => node.type === "img" && node.props.className === "brand-lockup");
+  assert.equal(brand?.props.src, "/certdex-logo-lockup.svg");
+  assert.equal(brand?.props.alt, "Certdex");
+
   const img = () => app.find((node) => node.type === "img" && node.props.alt === "Profile");
   assert.equal(img().props.src, "blob:photo-1");
   assert.equal(created.length, 1);

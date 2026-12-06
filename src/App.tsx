@@ -154,8 +154,7 @@ function App() {
     <div className={page === "chat" ? "app app-chat" : "app"}>
       <aside className="sidebar liquid-glass">
         <div className="brand">
-          <img src="/certdex-logo.svg" alt="" className="brand-logo" />
-          <span>Certdex</span>
+          <img src="/certdex-logo-lockup.svg" alt="Certdex" className="brand-lockup" />
         </div>
         <div className="sidebar-photo">
           {photoUrl ? <img src={photoUrl} alt={t("app.profileAlt")} /> : (
