@@ -1078,8 +1078,8 @@
                 <span class="stack-chip">Tauri 2 (Rust)</span>
                 <span class="stack-chip">React 19 + TypeScript</span>
                 <span class="stack-chip">SQLite + FTS5</span>
-                <span class="stack-chip">Ollama qwen3:1.7b</span>
-                <span class="stack-chip">nomic-embed-text</span>
+                <span class="stack-chip">Ollama qwen3.5:2b</span>
+                <span class="stack-chip">embeddinggemma</span>
                 <span class="stack-chip">LaTeX (pdflatex)</span>
               </div>
 
@@ -1249,6 +1249,7 @@
             <button type="button" class="glass-option chip-button" role="tab" data-arch="schema" aria-selected="true" data-i18n="arch.tabSchema"></button>
             <button type="button" class="glass-option chip-button" role="tab" data-arch="modules" aria-selected="false" data-i18n="arch.tabModules"></button>
             <button type="button" class="glass-option chip-button" role="tab" data-arch="location" aria-selected="false" data-i18n="arch.tabLocation"></button>
+            <button type="button" class="glass-option chip-button" role="tab" data-arch="env" aria-selected="false" data-i18n="arch.tabEnv"></button>
           </div>
 
           <div class="surface-panel documents-table">
@@ -1294,10 +1295,20 @@
             <div class="command-card">
               <div class="command-head">
                 <span class="command-title" data-i18n="setup.cmd2Title"></span>
-                <button type="button" class="glass-option liquid-glass-chip chip-button copy-btn" data-copy="ollama pull qwen3:1.7b && ollama pull nomic-embed-text" data-i18n="setup.copy"></button>
+                <button type="button" class="glass-option liquid-glass-chip chip-button copy-btn" data-copy="ollama pull qwen3.5:2b && ollama pull embeddinggemma" data-i18n="setup.copy"></button>
               </div>
               <div class="surface-panel command-box">
-                <pre>ollama pull qwen3:1.7b && ollama pull nomic-embed-text</pre>
+                <pre>ollama pull qwen3.5:2b && ollama pull embeddinggemma</pre>
+              </div>
+            </div>
+
+            <div class="command-card">
+              <div class="command-head">
+                <span class="command-title" data-i18n="setup.cmd5Title"></span>
+                <button type="button" class="glass-option liquid-glass-chip chip-button copy-btn" data-copy="sudo apt install texlive-latex-base texlive-latex-extra texlive-lang-portuguese texlive-lang-spanish" data-i18n="setup.copy"></button>
+              </div>
+              <div class="surface-panel command-box">
+                <pre>sudo apt install texlive-latex-base texlive-latex-extra texlive-lang-portuguese texlive-lang-spanish</pre>
               </div>
             </div>
 
@@ -1376,17 +1387,17 @@
             "nav.setup": "Setup & commands",
             "hero.eyebrow": "Offline Desktop Guide",
             "hero.title": "Your certificates, organized and searchable offline.",
-            "hero.lead": "Certdex reads PDF, PNG, and JPG certificates, extracts text with Poppler and Tesseract OCR, fills in metadata locally using regex and Ollama (qwen3:1.7b), and stores everything in SQLite.",
+            "hero.lead": "Certdex reads PDF, PNG, and JPG certificates, extracts text with Poppler and Tesseract OCR, fills in metadata locally using regex and Ollama (qwen3.5:2b), and stores everything in SQLite.",
             "hero.ctaScreens": "Explore screens",
             "hero.ctaSetup": "Setup commands",
             "hero.shotAlt": "Certdex Documents screen showing search filters, workload chip, and registered certificates",
-            "hero.shotCaption": "Documents catalog: text search, type/year/tag filters, workload sum, PDF reports, and LaTeX CV export.",
+            "hero.shotCaption": "Documents catalog: text search, type/year/tag filters, workload sum, and filtered PDF reports.",
             "facts.localTitle": "Local files and database",
-            "facts.localBody": "Documents are hashed, copied into your configured folder (~/Certdex by default), and indexed in SQLite app.db.",
+            "facts.localBody": "Documents are deduplicated by SHA-256, organized inside your configured folder (~/Certdex by default), and indexed in SQLite app.db running in WAL mode.",
             "facts.typesTitle": "11 document types",
             "facts.typesBody": "Certificate, course, article, proceedings, presentation, event, award, project, internship, monitoring, and other.",
             "facts.languagesTitle": "3 built-in languages",
-            "facts.languagesBody": "English, Brazilian Portuguese, and Uruguayan Spanish across interface labels, chat answers, PDF reports, and generated CVs.",
+            "facts.languagesBody": "English, Brazilian Portuguese, and Uruguayan Spanish across interface labels, chat answers, PDF reports, and per-locale CV content (with optional local Ollama translation).",
             "usage.title": "Usage guide",
             "usage.intro": "Follow the day-to-day workflows from initial profile setup to catalog search, chat lookup, PDF reports, and LaTeX CV generation.",
             "usage.tabSetup": "Profile & residence",
@@ -1395,38 +1406,40 @@
             "usage.tabReport": "PDF reports",
             "usage.tabCv": "LaTeX CVs",
             "screens.title": "Inside the app",
-            "screens.intro": "Certdex has three views in the main sidebar. Switch tabs below to see each screen and what it handles.",
+            "screens.intro": "Certdex organizes navigation into four sidebar views (Documents, Resume, Chat, and Profile) plus a Settings popover for switching the interface language. The tabs below highlight Documents, Chat, and Profile, while Resume houses the multilingual CV editor, Ollama translation, and LaTeX PDF generator.",
             "screens.tabDocuments": "Documents",
             "screens.tabChat": "Chat",
             "screens.tabProfile": "Profile",
             "pipeline.title": "How files get read",
-            "pipeline.intro": "When you pick a file, Certdex splits the job: regular expressions handle deterministic patterns like dates and URLs, and Ollama handles open text like titles and institutions.",
-            "pipeline.step0Label": "SHA-256 & duplicate check",
-            "pipeline.step1Label": "PDF text & Tesseract OCR",
+            "pipeline.intro": "When you pick a file, Certdex transfers raw bytes once over binary IPC, splits deterministic patterns (regex) from semantic fields (qwen3.5:2b), and verifies extracted text locally.",
+            "pipeline.step0Label": "Binary IPC, SHA-256 & staging",
+            "pipeline.step1Label": "PDF text & parallel OCR",
             "pipeline.step2Label": "Regex field autofill",
-            "pipeline.step3Label": "Ollama qwen3:1.7b metadata",
-            "pipeline.step4Label": "SQLite FTS5 and background embeddings",
+            "pipeline.step3Label": "Ollama qwen3.5:2b & grounding",
+            "pipeline.step4Label": "SQLite WAL, FTS5 & batch vectors",
             "ai.title": "Search and local AI",
-            "ai.intro": "Certdex runs two Ollama models on http://localhost:11434 so certificates never leave your computer, and falls back to keyword search when Ollama is off.",
+            "ai.intro": "Certdex uses qwen3.5:2b and embeddinggemma on http://localhost:11434 (configurable via CERTDEX_OLLAMA_*), routes chat intents locally in Rust, streams chat replies, and falls back to SQLite FTS5, exact counts, and direct listings when Ollama is off.",
             "ai.isolated": "Run a separate Ollama instance with a short idle timeout",
             "ai.modeOnline": "Ollama running",
             "ai.modeOffline": "Ollama stopped",
             "ai.guardTitle": "ID grounding check",
             "ai.guardBadge": "chat.rs",
-            "ai.guardBody": "After receiving a reply from qwen3:1.7b, Certdex validates returned document IDs against the exact records passed to the prompt so the chat cannot cite missing files.",
+            "ai.guardBody": "After receiving a reply from qwen3.5:2b, Certdex validates returned document IDs against the exact records passed to the prompt so the chat cannot cite missing files.",
             "arch.title": "Database and codebase",
-            "arch.intro": "SQLite stores normalized records in app.db, React talks to Rust handlers through Tauri invoke commands, and residence catalogs ship offline.",
+            "arch.intro": "SQLite stores normalized records in app.db, React talks to Rust handlers through Tauri invoke commands and channels, and residence catalogs ship offline.",
             "arch.tabSchema": "SQLite tables",
             "arch.tabModules": "Source files",
             "arch.tabLocation": "Residence catalog",
+            "arch.tabEnv": "Environment",
             "setup.eyebrow": "Local Setup",
             "setup.title": "Setup and commands",
-            "setup.intro": "On Debian or Ubuntu, install the native Tauri package with APT to obtain the PDF and OCR dependencies. Install Ollama and download the models once if you want local AI, and install pdflatex (such as TeX Live) separately if you want optional LaTeX CV PDF generation. Source builds additionally require Node.js, Rust and the Tauri development dependencies.",
+            "setup.intro": "On Debian or Ubuntu, install the native Tauri .deb package with APT to obtain WebView, Poppler, and Tesseract OCR dependencies. Install Ollama and pull qwen3.5:2b and embeddinggemma once for local AI, and install pdflatex (TeX Live packages) separately for optional LaTeX CV PDF generation. Source builds additionally require Node.js 22.12+, Rust, and Tauri development dependencies.",
             "setup.nativeTitle": "Install the Debian package from the build output",
             "setup.cmd1Title": "PDF and OCR tools (Debian / Ubuntu)",
             "setup.cmd2Title": "Optional models with Ollama running",
             "setup.cmd3Title": "Install dependencies and run dev app",
             "setup.cmd4Title": "Build and run frontend and Rust tests",
+            "setup.cmd5Title": "Optional LaTeX packages for CVs (Debian / Ubuntu)",
             "setup.copy": "Copy",
             "setup.copied": "Copied",
             "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5, local Ollama, and LaTeX."
@@ -1456,17 +1469,17 @@
             "nav.setup": "Instalação e comandos",
             "hero.eyebrow": "Guia Offline",
             "hero.title": "Seus certificados organizados e pesquisáveis offline.",
-            "hero.lead": "O Certdex lê certificados em PDF, PNG e JPG, extrai texto com Poppler e Tesseract OCR, preenche metadados localmente com regex e Ollama (qwen3:1.7b) e salva tudo no SQLite.",
+            "hero.lead": "O Certdex lê certificados em PDF, PNG e JPG, extrai texto com Poppler e Tesseract OCR, preenche metadados localmente com regex e Ollama (qwen3.5:2b) e salva tudo no SQLite.",
             "hero.ctaScreens": "Ver telas",
             "hero.ctaSetup": "Comandos de instalação",
             "hero.shotAlt": "Tela de Documentos do Certdex mostrando filtros, carga horária total e tabela de registros",
-            "hero.shotCaption": "Catálogo de Documentos: busca textual, filtros por tipo/ano/tag, carga horária, relatório em PDF e currículos em LaTeX.",
+            "hero.shotCaption": "Catálogo de Documentos: busca textual, filtros por tipo/ano/tag, carga horária e relatórios em PDF filtrados.",
             "facts.localTitle": "Arquivos e banco locais",
-            "facts.localBody": "Cada arquivo recebe hash SHA-256, vai para a pasta configurada (~/Certdex por padrão) e fica indexado no SQLite app.db.",
+            "facts.localBody": "Cada arquivo passa por deduplicação SHA-256, vai para a pasta configurada (~/Certdex por padrão) e fica indexado no SQLite app.db em modo WAL.",
             "facts.typesTitle": "11 tipos de documento",
             "facts.typesBody": "Certificado, curso, artigo, anais, apresentação, evento, prêmio, projeto, estágio, monitoria e outro.",
             "facts.languagesTitle": "3 idiomas integrados",
-            "facts.languagesBody": "Português do Brasil, Inglês e Espanhol do Uruguai na interface, nas respostas do chat, nos relatórios em PDF e nos currículos.",
+            "facts.languagesBody": "Português do Brasil, Inglês e Espanhol do Uruguai na interface, nas respostas do chat, nos relatórios em PDF e no conteúdo de currículo por idioma (com tradução opcional via Ollama).",
             "usage.title": "Guia de uso",
             "usage.intro": "Veja passo a passo como configurar o perfil inicial, cadastrar certificados, pesquisar no catálogo ou no Chat e exportar relatórios em PDF ou currículos em LaTeX.",
             "usage.tabSetup": "Perfil e residência",
@@ -1475,38 +1488,40 @@
             "usage.tabReport": "Relatórios PDF",
             "usage.tabCv": "Currículos LaTeX",
             "screens.title": "Por dentro do aplicativo",
-            "screens.intro": "O Certdex divide a navegação lateral em três telas. Troque de aba abaixo para ver cada tela e o que ela faz.",
+            "screens.intro": "O Certdex organiza a barra lateral em quatro telas (Documentos, Currículo, Chat e Perfil) mais o menu Configurações para troca rápida de idioma. Abaixo estão as capturas de Documentos, Chat e Perfil; a tela Currículo concentra o editor multilíngue, a tradução via Ollama e o gerador de PDF em LaTeX.",
             "screens.tabDocuments": "Documentos",
             "screens.tabChat": "Chat",
             "screens.tabProfile": "Perfil",
             "pipeline.title": "Como os arquivos são lidos",
-            "pipeline.intro": "Ao selecionar um arquivo, o Certdex separa o trabalho: expressões regulares cuidam de campos fixos como datas e URLs, enquanto o Ollama interpreta texto livre como título e instituição.",
-            "pipeline.step0Label": "Hash SHA-256 e duplicidade",
-            "pipeline.step1Label": "Texto PDF e Tesseract OCR",
+            "pipeline.intro": "Ao selecionar um arquivo, o Certdex envia os bytes por IPC binário, separa padrões determinísticos (regex) de campos semânticos (qwen3.5:2b) e valida o texto extraído localmente.",
+            "pipeline.step0Label": "IPC binário, SHA-256 e staging",
+            "pipeline.step1Label": "Texto PDF e OCR paralelo",
             "pipeline.step2Label": "Preenchimento com regex",
-            "pipeline.step3Label": "Metadados com qwen3:1.7b",
-            "pipeline.step4Label": "Índice SQLite FTS5 e vetores",
+            "pipeline.step3Label": "Ollama qwen3.5:2b e grounding",
+            "pipeline.step4Label": "SQLite WAL, FTS5 e vetores em lote",
             "ai.title": "Busca e IA local",
-            "ai.intro": "O Certdex usa dois modelos locais do Ollama em http://localhost:11434 para manter seus certificados na máquina, e volta para busca por palavras-chave se o Ollama estiver fechado.",
+            "ai.intro": "O Certdex usa qwen3.5:2b e embeddinggemma em http://localhost:11434 (configurável via CERTDEX_OLLAMA_*), roteia intenções localmente em Rust, transmite respostas do chat em streaming e faz fallback para SQLite FTS5, contagens e listagens diretas sem o Ollama.",
             "ai.isolated": "Execute uma instância separada do Ollama com tempo de espera menor",
             "ai.modeOnline": "Ollama ativo",
             "ai.modeOffline": "Ollama desligado",
             "ai.guardTitle": "Validação de IDs citados",
             "ai.guardBadge": "chat.rs",
-            "ai.guardBody": "Depois da resposta do modelo qwen3:1.7b, o backend valida cada ID retornado contra a lista exata enviada ao prompt para evitar citações inventadas.",
+            "ai.guardBody": "Depois da resposta do modelo qwen3.5:2b, o backend valida cada ID retornado contra a lista exata enviada ao prompt para evitar citações inventadas.",
             "arch.title": "Banco de dados e estrutura",
-            "arch.intro": "O SQLite guarda os dados normalizados em app.db, os componentes React chamam o backend em Rust via comandos Tauri e as listas de localidades rodam offline.",
+            "arch.intro": "O SQLite guarda os dados normalizados em app.db, os componentes React chamam o backend em Rust via comandos e canais Tauri e as listas de localidades rodam offline.",
             "arch.tabSchema": "Tabelas SQLite",
             "arch.tabModules": "Arquivos do código",
             "arch.tabLocation": "Catálogo de localidades",
+            "arch.tabEnv": "Variáveis de ambiente",
             "setup.eyebrow": "Ambiente Local",
             "setup.title": "Instalação e comandos",
-            "setup.intro": "No Debian ou Ubuntu, instale o pacote nativo do Tauri com o APT para obter as dependências de PDF e OCR. Para usar IA local, instale o Ollama e baixe os modelos uma vez; para gerar currículos em LaTeX opcionalmente, instale o pdflatex (como o TeX Live) à parte. Para compilar a partir do código, instale também Node.js, Rust e as dependências de desenvolvimento do Tauri.",
+            "setup.intro": "No Debian ou Ubuntu, instale o pacote nativo .deb do Tauri com o APT para obter WebView, Poppler e Tesseract OCR. Para IA local, instale o Ollama e baixe qwen3.5:2b e embeddinggemma uma vez; para currículos em LaTeX opcionais, instale o pdflatex (pacotes TeX Live) à parte. Compilar a partir do código exige Node.js 22.12+, Rust e as dependências de desenvolvimento do Tauri.",
             "setup.nativeTitle": "Instalar o pacote Debian gerado pelo build",
             "setup.cmd1Title": "Ferramentas de PDF e OCR (Debian / Ubuntu)",
             "setup.cmd2Title": "Modelos opcionais com o Ollama ativo",
             "setup.cmd3Title": "Instalar dependências e rodar em dev",
             "setup.cmd4Title": "Compilar e rodar testes do frontend e do Rust",
+            "setup.cmd5Title": "Pacotes LaTeX opcionais para currículos (Debian / Ubuntu)",
             "setup.copy": "Copiar",
             "setup.copied": "Copiado",
             "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5, Ollama local e LaTeX."
@@ -1536,17 +1551,17 @@
             "nav.setup": "Instalación y comandos",
             "hero.eyebrow": "Guía Offline",
             "hero.title": "Tus certificados ordenados y buscables sin conexión.",
-            "hero.lead": "Certdex lee certificados en PDF, PNG y JPG, extrae el texto con Poppler y Tesseract OCR, completa metadatos localmente con regex y Ollama (qwen3:1.7b) y guarda todo en SQLite.",
+            "hero.lead": "Certdex lee certificados en PDF, PNG y JPG, extrae el texto con Poppler y Tesseract OCR, completa metadatos localmente con regex y Ollama (qwen3.5:2b) y guarda todo en SQLite.",
             "hero.ctaScreens": "Ver pantallas",
             "hero.ctaSetup": "Comandos de instalación",
             "hero.shotAlt": "Pantalla Documentos de Certdex mostrando filtros, carga horaria total y registros",
-            "hero.shotCaption": "Catálogo de Documentos: búsqueda de texto, filtros por tipo/año/etiqueta, suma de horas, reporte en PDF y currículums LaTeX.",
+            "hero.shotCaption": "Catálogo de Documentos: búsqueda de texto, filtros por tipo/año/etiqueta, suma de horas e informes PDF filtrados.",
             "facts.localTitle": "Archivos y base locales",
-            "facts.localBody": "Cada archivo obtiene su hash SHA-256, se copia a tu carpeta configurada (~/Certdex por defecto) y se indexa en SQLite app.db.",
+            "facts.localBody": "Cada archivo se deduplica por SHA-256, se organiza en tu carpeta configurada (~/Certdex por defecto) y queda indexado en SQLite app.db en modo WAL.",
             "facts.typesTitle": "11 tipos de documento",
             "facts.typesBody": "Certificado, curso, artículo, actas, presentación, evento, premio, proyecto, pasantía, tutoría y otro.",
             "facts.languagesTitle": "3 idiomas integrados",
-            "facts.languagesBody": "Español de Uruguay, Inglés y Portugués de Brasil en la interfaz, las respuestas del chat, los informes en PDF y los currículums.",
+            "facts.languagesBody": "Español de Uruguay, Inglés y Portugués de Brasil en la interfaz, las respuestas del chat, los informes en PDF y el contenido del currículum por idioma (con traducción opcional vía Ollama).",
             "usage.title": "Guía de uso",
             "usage.intro": "Repasá paso a paso cómo configurar tu perfil inicial, registrar certificados, buscar en la lista o en el Chat y exportar informes PDF o currículums en LaTeX.",
             "usage.tabSetup": "Perfil y residencia",
@@ -1555,38 +1570,40 @@
             "usage.tabReport": "Informes PDF",
             "usage.tabCv": "Currículums LaTeX",
             "screens.title": "Por dentro de la aplicación",
-            "screens.intro": "Certdex organiza la barra lateral en tres vistas. Cambiá de pestaña abajo para ver cada pantalla y lo que hace.",
+            "screens.intro": "Certdex organiza la barra lateral en cuatro vistas (Documentos, Currículum, Chat y Perfil) además del menú Configuración para cambiar el idioma. Abajo se muestran Documentos, Chat y Perfil, mientras Currículum reúne el editor multilingüe, la traducción con Ollama y el generador PDF en LaTeX.",
             "screens.tabDocuments": "Documentos",
             "screens.tabChat": "Chat",
             "screens.tabProfile": "Perfil",
             "pipeline.title": "Cómo se leen los archivos",
-            "pipeline.intro": "Al elegir un archivo, Certdex divide el trabajo: las expresiones regulares detectan datos fijos como fechas y URLs, y Ollama interpreta texto abierto como títulos e instituciones.",
-            "pipeline.step0Label": "Hash SHA-256 y duplicados",
-            "pipeline.step1Label": "Texto PDF y Tesseract OCR",
+            "pipeline.intro": "Al elegir un archivo, Certdex envía los bytes mediante IPC binario, separa patrones fijos (regex) de campos semánticos (qwen3.5:2b) y valida el texto extraído localmente.",
+            "pipeline.step0Label": "IPC binario, SHA-256 y staging",
+            "pipeline.step1Label": "Texto PDF y OCR paralelo",
             "pipeline.step2Label": "Autocompletado con regex",
-            "pipeline.step3Label": "Metadatos con qwen3:1.7b",
-            "pipeline.step4Label": "Índice SQLite FTS5 y vectores",
+            "pipeline.step3Label": "Ollama qwen3.5:2b y grounding",
+            "pipeline.step4Label": "SQLite WAL, FTS5 y vectores en lote",
             "ai.title": "Búsqueda e IA local",
-            "ai.intro": "Certdex ejecuta dos modelos locales en http://localhost:11434 para que tus documentos no salgan de la máquina, y vuelve a búsqueda por palabras clave cuando Ollama está apagado.",
+            "ai.intro": "Certdex ejecuta qwen3.5:2b y embeddinggemma en http://localhost:11434 (configurable con CERTDEX_OLLAMA_*), enruta intenciones localmente en Rust, transmite respuestas en streaming y vuelve a SQLite FTS5, recuentos y listados directos cuando Ollama está apagado.",
             "ai.isolated": "Ejecutá una instancia separada de Ollama con un tiempo de espera más corto",
             "ai.modeOnline": "Ollama activo",
             "ai.modeOffline": "Ollama apagado",
             "ai.guardTitle": "Control de IDs citados",
             "ai.guardBadge": "chat.rs",
-            "ai.guardBody": "Después de recibir la respuesta de qwen3:1.7b, el backend verifica los IDs devueltos contra los registros enviados al prompt para evitar citas inexistentes.",
+            "ai.guardBody": "Después de recibir la respuesta de qwen3.5:2b, el backend verifica los IDs devueltos contra los registros enviados al prompt para evitar citas inexistentes.",
             "arch.title": "Base de datos y estructura",
-            "arch.intro": "SQLite guarda los registros normalizados en app.db, los componentes React llaman al backend en Rust mediante comandos Tauri y el catálogo de localidades funciona offline.",
+            "arch.intro": "SQLite guarda los registros normalizados en app.db, los componentes React llaman al backend en Rust mediante comandos y canales Tauri y el catálogo de localidades funciona offline.",
             "arch.tabSchema": "Tablas SQLite",
             "arch.tabModules": "Archivos del código",
             "arch.tabLocation": "Catálogo de localidades",
+            "arch.tabEnv": "Variables de entorno",
             "setup.eyebrow": "Entorno Local",
             "setup.title": "Instalación y comandos",
-            "setup.intro": "En Debian o Ubuntu, instalá el paquete nativo de Tauri con APT para obtener las dependencias de PDF y OCR. Para usar IA local, instalá Ollama y descargá los modelos una vez; para generar currículums en LaTeX de forma opcional, instalá pdflatex (como TeX Live) por separado. Para compilar desde el código fuente, instalá también Node.js, Rust y las dependencias de desarrollo de Tauri.",
+            "setup.intro": "En Debian o Ubuntu, instalá el paquete nativo .deb de Tauri con APT para obtener WebView, Poppler y Tesseract OCR. Para usar IA local, instalá Ollama y descargá qwen3.5:2b y embeddinggemma una vez; para generar currículums en LaTeX opcionalmente, instalá pdflatex (paquetes TeX Live) por separado. Compilar desde el código fuente requiere Node.js 22.12+, Rust y las dependencias de desarrollo de Tauri.",
             "setup.nativeTitle": "Instalar el paquete Debian generado al compilar",
             "setup.cmd1Title": "Herramientas PDF y OCR (Debian / Ubuntu)",
             "setup.cmd2Title": "Modelos opcionales con Ollama activo",
             "setup.cmd3Title": "Instalar dependencias y correr en dev",
             "setup.cmd4Title": "Compilar y correr pruebas del frontend y Rust",
+            "setup.cmd5Title": "Paquetes LaTeX opcionales para currículums (Debian / Ubuntu)",
             "setup.copy": "Copiar",
             "setup.copied": "Copiado",
             "footer.summary": "Certdex: Tauri 2, React 19, TypeScript, SQLite FTS5, Ollama local y LaTeX."
@@ -1597,35 +1614,35 @@
           setup: {
             en: {
               kicker: "First launch & settings",
-              heading: "Initial profile setup and residence",
-              summary: "On first launch, Certdex asks you to complete your required contact and residence fields before opening the main workspace. After saving, full Profile editing unlocks optional links, summaries, and CV details.",
-              note: "Profile photo accepts PNG, JPEG, GIF, or WebP. Full edit mode adds headline, Google Scholar, additional info, education, experience, skills, and languages for CV generation.",
+              heading: "Initial profile setup, residence, and preferences",
+              summary: "On first launch, Certdex asks you to complete your required contact and residence fields before unlocking Documents, Resume, Chat, and Profile. Full editing mode unlocks original-ratio photo upload, documents folder configuration, and links, while language switching lives in the sidebar Settings popover.",
+              note: "Profile photo accepts PNG, JPEG, GIF, or WebP via binary upload and renders without cropping. Edit mode tracks changes with a sticky unsaved-changes save bar; CV editing and LaTeX export live on the separate Resume screen.",
               steps: [
-                ["Complete required fields", "Fill in name, email, phone, and location, then save to unlock Documents and Chat."],
+                ["Complete required fields", "Fill in name, email, phone, and residence, then save to unlock Documents, Resume, Chat, and Profile."],
                 ["Select residence offline", "Pick a country, then a state or department, then a city from the bundled offline catalogs."],
-                ["Optional CV details later", "Open Profile anytime to add social links, summaries, headline, education, experience, skills, and languages."]
+                ["Links, folder, photo, and language", "Open Profile for your photo, ~/Certdex folder, and social or academic links, and open Settings in the sidebar footer to switch between en, pt-BR, and es-UY anytime."]
               ]
             },
             "pt-BR": {
               kicker: "Primeiro acesso e ajustes",
-              heading: "Configuração inicial do perfil e residência",
-              summary: "Na primeira abertura, o Certdex pede os campos obrigatórios de contato e residência antes de liberar a área principal. Depois de salvar, a edição completa do Perfil libera links, resumos e dados opcionais de currículo.",
-              note: "A foto de perfil aceita PNG, JPEG, GIF ou WebP. O modo completo adiciona título profissional, Google Scholar, informações adicionais, formação, experiência, habilidades e idiomas para os currículos.",
+              heading: "Configuração inicial do perfil, residência e idioma",
+              summary: "Na primeira abertura, o Certdex pede os campos obrigatórios de contato e residência antes de liberar Documentos, Currículo, Chat e Perfil. A edição completa libera foto em proporção original, pasta de documentos e links, enquanto a troca de idioma fica no menu Configurações da barra lateral.",
+              note: "A foto de perfil aceita PNG, JPEG, GIF ou WebP via envio binário e preserva a proporção original. Uma barra fixa destaca alterações não salvas; a edição e geração de currículo ficam na tela separada Currículo.",
               steps: [
-                ["Preencha os campos obrigatórios", "Informe nome, e-mail, telefone e localização e salve para liberar Documentos e Chat."],
+                ["Preencha os campos obrigatórios", "Informe nome, e-mail, telefone e residência e salve para liberar Documentos, Currículo, Chat e Perfil."],
                 ["Escolha a residência offline", "Selecione país, depois estado ou departamento e depois cidade a partir dos catálogos locais."],
-                ["Dados opcionais de currículo", "Abra Perfil quando quiser para incluir links, resumos, título profissional, formação, experiência, habilidades e idiomas."]
+                ["Foto, pasta, links e idioma", "Use Perfil para gerenciar foto, pasta ~/Certdex e links acadêmicos ou sociais, e abra Configurações no rodapé da barra lateral para alternar entre en, pt-BR e es-UY."]
               ]
             },
             "es-UY": {
               kicker: "Primer inicio y ajustes",
-              heading: "Configuración inicial del perfil y residencia",
-              summary: "Al abrir la aplicación por primera vez, Certdex pide los campos obligatorios de contacto y residencia antes de habilitar el espacio principal. Luego, la edición completa de Perfil habilita enlaces, resúmenes y datos opcionales del currículum.",
-              note: "La foto de perfil acepta PNG, JPEG, GIF o WebP. El modo completo suma titular, Google Scholar, información adicional, educación, experiencia, habilidades e idiomas para generar currículums.",
+              heading: "Configuración inicial del perfil, residencia e idioma",
+              summary: "Al abrir la aplicación por primera vez, Certdex pide los campos obligatorios de contacto y residencia antes de habilitar Documentos, Currículum, Chat y Perfil. La edición completa habilita foto en proporción original, carpeta de documentos y enlaces, mientras el cambio de idioma vive en el menú Configuración de la barra lateral.",
+              note: "La foto de perfil acepta PNG, JPEG, GIF o WebP por transferencia binaria y se muestra sin recortes. Una barra fija avisa cambios sin guardar; la edición y exportación de CV están en la vista Currículum.",
               steps: [
-                ["Completá los campos obligatorios", "Ingresá nombre, correo, teléfono y ubicación y guardá para habilitar Documentos y Chat."],
+                ["Completá los campos obligatorios", "Ingresá nombre, correo, teléfono y residencia y guardá para habilitar Documentos, Currículum, Chat y Perfil."],
                 ["Elegí tu residencia offline", "Seleccioná país, luego departamento o estado y después ciudad desde los catálogos locales."],
-                ["Datos opcionales del CV después", "Abrí Perfil en cualquier momento para sumar enlaces, resúmenes, titular, educación, experiencia, habilidades e idiomas."]
+                ["Foto, carpeta, enlaces e idioma", "En Perfil configurás foto, carpeta ~/Certdex y enlaces académicos o sociales, y en Configuración al pie de la barra lateral cambiás entre en, pt-BR y es-UY."]
               ]
             }
           },
@@ -1633,37 +1650,37 @@
             en: {
               kicker: "Catalog workflow",
               heading: "Registering, editing, and deleting documents",
-              summary: "Open Documents and click New document to import certificates, extract fields, and organize managed copies on disk.",
-              note: "You can edit or delete any saved record later from the Documents list without losing files you do not replace.",
+              summary: "Open Documents and click New document to import certificates, extract fields with regex and qwen3.5:2b, and organize managed copies on disk.",
+              note: "The staged file stays cached in the backend during validation errors so you do not re-upload it, and saved records can be edited or deleted with two-step confirmation.",
               steps: [
-                ["Select a PDF, PNG, or JPG file", "Certdex hashes the bytes (SHA-256) immediately to block duplicate files."],
-                ["Extract text and prefill", "Extracts text (running OCR when needed), fills dates, workload hours, validation code, and URL via regex, and queries Ollama qwen3:1.7b when running."],
-                ["Review extracted metadata", "Verify document type, title, role, dates, workload hours, city, country, validation code, and validation URL."],
-                ["Add associations and save", "Fill in organization, event, people (with roles), and comma-separated tags, then click Register document to save the record and copy the file."]
+                ["Prepare file over binary IPC", "Selecting a PDF, PNG, or JPG sends raw bytes once via prepare_document to check the signature, hash with SHA-256 against duplicates, and stage the file."],
+                ["Extract text and prefill 8 regex fields", "Reads PDF text or runs parallel 200 DPI grayscale OCR fallback, then immediately fills dates, workload hours, city, country, validation code, and URL."],
+                ["Optional qwen3.5:2b semantic suggestions", "If Ollama is available, qwen3.5:2b suggests type, title, role, organization, and event without blocking your edits or overwriting fields you already typed."],
+                ["Add associations and save", "Complete organization, event, people (with roles), and tags, then click Register document to move the staged copy into ~/Certdex and update indexes."]
               ]
             },
             "pt-BR": {
               kicker: "Fluxo de cadastro",
               heading: "Registrar, editar e excluir documentos",
-              summary: "Abra Documentos e clique em Novo documento para importar certificados, preencher campos e organizar cópias gerenciadas em disco.",
-              note: "Qualquer documento salvo pode ser editado ou excluído depois pela lista principal com confirmação em dois cliques.",
+              summary: "Abra Documentos e clique em Novo documento para importar certificados, extrair campos com regex e qwen3.5:2b e organizar cópias gerenciadas em disco.",
+              note: "O arquivo fica em staging no backend mesmo após erros de validação para evitar reenvio, e qualquer registro salvo pode ser editado ou excluído com confirmação em dois cliques.",
               steps: [
-                ["Selecione um arquivo PDF, PNG ou JPG", "O Certdex calcula o hash SHA-256 na hora para impedir arquivos duplicados."],
-                ["Extraia o texto e preencha campos", "Lê o texto (usando OCR quando necessário), preenche datas, carga horária, código e URL por regex e consulta o modelo qwen3:1.7b se o Ollama estiver ativo."],
-                ["Revise os metadados sugeridos", "Confira tipo, título, papel, datas, carga horária, cidade, país, código de validação e URL de validação."],
-                ["Adicione associações e salve", "Informe organização, evento, pessoas (com papel) e tags separadas por vírgula, e clique em Registrar documento para salvar no banco e copiar o arquivo."]
+                ["Enviar arquivo via IPC binário", "Ao escolher PDF, PNG ou JPG, prepare_document envia os bytes brutos uma única vez, valida a assinatura, verifica duplicata SHA-256 e faz staging."],
+                ["Extrair texto e preencher 8 campos por regex", "Lê texto do PDF ou executa OCR paralelo em escala de cinza a 200 DPI, preenchendo na hora datas, horas, cidade, país, código e URL."],
+                ["Sugestões semânticas com qwen3.5:2b", "Com o Ollama ativo, o qwen3.5:2b sugere tipo, título, papel, organização e evento sem bloquear o formulário nem sobrescrever edições manuais."],
+                ["Adicionar associações e salvar", "Informe organização, evento, pessoas (com papel) e tags, e clique em Registrar documento para gravar em ~/Certdex e atualizar os índices."]
               ]
             },
             "es-UY": {
               kicker: "Flujo de registro",
               heading: "Registrar, editar y eliminar documentos",
-              summary: "Abrí Documentos y presioná Nuevo documento para importar certificados, extraer campos y guardar copias administradas en tu carpeta.",
-              note: "Podés editar o borrar cualquier registro guardado después desde la lista con confirmación de dos pasos.",
+              summary: "Abrí Documentos y presioná Nuevo documento para importar certificados, extraer campos con regex y qwen3.5:2b y guardar copias administradas en tu carpeta.",
+              note: "El archivo queda en staging en el backend ante errores de validación para no reenviarlo, y cualquier registro puede editarse o borrarse con confirmación de dos pasos.",
               steps: [
-                ["Elegí un archivo PDF, PNG o JPG", "Certdex calcula el hash SHA-256 de inmediato para evitar archivos duplicados."],
-                ["Extraé el texto y completá campos", "Extrae el texto (usando OCR cuando hace falta), completa fechas, carga horaria, código y URL con regex y consulta a qwen3:1.7b cuando Ollama está activo."],
-                ["Revisá los campos detectados", "Controlá tipo, título, rol, fechas, carga horaria, ciudad, país, código de validación y URL de validación."],
-                ["Sumá vínculos y guardá", "Agregá organización, evento, personas (con su rol) y etiquetas separadas por coma, y presioná Registrar documento para guardar registro y archivo."]
+                ["Enviar archivo por IPC binario", "Al elegir PDF, PNG o JPG, prepare_document transfiere bytes crudos una sola vez, valida el formato, chequea duplicados SHA-256 y deja el archivo en staging."],
+                ["Extraer texto y completar 8 campos con regex", "Lee texto PDF o ejecuta OCR paralelo en escala de grises a 200 DPI y completa de inmediato fechas, horas, ciudad, país, código y URL."],
+                ["Sugerencias semánticas con qwen3.5:2b", "Si Ollama está activo, qwen3.5:2b sugiere tipo, título, rol, organización y evento sin bloquear tu edición ni pisar lo que ya escribiste."],
+                ["Sumar vínculos y guardar", "Completá organización, evento, personas (con su rol) y etiquetas, y presioná Registrar documento para guardar en ~/Certdex y actualizar índices."]
               ]
             }
           },
@@ -1674,10 +1691,10 @@
               summary: "Narrow down your catalog with live text and dropdown filters on Documents, or ask natural-language questions on Chat.",
               note: "Type filter covers all 11 types: certificate, course, article, proceedings, presentation, event, award, project, internship, monitoring, and other.",
               steps: [
-                ["Search across all fields", "The Search documents box matches text across title, role, city, country, organization, event, people, and tags."],
-                ["Combine dropdown filters", "Narrow the table by document type, year, and assigned tag at the same time."],
-                ["Ask Chat or follow up", "Chat searches the catalog, lets Ollama answer in your selected language, and keeps context for follow-ups on recent results."],
-                ["Open files from results", "Matched cards include Open and Show in folder controls. Keyword search keeps working when Ollama is offline."]
+                ["Search across all fields", "The Search documents box matches text across title, role, city, country, organization, event, people, and tags while dropdowns filter by type, year, and tag."],
+                ["Fast local routing in Rust", "Chat classifies intents locally in Rust without an extra LLM call: count and direct listing questions answer straight from SQLite even offline."],
+                ["Hybrid search and streaming replies", "Other questions run SQLite FTS5 first and fall back to embeddinggemma vectors, then stream grounded replies incrementally from qwen3.5:2b across 3 turns."],
+                ["Open files from validated cards", "Returned document IDs are checked against database records passed to the prompt, and every card includes Open and Show in folder actions."]
               ]
             },
             "pt-BR": {
@@ -1686,10 +1703,10 @@
               summary: "Encontre registros combinando busca textual e filtros na tela Documentos, ou faça perguntas diretas no Chat.",
               note: "O filtro de tipo cobre os 11 tipos: certificado, curso, artigo, anais, apresentação, evento, prêmio, projeto, estágio, monitoria e outro.",
               steps: [
-                ["Busque por texto em múltiplos campos", "O campo Buscar documentos pesquisa em título, papel, cidade, país, organização, evento, pessoas e tags."],
-                ["Combine filtros nos seletores", "Refine a lista por tipo de documento, ano da data e tag vinculada ao mesmo tempo."],
-                ["Pergunte e continue no Chat", "O Chat consulta o catálogo, responde no idioma escolhido usando Ollama e aproveita resultados recentes nas próximas perguntas."],
-                ["Abra arquivos pelos cartões", "Cada cartão de resultado traz botões Abrir e Mostrar na pasta. A busca por palavras-chave continua funcionando sem o Ollama."]
+                ["Buscar em todos os campos", "O campo Buscar documentos pesquisa em título, papel, cidade, país, organização, evento, pessoas e tags junto dos filtros de tipo, ano e tag."],
+                ["Roteamento local rápido em Rust", "O Chat classifica intenções localmente em Rust sem chamada extra ao LLM: contagens e listagens diretas respondem direto do SQLite mesmo offline."],
+                ["Busca híbrida e resposta em streaming", "Outras perguntas consultam SQLite FTS5 antes dos vetores embeddinggemma, transmitindo em streaming respostas fundamentadas do qwen3.5:2b com até 3 turnos."],
+                ["Abrir arquivos pelos cartões validados", "Todo ID retornado é conferido contra os registros enviados ao prompt, e cada cartão traz botões Abrir e Mostrar na pasta."]
               ]
             },
             "es-UY": {
@@ -1698,10 +1715,10 @@
               summary: "Reducí la lista con el buscador y los filtros desplegables en Documentos, o hacé consultas en lenguaje natural desde Chat.",
               note: "El filtro de tipo abarca los 11 tipos: certificado, curso, artículo, actas, presentación, evento, premio, proyecto, pasantía, tutoría y otro.",
               steps: [
-                ["Buscá en todos los campos", "Buscar documentos busca texto en título, rol, ciudad, país, organización, evento, personas y etiquetas."],
-                ["Combiná los tres filtros", "Podés filtrar al mismo tiempo por tipo de documento, año y etiqueta asignada."],
-                ["Preguntá y seguí el hilo en Chat", "Chat consulta tu catálogo, responde en el idioma elegido con Ollama y mantiene contexto sobre resultados recientes."],
-                ["Abrí archivos desde las tarjetas", "Las tarjetas devueltas traen botones Abrir y Mostrar en carpeta. La búsqueda por palabras clave sigue activa sin Ollama."]
+                ["Buscá en todos los campos", "Buscar documentos busca en título, rol, ciudad, país, organización, evento, personas y etiquetas junto a los filtros de tipo, año y etiqueta."],
+                ["Enrutamiento local rápido en Rust", "Chat clasifica intenciones localmente en Rust sin llamada extra al LLM: recuentos y listados directos responden directo desde SQLite incluso offline."],
+                ["Búsqueda híbrida y respuesta en streaming", "El resto de consultas usa SQLite FTS5 antes de vectores embeddinggemma, transmitiendo en streaming respuestas del qwen3.5:2b sobre hasta 3 turnos."],
+                ["Abrí archivos desde tarjetas validadas", "Los IDs citados se verifican contra los registros enviados al prompt y cada tarjeta ofrece botones Abrir y Mostrar en carpeta."]
               ]
             }
           },
@@ -1713,7 +1730,7 @@
               note: "The report button disables automatically when no documents match the active filters so empty reports are avoided.",
               steps: [
                 ["Filter what belongs in the PDF", "Apply any combination of text search, type, year, or tag filters on the Documents page."],
-                ["Click Generate PDF report", "Certdex reads your saved profile details and formats a multi-page report using jsPDF."],
+                ["Click Generate PDF report", "Certdex reads your saved profile details, formats a multi-page PDF with jsPDF, and writes certdex-report-YYYY-MM-DD.pdf via binary IPC (save_report_pdf)."],
                 ["Included profile and filter header", "Prints your contact details, links, summaries, and a list of the active filters used to build the export."],
                 ["Document table and workload sum", "Lists title, institution, date, and workload hours for every visible row and totals the workload hours."]
               ]
@@ -1725,7 +1742,7 @@
               note: "O botão fica desabilitado quando nenhum documento corresponde aos filtros ativos para evitar relatórios vazios.",
               steps: [
                 ["Filtre o que deve entrar no PDF", "Aplique qualquer combinação de busca textual, tipo, ano ou tag na página Documentos."],
-                ["Clique em Gerar relatório em PDF", "O Certdex lê seus dados do perfil salvo e monta o PDF multipágina com jsPDF."],
+                ["Clique em Gerar relatório em PDF", "O Certdex lê seus dados do perfil salvo, monta o PDF multipágina com jsPDF e salva certdex-report-YYYY-MM-DD.pdf via IPC binário (save_report_pdf)."],
                 ["Cabeçalho com perfil e filtros", "Inclui nome, contato, localização, links, resumos e a lista de filtros ativos aplicados na exportação."],
                 ["Tabela e carga horária total", "Lista título, instituição, data e horas de cada documento visível e calcula a soma total da carga horária."]
               ]
@@ -1737,7 +1754,7 @@
               note: "El botón se deshabilita cuando ningún documento coincide con los filtros activos para evitar informes vacíos.",
               steps: [
                 ["Filtrá lo que querés exportar", "Aplicá búsqueda por texto, tipo, año o etiqueta en la pantalla Documentos."],
-                ["Hacé clic en Generar informe en PDF", "Certdex toma los datos guardados en tu perfil y arma el PDF multipágina con jsPDF."],
+                ["Hacé clic en Generar informe en PDF", "Certdex toma los datos del perfil guardado, arma el PDF multipágina con jsPDF y guarda certdex-report-YYYY-MM-DD.pdf por IPC binario (save_report_pdf)."],
                 ["Encabezado de perfil y filtros", "Incluye contacto, ubicación, enlaces, resúmenes y el detalle de filtros activos usados para el informe."],
                 ["Tabla y carga horaria total", "Lista título, institución, fecha y horas de cada fila visible y calcula la suma total de carga horaria."]
               ]
@@ -1746,38 +1763,38 @@
           cv: {
             en: {
               kicker: "LaTeX export",
-              heading: "Generating academic and professional CVs",
-              summary: "Compile a formatted PDF CV offline by combining your saved Profile details with matching records from your SQLite document catalog.",
-              note: "Requires a local pdflatex installation (such as TeX Live). Works completely offline without Ollama and shows a clear notice if pdflatex is not available.",
+              heading: "Editing resume content and compiling LaTeX CVs",
+              summary: "Manage independent English, Brazilian Portuguese, and Uruguayan Spanish resume content on the Resume screen, optionally translate tabs locally with Ollama, and compile Academic or Professional PDF CVs offline.",
+              note: "Requires a local pdflatex installation (such as TeX Live). PDF compilation works 100% offline without Ollama; only the optional AI translation buttons call Ollama (qwen3.5:2b).",
               steps: [
-                ["Fill optional CV sections in Profile", "Add headline, academic/professional summaries, Google Scholar, additional info, education, experience, skills, and languages."],
-                ["Open the CV generator panel", "On Documents, click Generate CV next to Generate PDF report to expand the inline controls."],
-                ["Choose template and language", "Select Academic (monitoring, project, article, proceedings, presentation, event, award) or Professional (internship, project, certificate, course, award) and pick en, pt-BR, or es-UY (defaulting to the app language)."],
-                ["Generate CV PDF", "Click Generate CV PDF: Certdex populates embedded LaTeX templates, escapes special characters, omits empty sections, compiles via pdflatex, saves <documents_dir>/cv/cv-<template>-<locale>.pdf, and opens the PDF."]
+                ["Edit per-locale content on Resume", "Switch between pt-BR, en, and es-UY tabs to customize headline, summaries, additional info, education, experience, skills, and languages per language."],
+                ["Optional local Ollama translation", "With populated content in another tab, click Translate from ... to translate that structured resume JSON locally via qwen3.5:2b into editable fields, then save via the sticky bar."],
+                ["Choose template and CV language", "Select Academic (monitoring, project, article, proceedings, presentation, event, award) or Professional (internship, project, certificate, course, award) and pick en, pt-BR, or es-UY (showing a notice if that locale falls back to populated content)."],
+                ["Generate CV PDF", "Click Generate CV PDF: Certdex populates embedded LaTeX templates, escapes special characters, omits empty sections, compiles via pdflatex, saves <documents_dir>/cv/cv-<template>-<locale>.pdf, and opens it."]
               ]
             },
             "pt-BR": {
               kicker: "Exportação LaTeX",
-              heading: "Gerar currículos acadêmico e profissional",
-              summary: "Compile um currículo em PDF offline combinando os dados salvos no Perfil com os registros correspondentes do catálogo no SQLite.",
-              note: "Requer o pdflatex instalado localmente (como o TeX Live). Funciona totalmente offline sem o Ollama e exibe um aviso claro se o pdflatex estiver ausente.",
+              heading: "Editar conteúdo multilíngue e gerar currículos em LaTeX",
+              summary: "Gerencie textos e listas de currículo separados em Português, Inglês e Espanhol na tela Currículo, traduza abas opcionalmente via Ollama local e compile PDFs Acadêmico ou Profissional offline.",
+              note: "Requer o pdflatex instalado localmente (como o TeX Live). A compilação do PDF funciona 100% offline sem o Ollama; apenas os botões opcionais de tradução chamam o Ollama (qwen3.5:2b).",
               steps: [
-                ["Preencha os campos opcionais no Perfil", "Adicione título profissional, resumos acadêmico e profissional, Google Scholar, informações adicionais, formação, experiência, habilidades e idiomas."],
-                ["Abra o painel do gerador", "Em Documentos, clique em Gerar currículo ao lado de Gerar relatório em PDF."],
-                ["Escolha o modelo e o idioma", "Selecione Acadêmico (monitoria, projeto, artigo, anais, apresentação, evento e prêmio) ou Profissional (estágio, projeto, certificado, curso e prêmio) e escolha en, pt-BR ou es-UY (padrão do idioma ativo)."],
-                ["Gerar PDF do currículo", "Clique em Gerar PDF do currículo: o Certdex preenche os templates LaTeX embutidos, escapa caracteres especiais, omite seções vazias, compila com pdflatex, salva <documents_dir>/cv/cv-<template>-<locale>.pdf e abre o PDF."]
+                ["Edite o conteúdo por idioma em Currículo", "Alterne entre as abas pt-BR, en e es-UY para personalizar título profissional, resumos, informações adicionais, formação, experiência, habilidades e idiomas."],
+                ["Tradução local opcional com Ollama", "Havendo conteúdo em outro idioma, clique em Traduzir de ... para traduzir o JSON estruturado com qwen3.5:2b em campos editáveis e salve na barra fixa."],
+                ["Escolha modelo e idioma do PDF", "Selecione Acadêmico (monitoria, projeto, artigo, anais, apresentação, evento, prêmio) ou Profissional (estágio, projeto, certificado, curso, prêmio) e escolha en, pt-BR ou es-UY (com aviso discreto se o idioma usar fallback)."],
+                ["Gerar PDF do currículo", "Clique em Gerar PDF do currículo: o Certdex preenche os templates LaTeX embutidos, escapa caracteres especiais, omite seções vazias, compila com pdflatex, salva <documents_dir>/cv/cv-<template>-<locale>.pdf e abre o arquivo."]
               ]
             },
             "es-UY": {
               kicker: "Exportación LaTeX",
-              heading: "Generar currículums académico y profesional",
-              summary: "Compilá un currículum en PDF offline combinando los datos guardados en Perfil con los registros correspondientes del catálogo SQLite.",
-              note: "Requiere tener pdflatex instalado localmente (como TeX Live). Funciona sin conexión y sin Ollama, y muestra un aviso claro si falta pdflatex.",
+              heading: "Editar contenido multilingüe y compilar currículums LaTeX",
+              summary: "Administrá contenido independiente en Español, Inglés y Portugués en la pantalla Currículum, traducí pestañas opcionalmente con Ollama local y compilá CVs Académico o Profesional sin conexión.",
+              note: "Requiere tener pdflatex instalado localmente (como TeX Live). Compilar el PDF funciona 100% offline sin Ollama; solo los botones opcionales de traducción usan Ollama (qwen3.5:2b).",
               steps: [
-                ["Completá los datos opcionales en Perfil", "Agregá titular, resúmenes académico y profesional, Google Scholar, información adicional, educación, experiencia, habilidades e idiomas."],
-                ["Abrí el panel del generador", "En Documentos, presioná Generar currículum junto a Generar informe en PDF."],
-                ["Elegí el modelo y el idioma", "Seleccioná Académico (tutoría, proyecto, artículo, actas, presentación, evento y premio) o Profesional (pasantía, proyecto, certificado, curso y premio) y elegí en, pt-BR o es-UY (por defecto el idioma activo)."],
-                ["Generar PDF del currículum", "Presioná Generar PDF del currículum: Certdex completa las plantillas LaTeX integradas, escapa caracteres especiales, omite secciones vacías, compila con pdflatex, guarda <documents_dir>/cv/cv-<template>-<locale>.pdf y abre el archivo."]
+                ["Editá por idioma en Currículum", "Cambiá entre las pestañas pt-BR, en y es-UY para ajustar titular, resúmenes, información adicional, educación, experiencia, habilidades e idiomas."],
+                ["Traducción local opcional con Ollama", "Si otra pestaña tiene datos, presioná Traducir desde ... para traducir el JSON estructurado con qwen3.5:2b a campos editables y guardá desde la barra fija."],
+                ["Elegí plantilla e idioma del CV", "Seleccioná Académico (tutoría, proyecto, artículo, actas, presentación, evento, premio) o Profesional (pasantía, proyecto, certificado, curso, premio) y elegí en, pt-BR o es-UY (con aviso discreto si aplica fallback)."],
+                ["Generar PDF del currículum", "Presioná Generar PDF del currículum: Certdex completa las plantillas LaTeX integradas, escapa caracteres especiales, omite secciones vacías, compila con pdflatex, guarda <documents_dir>/cv/cv-<template>-<locale>.pdf y lo abre."]
               ]
             }
           }
@@ -1788,41 +1805,38 @@
             src: "./screenshots/documents.png",
             en: {
               kicker: "Main workspace",
-              heading: "Documents catalog, filters, and PDF export",
+              heading: "Documents catalog, filters, and PDF report export",
               caption: "Desktop view of Documents: search bar, type/year/tag filters, workload badge, and action table.",
               alt: "Certdex Documents screen showing 5 cataloged documents and filters",
-              summary: "Browse all saved certificates, filter by type, year, or tag, switch into the dedicated form sub-view via New document or Edit, and export PDF reports or LaTeX CVs.",
+              summary: "Browse all saved certificates, filter by type, year, or tag, switch into the dedicated form sub-view via New document or Edit, and export filtered PDF reports. Dedicated CV editing and LaTeX export live on the Resume view.",
               points: [
                 ["Live filtering and workload sum", "Totals recalculate automatically across visible rows, active filters stay intact across form sub-views, and tables collapse into labeled cards below 680 px."],
-                ["Dedicated sub-view & safe editing", "New document and Edit open a dedicated form (returning via Back to documents), duplicate SHA-256 hashes stop imports early, and edited fields stay locked against late AI overwrites."],
-                ["Filtered PDF reports", "Generates certdex-report-YYYY-MM-DD.pdf via jsPDF using your profile details, active filters, and hour total."],
-                ["LaTeX CV generator panel", "Generate CV opens toolbar controls for Academic or Professional templates across en, pt-BR, and es-UY, compiling via pdflatex to <documents_dir>/cv/cv-<template>-<locale>.pdf."]
+                ["Dedicated sub-view & binary staging", "New document and Edit open a separate form backed by raw binary IPC staging (prepare_document), SHA-256 duplicate checks, and non-blocking AI extraction."],
+                ["Filtered PDF reports", "Generates certdex-report-YYYY-MM-DD.pdf via jsPDF using your profile details, active filters, and hour total, saving via save_report_pdf."]
               ]
             },
             "pt-BR": {
               kicker: "Área principal",
-              heading: "Catálogo de documentos, filtros e exportação em PDF",
+              heading: "Catálogo de documentos, filtros e relatórios em PDF",
               caption: "Visão de Documentos: barra de busca, filtros por tipo/ano/tag, carga horária total e tabela de ações.",
               alt: "Tela Documentos do Certdex com cinco registros listados e barra de filtros",
-              summary: "Consulte os certificados salvos, filtre por tipo, ano ou tag, acesse o formulário dedicado em Novo documento ou Editar e exporte relatórios ou currículos em PDF.",
+              summary: "Consulte os certificados salvos, filtre por tipo, ano ou tag, acesse o formulário dedicado em Novo documento ou Editar e exporte relatórios em PDF filtrados. A edição e exportação de currículos em LaTeX ficam na tela Currículo.",
               points: [
                 ["Filtros rápidos e soma de horas", "O total de horas acompanha os resultados visíveis, os filtros permanecem ativos ao voltar do formulário e a tabela vira cartões abaixo de 680 px."],
-                ["Subtela de formulário protegida", "Novo documento e Editar abrem uma visualização separada (Voltar aos documentos retorna à lista), o hash SHA-256 bloqueia duplicados e campos editados não são sobrescritos."],
-                ["Relatórios em PDF filtrados", "Gera certdex-report-YYYY-MM-DD.pdf via jsPDF com seus dados do perfil, filtros ativos e soma das horas."],
-                ["Gerador de currículos LaTeX", "Gerar currículo abre controles na barra para os modelos Acadêmico e Profissional em en, pt-BR e es-UY, compilando com pdflatex para <documents_dir>/cv/cv-<template>-<locale>.pdf."]
+                ["Subtela protegida e staging binário", "Novo documento e Editar abrem uma visualização separada com envio por IPC binário (prepare_document), checagem SHA-256 e IA não bloqueante."],
+                ["Relatórios em PDF filtrados", "Gera certdex-report-YYYY-MM-DD.pdf via jsPDF com seus dados do perfil, filtros ativos e soma das horas usando save_report_pdf."]
               ]
             },
             "es-UY": {
               kicker: "Vista principal",
-              heading: "Catálogo de documentos, filtros y exportación a PDF",
+              heading: "Catálogo de documentos, filtros e informes PDF",
               caption: "Vista de Documentos: buscador, filtros por tipo/año/etiqueta, total de horas y tabla de acciones.",
               alt: "Pantalla Documentos de Certdex con cinco certificados catalogados y filtros",
-              summary: "Recorré los certificados guardados, filtrá por tipo, año o etiqueta, abrí la vista de formulario con Nuevo documento o Editar y exportá informes PDF o currículums LaTeX.",
+              summary: "Recorré los certificados guardados, filtrá por tipo, año o etiqueta, abrí la vista de formulario con Nuevo documento o Editar y exportá informes PDF filtrados. La edición y exportación de currículums LaTeX viven en la vista Currículum.",
               points: [
                 ["Filtros en vivo y suma horaria", "El total de horas acompaña las filas visibles, los filtros se conservan al volver del formulario y la tabla pasa a tarjetas debajo de 680 px."],
-                ["Subvista dedicada y edición segura", "Nuevo documento y Editar abren un formulario separado (Volver a documentos regresa a la lista), el hash SHA-256 frena repetidos y tus cambios no se sobrescriben."],
-                ["Informes PDF filtrados", "Genera certdex-report-YYYY-MM-DD.pdf con jsPDF usando tu perfil, los filtros activos y el total de horas."],
-                ["Generador de currículums LaTeX", "Generar currículum despliega controles para los modelos Académico y Profesional en en, pt-BR y es-UY, compilando con pdflatex a <documents_dir>/cv/cv-<template>-<locale>.pdf."]
+                ["Subvista dedicada y staging binario", "Nuevo documento y Editar abren un formulario separado con IPC binario (prepare_document), control SHA-256 y extracción IA sin bloqueo."],
+                ["Informes PDF filtrados", "Genera certdex-report-YYYY-MM-DD.pdf con jsPDF usando tu perfil, los filtros activos y el total horario mediante save_report_pdf."]
               ]
             }
           },
@@ -1830,38 +1844,38 @@
             src: "./screenshots/chat.png",
             en: {
               kicker: "Catalog assistant",
-              heading: "Conversational search grounded in your catalog",
+              heading: "Streaming catalog search with local Rust routing",
               caption: "Chat view showing a question, an assistant answer, and direct file cards with Open and Show in folder.",
               alt: "Certdex Chat screen showing user question, assistant reply, and two certificate cards",
-              summary: "Ask questions about your courses, institutions, or hours in natural language, or follow up on the last three turns.",
+              summary: "Ask questions about your courses, institutions, or hours in natural language with incremental streaming responses and up to 3 recent turns of context.",
               points: [
-                ["Keyword and semantic search", "The chat uses SQLite FTS5 first and tries semantic search when keywords return no matches."],
-                ["Direct file actions", "Every attached result card prints the managed file path and offers Open and Show in folder buttons."],
-                ["Works without Ollama", "Ask “How many certificates do I have?” for a direct SQLite count. Exact totals and keyword search work while Ollama is offline."]
+                ["Local routing and streaming replies", "Rust classifies count, direct listing, general, and search queries without an extra LLM round trip, streaming answers live over a Tauri channel."],
+                ["Hybrid search and file actions", "Queries SQLite FTS5 first, falls back to embeddinggemma cosine similarity, validates returned IDs, and renders Open and Show in folder buttons."],
+                ["Counts and listings without Ollama", "Catalog counts and direct listing queries query SQLite directly, and FTS5 keyword search continues working cleanly offline."]
               ]
             },
             "pt-BR": {
               kicker: "Assistente do catálogo",
-              heading: "Busca conversacional apoiada nos seus arquivos",
+              heading: "Busca conversacional em streaming com roteamento em Rust",
               caption: "Tela Chat mostrando pergunta, resposta do assistente e cartões com Abrir e Mostrar na pasta.",
               alt: "Tela Chat do Certdex mostrando pergunta, resposta e cartões de certificados encontrados",
-              summary: "Pergunte sobre cursos, instituições ou horas em linguagem natural e faça perguntas de acompanhamento usando os últimos 3 turnos.",
+              summary: "Pergunte sobre cursos, instituições ou horas em linguagem natural com respostas em streaming token a token e até 3 turnos recentes de contexto.",
               points: [
-                ["Busca por palavras-chave e semântica", "O Chat consulta o SQLite FTS5 primeiro e tenta a busca semântica quando não há resultados por palavras-chave."],
-                ["Acesso rápido aos arquivos", "Cada cartão mostra o caminho gerenciado no disco com botões para abrir o PDF ou revelar a pasta."],
-                ["Continua útil sem o Ollama", "Pergunte “Quantos certificados eu tenho?” para contar direto no SQLite. Totais exatos e busca por palavras-chave funcionam com o Ollama desligado."]
+                ["Roteamento local e streaming", "O backend em Rust identifica contagens, listagens, perguntas gerais e buscas sem segunda chamada ao LLM, enviando texto por canal Tauri."],
+                ["Busca híbrida e ações de arquivo", "Usa SQLite FTS5 antes da similaridade de cosseno com embeddinggemma, valida IDs citados e mostra botões Abrir e Mostrar na pasta."],
+                ["Contagens e listagens sem Ollama", "Totais e listagens diretas consultam o SQLite imediatamente, mantendo a busca por palavras-chave disponível com o Ollama desligado."]
               ]
             },
             "es-UY": {
               kicker: "Asistente del catálogo",
-              heading: "Búsqueda conversacional apoyada en tu catálogo",
+              heading: "Búsqueda conversacional en streaming con enrutamiento Rust",
               caption: "Pantalla Chat con consulta, respuesta del asistente y tarjetas con botones Abrir y Mostrar en carpeta.",
               alt: "Pantalla Chat de Certdex mostrando pregunta, respuesta y dos tarjetas de certificados",
-              summary: "Consultá por cursos, instituciones u horas en lenguaje natural y seguí el hilo de los últimos 3 turnos.",
+              summary: "Consultá por cursos, instituciones u horas en lenguaje natural con respuestas en streaming incremental y hasta 3 turnos recientes de contexto.",
               points: [
-                ["Búsqueda por palabras clave y semántica", "Chat consulta SQLite FTS5 primero y prueba la búsqueda semántica cuando no hay coincidencias por palabras clave."],
-                ["Acciones directas sobre cada archivo", "Cada tarjeta muestra la ruta guardada y botones para abrir el documento o ir a la carpeta."],
-                ["Funciona sin Ollama", "Preguntá “¿Cuántos certificados tengo?” para contar directamente en SQLite. Los totales exactos y la búsqueda por palabras clave funcionan con Ollama apagado."]
+                ["Enrutamiento local y streaming", "Rust distingue recuentos, listados, consultas generales y búsquedas sin llamada extra al LLM, transmitiendo respuestas por canal Tauri."],
+                ["Búsqueda híbrida y acciones directas", "Consulta SQLite FTS5 antes que los vectores embeddinggemma, valida los IDs citados y muestra botones Abrir y Mostrar en carpeta."],
+                ["Recuentos y listados sin Ollama", "Los recuentos exactos y listados directos consultan SQLite al instante, y FTS5 sigue buscando por palabras clave sin Ollama."]
               ]
             }
           },
@@ -1869,38 +1883,38 @@
             src: "./screenshots/profile.png",
             en: {
               kicker: "Identity & preferences",
-              heading: "Profile, documents folder, and offline residence catalog",
-              caption: "Profile view showing language selector, contact fields, and country/state/city lookup.",
-              alt: "Certdex Profile screen showing language selector, contact info, and Brazil residence fields",
-              summary: "First-time setup blocks the workspace until required contact and residence fields are saved. Full editing mode unlocks links, summaries, and optional CV details.",
+              heading: "Profile, documents folder, links, and offline residence",
+              caption: "Profile view showing contact details, links, documents folder, and offline country/state/city lookup.",
+              alt: "Certdex Profile screen showing identity fields, residence lookup, and links",
+              summary: "First-time setup requires contact and residence fields before unlocking the app. Full editing unlocks original-ratio photo upload, ~/Certdex folder management, social and academic links, and sticky unsaved-change protection.",
               points: [
-                ["Offline location catalogs", "Country, state/department, and city lists load from bundled JSON assets in public/locations without network access."],
-                ["Automatic file organization", "Changing Documents folder or switching languages in Profile updates the workspace and report formatting immediately."],
-                ["Optional CV details", "Full edit mode unlocks headline, Google Scholar, additional info, education, experience, skills, and languages used when compiling CVs."]
+                ["Original-ratio photo & offline locations", "Uploads profile photos (PNG, JPEG, GIF, WebP) over binary IPC without cropping and loads countries, states, and cities offline from public/locations."],
+                ["Managed folder & academic links", "Saves GitHub, LinkedIn, ORCID, Google Scholar, Website, and Documents folder (reorganizing managed files when moved) with a sticky save bar."],
+                ["Settings popover & separate Resume view", "Language switching (en, pt-BR, es-UY) lives in the sidebar Settings popover, while multilingual CV editing and LaTeX PDF export live on Resume."]
               ]
             },
             "pt-BR": {
               kicker: "Identidade e preferências",
-              heading: "Perfil, pasta de documentos e catálogo de residência",
-              caption: "Tela Perfil mostrando seletor de idioma, contato e consulta de país, estado e cidade.",
-              alt: "Tela Perfil do Certdex exibindo idioma, dados de contato e endereço em Pelotas, Brasil",
-              summary: "No primeiro acesso, o aplicativo pede os campos obrigatórios antes de liberar o restante do sistema. A edição completa libera links, resumos e campos opcionais de currículo.",
+              heading: "Perfil, pasta de documentos, links e residência offline",
+              caption: "Tela Perfil mostrando contato, links, pasta de documentos e seleção offline de país, estado e cidade.",
+              alt: "Tela Perfil do Certdex exibindo dados de contato, residência em Pelotas e links",
+              summary: "O acesso inicial exige contato e residência antes de liberar o aplicativo. A edição completa libera foto em proporção original, pasta ~/Certdex, links acadêmicos/sociais e barra fixa para alterações pendentes.",
               points: [
-                ["Listas de localidades offline", "Países, estados ou departamentos e cidades vêm dos arquivos locais em public/locations, sem exigir internet."],
-                ["Pasta e idioma imediatos", "Trocar a pasta de documentos organiza os arquivos salvos, e mudar o idioma atualiza interface, chat e PDF na hora."],
-                ["Dados opcionais de currículo", "O modo completo libera título profissional, Google Scholar, informações adicionais, formação, experiência, habilidades e idiomas para os currículos."]
+                ["Foto sem corte e localidades offline", "Envia fotos (PNG, JPEG, GIF, WebP) via IPC binário preservando a proporção original e carrega países, estados e cidades em public/locations."],
+                ["Pasta gerenciada e links acadêmicos", "Grava GitHub, LinkedIn, ORCID, Google Scholar, site e pasta de documentos (reorganizando cópias salvas ao alterar o caminho)."],
+                ["Menu Configurações e tela Currículo", "A troca de idioma (en, pt-BR, es-UY) fica no menu Configurações da barra lateral, e os dados e PDFs de currículo ficam na tela Currículo."]
               ]
             },
             "es-UY": {
               kicker: "Identidad y preferencias",
-              heading: "Perfil, carpeta de documentos y catálogo de residencia",
-              caption: "Pantalla Perfil con selector de idioma, datos de contacto y búsqueda de país, departamento y ciudad.",
-              alt: "Pantalla Perfil de Certdex mostrando selector de idioma, contacto y residencia en Brasil",
-              summary: "En el primer inicio pide los campos obligatorios antes de abrir el espacio principal. La edición completa habilita enlaces, resúmenes y datos opcionales del currículum.",
+              heading: "Perfil, carpeta de documentos, enlaces y residencia offline",
+              caption: "Pantalla Perfil con datos de contacto, enlaces, carpeta de documentos y selección offline de país, departamento y ciudad.",
+              alt: "Pantalla Perfil de Certdex mostrando contacto, residencia en Brasil y enlaces",
+              summary: "El primer inicio exige contacto y residencia antes de abrir la aplicación. La edición completa habilita foto en proporción original, carpeta ~/Certdex, enlaces académicos o sociales y barra fija de guardado.",
               points: [
-                ["Catálogos de localidades offline", "Países, departamentos o estados y ciudades cargan desde archivos JSON locales en public/locations."],
-                ["Carpeta e idioma al instante", "Cambiar la carpeta reorganiza los archivos guardados y elegir idioma actualiza interfaz, chat y reportes PDF."],
-                ["Datos opcionales del currículum", "El modo completo habilita titular, Google Scholar, información adicional, educación, experiencia, habilidades e idiomas para generar currículums."]
+                ["Foto original y localidades offline", "Sube fotos (PNG, JPEG, GIF, WebP) por IPC binario sin recortar y carga países, departamentos y ciudades offline desde public/locations."],
+                ["Carpeta administrada y enlaces", "Guarda GitHub, LinkedIn, ORCID, Google Scholar, sitio web y carpeta de documentos (reorganizando archivos existentes al cambiar la ruta)."],
+                ["Menú Configuración y vista Currículum", "El selector de idioma (en, pt-BR, es-UY) vive en Configuración al pie de la barra lateral, mientras el editor y PDFs de CV están en Currículum."]
               ]
             }
           }
@@ -1909,82 +1923,82 @@
         const pipelineData = [
           {
             module: "src-tauri/src/document.rs",
-            code: "hash_document(data) -> SHA-256 hex\ndocument_hash_exists(hash, exclude_id) -> bool",
+            code: "prepare_document(Uint8Array, x-exclude-id) -> StagedDocuments\nSHA-256 (64-byte chunks) -> duplicate check on file_hash",
             en: {
-              heading: "Validate extension and compute SHA-256",
-              body: "When you choose a PDF, PNG, or JPG file, the backend computes its SHA-256 hash and checks the documents table before running OCR or AI. Duplicate files stop early with a clear notice."
+              heading: "Binary IPC, streaming SHA-256, and staging",
+              body: "When you pick a PDF, PNG, or JPG, React sends raw bytes over Tauri binary IPC instead of JSON integer arrays. Rust hashes 64-byte chunks without copying the whole file, stops duplicate file_hash matches early, and stages the valid file privately for registration."
             },
             "pt-BR": {
-              heading: "Validar extensão e calcular SHA-256",
-              body: "Ao escolher um arquivo PDF, PNG ou JPG, o backend calcula o hash SHA-256 e consulta a tabela documents antes de rodar OCR ou IA. Arquivos repetidos param logo nessa etapa."
+              heading: "IPC binário, SHA-256 em fluxo e staging",
+              body: "Ao escolher PDF, PNG ou JPG, o React envia bytes brutos via IPC binário sem converter para array JSON. O Rust calcula o SHA-256 em blocos de 64 bytes sem clonar o arquivo, bloqueia duplicatas por file_hash e guarda uma cópia temporária privada para o cadastro."
             },
             "es-UY": {
-              heading: "Validar extensión y calcular SHA-256",
-              body: "Al elegir un PDF, PNG o JPG, el backend calcula el hash SHA-256 y consulta la tabla documents antes de correr OCR o IA. Los archivos repetidos se frenan acá mismo."
+              heading: "IPC binario, SHA-256 por bloques y staging",
+              body: "Al elegir un PDF, PNG o JPG, React envía bytes crudos por IPC binario sin arrays JSON. Rust calcula el SHA-256 por bloques de 64 bytes sin clonar todo el archivo, frena duplicados en file_hash y guarda una copia privada temporal para el alta."
             }
           },
           {
             module: "src-tauri/src/pdf.rs",
-            code: "pdftotext -enc UTF-8 <file> -\npdftoppm -png -> tesseract <page> stdout -l por+eng+spa --psm 1",
+            code: "pdftotext -enc UTF-8 <file> -\npdftoppm -png -gray -r 200 -> parallel tesseract (<= 4 workers, OMP_THREAD_LIMIT=1)",
             en: {
-              heading: "Extract PDF text or fall back to Tesseract OCR",
-              body: "PDF files try pdftotext first. If fewer than 20 non-whitespace characters are returned or pdftotext warns, Certdex renders pages with pdftoppm and runs Tesseract across Portuguese, English, and Spanish. Images normalize EXIF orientation first."
+              heading: "Extract PDF text or run parallel Tesseract OCR",
+              body: "PDF files try pdftotext first. If fewer than 80 non-whitespace characters are returned or pdftotext warns, Certdex renders grayscale pages at 200 DPI with pdftoppm and runs up to 4 parallel Tesseract workers across Portuguese, English, and Spanish. Images skip PNG re-encoding when EXIF orientation needs no transform."
             },
             "pt-BR": {
-              heading: "Extrair texto do PDF ou usar Tesseract OCR",
-              body: "Arquivos PDF tentam o pdftotext primeiro. Se vierem menos de 20 caracteres úteis ou algum aviso, o Certdex renderiza as páginas com pdftoppm e roda o Tesseract em português, inglês e espanhol. Imagens corrigem a orientação EXIF antes do OCR."
+              heading: "Extrair texto do PDF ou rodar OCR paralelo",
+              body: "PDFs tentam o pdftotext primeiro. Se vierem menos de 80 caracteres úteis ou algum aviso, o Certdex renderiza em escala de cinza a 200 DPI com pdftoppm e executa até 4 workers paralelos do Tesseract (por+eng+spa). Imagens sem rotação EXIF pulam a recodificação PNG."
             },
             "es-UY": {
-              heading: "Extraer texto del PDF o pasar a Tesseract OCR",
-              body: "Los PDF prueban primero con pdftotext. Si hay menos de 20 caracteres útiles o una advertencia, Certdex renderiza páginas con pdftoppm y corre Tesseract en portugués, inglés y español. Las imágenes corrigen orientación EXIF antes."
+              heading: "Extraer texto del PDF o correr OCR paralelo",
+              body: "Los PDF prueban primero pdftotext. Con menos de 80 caracteres útiles o advertencias, Certdex renderiza páginas en escala de grises a 200 DPI con pdftoppm y ejecuta hasta 4 workers paralelos de Tesseract (por+eng+spa). Las imágenes sin rotación EXIF evitan recodificar a PNG."
             }
           },
           {
             module: "src-tauri/src/regex_extraction.rs",
-            code: "Regex fields: issue_date, start_date, end_date,\nworkload_hours, validation_code, validation_url",
+            code: "8 Regex fields: issue_date, start_date, end_date,\nworkload_hours, city, country, validation_code, validation_url",
             en: {
-              heading: "Prefill structured patterns immediately",
-              body: "Regular expressions support Portuguese, English, and Spanish certificates to extract dates (YYYY-MM-DD), workload hours, verification codes, and URLs right after text extraction, even when Ollama is offline. Only untouched form fields are updated."
+              heading: "Prefill 8 deterministic fields immediately",
+              body: "Multilingual regular expressions (Portuguese, English, Spanish) validate calendar dates, filter clock times from workload hours, match locations against the bundled country catalog, and extract verification codes and URLs right away, even offline, touching only unedited form fields."
             },
             "pt-BR": {
-              heading: "Preencher padrões determinísticos na hora",
-              body: "Expressões regulares cobrem certificados em português, inglês e espanhol para extrair datas (YYYY-MM-DD), carga horária, código de validação e URL logo após a leitura do texto, mesmo com o Ollama desligado. Só campos ainda não editados são preenchidos."
+              heading: "Preencher 8 campos determinísticos na hora",
+              body: "Expressões regulares em português, inglês e espanhol validam datas no calendário, separam horários de relógio da carga horária, identificam cidade e país com o catálogo local e extraem códigos e URLs mesmo offline, mantendo edições manuais intactas."
             },
             "es-UY": {
-              heading: "Completar patrones fijos al instante",
-              body: "Las expresiones regulares cubren certificados en portugués, inglés y español para extraer fechas (YYYY-MM-DD), carga horaria, código de validación y URL apenas sale el texto, incluso sin Ollama. Solo se completan campos que todavía no editaste."
+              heading: "Completar 8 campos determinísticos al instante",
+              body: "Expresiones regulares en español, portugués e inglés validan fechas de calendario, filtran horarios de reloj en carga horaria, detectan ciudad y país con el catálogo local y extraen códigos y URLs incluso offline, respetando campos ya editados."
             }
           },
           {
             module: "src-tauri/src/ollama.rs + document_analysis.rs",
-            code: "POST http://localhost:11434/api/chat\nmodel: qwen3:1.7b | temperature: 0 | format: JSON schema",
+            code: "POST /api/chat (qwen3.5:2b, think: false, num_ctx: 3072, num_predict: 256, keep_alive: 10m)\n6000-char head/tail window -> JSON schema + literal grounding",
             en: {
-              heading: "Infer open text fields with qwen3:1.7b",
-              body: "Certificates phrase titles and institutions in different ways across schools and events. When qwen3:1.7b is available, Certdex requests JSON matching document_analysis.schema.json for type, title, role, organization, and event, then merges via combine_analysis. You can edit or save while suggestions are pending. Saving uses the current form values."
+              heading: "Infer and ground 5 semantic fields with qwen3.5:2b",
+              body: "Up to 6,000 characters (4,000 head + 2,000 tail) are sent to qwen3.5:2b at temperature 0 using document_analysis.schema.json for type, title, role, organization, and event. Rust strips placeholder values, verifies titles, organizations, and events appear in the source text, and merges results via combine_analysis without blocking saves."
             },
             "pt-BR": {
-              heading: "Interpretar texto aberto com qwen3:1.7b",
-              body: "Cada instituição escreve títulos e eventos de um jeito. Quando o modelo qwen3:1.7b está disponível, o Certdex pede um JSON no formato de document_analysis.schema.json para type, title, role, organization e event, e junta com o regex em combine_analysis. Você pode editar e salvar enquanto aguarda. O cadastro usa os valores atuais do formulário."
+              heading: "Inferir e validar 5 campos semânticos com qwen3.5:2b",
+              body: "Até 6.000 caracteres (4.000 iniciais + 2.000 finais) vão ao qwen3.5:2b em temperatura 0 usando document_analysis.schema.json para tipo, título, papel, organização e evento. O Rust filtra nulos, confere títulos, instituições e eventos no texto original e aplica combine_analysis sem travar o formulário."
             },
             "es-UY": {
-              heading: "Interpretar texto abierto con qwen3:1.7b",
-              body: "Cada institución redacta títulos y eventos de forma distinta. Si qwen3:1.7b está disponible, Certdex pide JSON según document_analysis.schema.json para type, title, role, organization y event, y lo combina con regex mediante combine_analysis. Podés editar y guardar mientras esperás. El registro usa los valores actuales del formulario."
+              heading: "Inferir y validar 5 campos semánticos con qwen3.5:2b",
+              body: "Hasta 6.000 caracteres (4.000 iniciales + 2.000 finales) se envían a qwen3.5:2b con temperatura 0 y document_analysis.schema.json para tipo, título, rol, organización y evento. Rust descarta placeholders, verifica títulos, organizaciones y eventos contra el texto fuente y mezcla vía combine_analysis sin bloquear el guardado."
             }
           },
           {
-            module: "src-tauri/src/search.rs + managed_file.rs",
-            code: "INSERT INTO documents_fts ... (unicode61 remove_diacritics 2)\nPOST http://localhost:11434/api/embed -> model: nomic-embed-text",
+            module: "src-tauri/src/search.rs + database.rs + managed_file.rs",
+            code: "SQLite WAL + synchronous=NORMAL + indexes | FTS5 (remove_diacritics 2)\nPOST /api/embed (embeddinggemma, batch <= 16, keep_alive: 2m)",
             en: {
-              heading: "Save managed file and index for search",
-              body: "On save, Certdex writes a uniquely named copy into your documents folder, normalizes organization/event/people/tag rows, and updates the FTS5 index. A background worker creates missing vectors and retries pending work when Ollama is unavailable."
+              heading: "Organize files, commit WAL SQLite, and batch embeddings",
+              body: "Saving moves the staged file into <documents_dir>/<year>/<organization>/ with rollback protection, normalizes entities, and updates SQLite FTS5 inside a WAL transaction. The background worker generates missing embeddinggemma vectors in batches of up to 16 documents per request and skips stale updates."
             },
             "pt-BR": {
-              heading: "Salvar arquivo gerenciado e indexar busca",
-              body: "Ao salvar, o Certdex grava uma cópia com nome único na sua pasta de documentos, normaliza organização/evento/pessoas/tags e atualiza o índice FTS5. A indexação semântica roda em segundo plano e retoma os vetores pendentes quando o Ollama volta."
+              heading: "Organizar arquivo, gravar SQLite WAL e gerar vetores em lote",
+              body: "Ao salvar, a cópia em staging vai para <documents_dir>/<ano>/<organizacao>/ com rollback seguro, entidades normalizadas e índice FTS5 atualizado na mesma transação WAL. O worker em segundo plano gera vetores embeddinggemma em lotes de até 16 documentos com checagem de alterações."
             },
             "es-UY": {
-              heading: "Guardar archivo administrado e indexar búsqueda",
-              body: "Al guardar, Certdex copia el archivo con nombre único en tu carpeta de documentos, normaliza organización/evento/personas/etiquetas y actualiza FTS5. La indexación semántica corre en segundo plano y retoma los vectores pendientes cuando vuelve Ollama."
+              heading: "Organizar archivos, guardar en WAL SQLite y vectorizar en lote",
+              body: "Al guardar, el archivo en staging pasa a <documents_dir>/<año>/<organizacion>/ con rollback seguro, entidades normalizadas y FTS5 actualizado en una transacción WAL. El worker en segundo plano genera vectores embeddinggemma en lotes de hasta 16 documentos verificando si cambiaron."
             }
           }
         ];
@@ -1992,65 +2006,65 @@
         const aiModeData = {
           "ollama-on": {
             en: {
-              leftTitle: "Two specialized local models",
-              leftBody: "qwen3:1.7b handles schema-constrained extraction and chat routing using up to 3 recent turns, while nomic-embed-text converts document text and questions into dense vectors. The shared server manages how long models stay in memory.",
-              rightTitle: "Catalog searches",
-              rightBody: "Chat tries keywords before semantic search. Total and single-year counts use SQLite directly.",
+              leftTitle: "Tuned local inference and streaming chat",
+              leftBody: "qwen3.5:2b uses scoped context windows (3072 tokens for analysis, 4096 for CV translation and chat) with 10m default keep_alive, while embeddinggemma uses 2m keep_alive and batches up to 16 documents per /api/embed request. Rust routes chat intents locally without an extra LLM call and streams reply tokens live.",
+              rightTitle: "Catalog searches and counts",
+              rightBody: "Exact counts and direct listings hit SQLite first; search questions run FTS5 before embeddinggemma cosine similarity across up to 6 candidates.",
               weights: [
-                { label: "Cosine similarity (nomic-embed-text)", value: "Ollama", cls: "weight-value-blue", note: "Captures synonyms and phrasing like 'systems course' matching 'Rust workshop'." },
-                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "SQLite", cls: "weight-value-purple", note: "Matches exact titles, codes, cities, people, tags, and accent-stripped terms." }
+                { label: "Cosine similarity (embeddinggemma, 6000-char limit)", value: "Ollama batch", cls: "weight-value-blue", note: "Matches semantic concepts across synonyms when FTS5 returns empty, indexed in batches of up to 16 records." },
+                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "SQLite WAL", cls: "weight-value-purple", note: "Runs first for exact titles, codes, cities, people, tags, and accent-stripped keywords with indexed lookups." }
               ]
             },
             "pt-BR": {
-              leftTitle: "Dois modelos locais dedicados",
-              leftBody: "O qwen3:1.7b faz extração estruturada e conduz o chat com até 3 turnos recentes, enquanto o nomic-embed-text gera vetores para documentos e perguntas. O serviço compartilhado controla por quanto tempo os modelos ficam na memória.",
-              rightTitle: "Consultas ao catálogo",
-              rightBody: "O Chat tenta palavras-chave antes da busca semântica. Contagens gerais ou de um ano consultam o SQLite diretamente.",
+              leftTitle: "Inferência local ajustada e chat em streaming",
+              leftBody: "O qwen3.5:2b usa janelas enxutas (3072 tokens na análise e 4096 em tradução de currículo e chat) com keep_alive de 10m, enquanto o embeddinggemma usa 2m e processa até 16 documentos por chamada a /api/embed. O Rust roteia intenções sem chamada extra ao LLM e envia o chat em streaming.",
+              rightTitle: "Buscas e contagens no catálogo",
+              rightBody: "Contagens e listagens diretas consultam o SQLite; buscas usam FTS5 antes da similaridade de cosseno do embeddinggemma (até 6 candidatos).",
               weights: [
-                { label: "Similaridade de cosseno (nomic-embed-text)", value: "Ollama", cls: "weight-value-blue", note: "Encontra sinônimos e perguntas abertas mesmo sem repetir as palavras do certificado." },
-                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "SQLite", cls: "weight-value-purple", note: "Garante precisão em títulos, códigos, cidades, pessoas, tags e busca sem acentos." }
+                { label: "Similaridade de cosseno (embeddinggemma, limite 6000 chars)", value: "Ollama em lote", cls: "weight-value-blue", note: "Encontra sinônimos quando o FTS5 vem vazio, com indexação em lotes de até 16 registros em segundo plano." },
+                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "SQLite WAL", cls: "weight-value-purple", note: "Executa primeiro para títulos, códigos, cidades, pessoas, tags e buscas sem acentos com índices otimizados." }
               ]
             },
             "es-UY": {
-              leftTitle: "Dos modelos locales dedicados",
-              leftBody: "qwen3:1.7b resuelve la extracción con esquema JSON y responde en Chat usando hasta 3 turnos recientes, mientras nomic-embed-text genera vectores para documentos y consultas. El servicio compartido controla cuánto tiempo se mantienen los modelos en memoria.",
-              rightTitle: "Consultas al catálogo",
-              rightBody: "Chat prueba palabras clave antes de la búsqueda semántica. Los recuentos totales o de un año consultan SQLite directamente.",
+              leftTitle: "Inferencia local ajustada y chat en streaming",
+              leftBody: "qwen3.5:2b usa ventanas ajustadas (3072 tokens para análisis y 4096 para traducción de CV y chat) con keep_alive de 10m, mientras embeddinggemma usa 2m y procesa hasta 16 documentos por petición a /api/embed. Rust enruta intenciones sin otra llamada al LLM y transmite el chat en streaming.",
+              rightTitle: "Búsquedas y recuentos en el catálogo",
+              rightBody: "Recuentos y listados directos van directo a SQLite; otras preguntas consultan FTS5 antes que los vectores embeddinggemma sobre hasta 6 candidatos.",
               weights: [
-                { label: "Similitud coseno (nomic-embed-text)", value: "Ollama", cls: "weight-value-blue", note: "Conecta preguntas abiertas con el tema de un certificado aunque cambien las palabras." },
-                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "SQLite", cls: "weight-value-purple", note: "Asegura coincidencia exacta en títulos, códigos, ciudades, personas y etiquetas." }
+                { label: "Similitud coseno (embeddinggemma, límite 6000 chars)", value: "Ollama en lote", cls: "weight-value-blue", note: "Encuentra sinónimos cuando FTS5 no halla coincidencias, indexando hasta 16 documentos por lote." },
+                { label: "SQLite FTS5 BM25 (remove_diacritics 2)", value: "SQLite WAL", cls: "weight-value-purple", note: "Prioriza títulos exactos, códigos, ciudades, personas, etiquetas y términos sin tildes con índices rápidos." }
               ]
             }
           },
           "ollama-off": {
             en: {
               leftTitle: "Everything that works without Ollama",
-              leftBody: "Document registration, PDF text extraction, Tesseract OCR, deterministic regex autofill (dates, hours, codes, URLs), editing, deletion, catalog filters, PDF report generation, and LaTeX CV export (when pdflatex is installed) run 100% locally without Ollama.",
+              leftBody: "Document staging, PDF extraction, parallel 200 DPI grayscale OCR, 8-field regex autofill (dates, hours, city, country, code, URL), editing, deletion, filters, exact SQLite counts and listings, PDF reports, Resume editing, and LaTeX CV export (with pdflatex) all work 100% offline without Ollama.",
               rightTitle: "Fallback behavior in Chat",
-              rightBody: "FTS5 keyword search and exact catalog counts use the local database.",
+              rightBody: "Exact SQLite counts/listings and FTS5 keyword search stay active while AI reply generation and Resume translation remain optional.",
               weights: [
-                { label: "SQLite FTS5 BM25 fallback", value: "SQLite", cls: "weight-value-blue", note: "Matches terms across title, organization, event, people, tags, and extracted OCR text." },
-                { label: "LLM reply generation", value: "Unavailable notice", cls: "weight-value-red", note: "Shows a quiet status line and displays matching document cards with Open / Show in folder buttons." }
+                { label: "SQLite FTS5 BM25 & direct SQL", value: "SQLite", cls: "weight-value-blue", note: "Answers counts, direct catalog listings, and keyword searches across titles, entities, tags, and OCR text." },
+                { label: "LLM reply generation", value: "Unavailable notice", cls: "weight-value-red", note: "Shows a quiet status line and still displays matched document cards with Open / Show in folder buttons." }
               ]
             },
             "pt-BR": {
               leftTitle: "Tudo que funciona sem o Ollama",
-              leftBody: "Cadastro de arquivos, leitura de PDF, Tesseract OCR, preenchimento via regex (datas, horas, códigos e URLs), edição, exclusão, filtros, geração de relatório em PDF e exportação de currículos em LaTeX (com o pdflatex instalado) rodam sem depender do Ollama.",
+              leftBody: "Staging binário, leitura de PDF, OCR paralelo a 200 DPI, preenchimento regex de 8 campos (datas, horas, cidade, país, código e URL), edição, exclusão, filtros, contagens e listagens SQLite, relatórios PDF, edição em Currículo e exportação LaTeX (com pdflatex) rodam 100% sem o Ollama.",
               rightTitle: "Comportamento de fallback no Chat",
-              rightBody: "A busca por palavras-chave no FTS5 e as contagens exatas consultam o banco local.",
+              rightBody: "Contagens/listagens SQLite e busca FTS5 seguem ativas enquanto geração no Chat e tradução de currículo ficam opcionais.",
               weights: [
-                { label: "Fallback SQLite FTS5 BM25", value: "SQLite", cls: "weight-value-blue", note: "Busca termos em título, organização, evento, pessoas, tags e texto extraído." },
-                { label: "Resposta generativa", value: "Aviso discreto", cls: "weight-value-red", note: "Exibe uma linha informando que a IA está offline e entrega os cartões dos documentos encontrados." }
+                { label: "SQLite FTS5 BM25 e consultas SQL", value: "SQLite", cls: "weight-value-blue", note: "Responde totais, listagens diretas e buscas por palavras-chave em títulos, entidades, tags e texto OCR." },
+                { label: "Resposta generativa", value: "Aviso discreto", cls: "weight-value-red", note: "Exibe um aviso discreto de indisponibilidade e entrega os cartões encontrados com botões para abrir os arquivos." }
               ]
             },
             "es-UY": {
               leftTitle: "Todo lo que funciona sin Ollama",
-              leftBody: "Registro de archivos, lectura de PDF, Tesseract OCR, autocompletado con regex (fechas, horas, códigos y URLs), edición, borrado, filtros, informes PDF y generación de currículums en LaTeX (con pdflatex instalado) funcionan por completo sin Ollama.",
+              leftBody: "Staging binario, lectura de PDF, OCR paralelo a 200 DPI, autocompletado regex de 8 campos (fechas, horas, ciudad, país, código y URL), edición, borrado, filtros, recuentos y listados SQLite, informes PDF, edición en Currículum y exportación LaTeX (con pdflatex) funcionan 100% sin Ollama.",
               rightTitle: "Respaldo automático en Chat",
-              rightBody: "La búsqueda por palabras clave en FTS5 y los recuentos exactos usan la base local.",
+              rightBody: "Los recuentos/listados SQLite y la búsqueda FTS5 siguen activos mientras la redacción del chat y la traducción de CV quedan opcionales.",
               weights: [
-                { label: "Respaldo SQLite FTS5 BM25", value: "SQLite", cls: "weight-value-blue", note: "Busca coincidencias en título, organización, evento, personas, etiquetas y texto OCR." },
-                { label: "Redacción con modelo", value: "Aviso claro", cls: "weight-value-red", note: "Muestra un aviso breve y lista las tarjetas de documentos con sus botones para abrir." }
+                { label: "SQLite FTS5 BM25 y SQL directo", value: "SQLite", cls: "weight-value-blue", note: "Responde recuentos, listados directos y búsquedas por palabras clave en títulos, entidades, etiquetas y texto OCR." },
+                { label: "Redacción con modelo", value: "Aviso claro", cls: "weight-value-red", note: "Muestra un aviso breve de indisponibilidad y lista las tarjetas de documentos con sus acciones de archivo." }
               ]
             }
           }
@@ -2061,40 +2075,40 @@
             en: {
               cols: ["Table", "Role", "Key details"],
               rows: [
-                ["profile", "User identity", "Single row (id = 1) for name, email, phone, residence, links (including google_scholar), summaries, headline, additional_info, photo_path, documents_dir, and JSON-serialized education, experience, skills, and languages lists."],
-                ["documents", "Core catalog", "Stores type (11 CHECK values), dates, workload_hours, validation fields, file_hash, file_path, and extracted_text."],
+                ["profile", "User identity", "Single row (id = 1) for name, email, phone, residence, links (including google_scholar), summaries, headline, additional_info, photo_path, documents_dir, JSON CV lists, and cv_translations JSON (en, pt-BR, es-UY)."],
+                ["documents", "Core catalog", "WAL mode with synchronous = NORMAL and indexes idx_documents_file_hash, idx_documents_organization_id, and idx_documents_event_id; stores 11 CHECK types, dates, workload, validation, and extracted_text."],
                 ["organizations", "Normalized issuers", "Deduplicated by normalized_name (accent-stripped lowercase) and referenced via organization_id."],
                 ["events", "Normalized events", "Deduplicated by normalized_name and linked to documents via event_id."],
                 ["people", "Linked people", "Joined through document_people with a required per-document role column and ON DELETE CASCADE."],
                 ["tags", "Keywords", "Joined through document_tags for filtering on the Documents screen and FTS5 indexing."],
                 ["documents_fts", "Full-text index", "SQLite FTS5 virtual table using unicode61 remove_diacritics 2 across metadata and OCR text."],
-                ["document_embeddings", "Vector store", "Stores the model name (nomic-embed-text) and raw float BLOB per document_id."]
+                ["document_embeddings", "Vector store", "Indexed by idx_document_embeddings_model; stores the model name (embeddinggemma) and raw float BLOB per document_id."]
               ]
             },
             "pt-BR": {
               cols: ["Tabela", "Função", "Detalhes principais"],
               rows: [
-                ["profile", "Identidade", "Linha única (id = 1) com nome, e-mail, telefone, residência, links (incluindo google_scholar), resumos, headline, additional_info, photo_path, documents_dir e listas education, experience, skills e languages em JSON."],
-                ["documents", "Catálogo central", "Guarda type (11 valores no CHECK), datas, workload_hours, validação, file_hash, file_path e extracted_text."],
+                ["profile", "Identidade", "Linha única (id = 1) com nome, e-mail, telefone, residência, links (incluindo google_scholar), resumos, headline, additional_info, photo_path, documents_dir, listas de CV e cv_translations em JSON (en, pt-BR, es-UY)."],
+                ["documents", "Catálogo central", "Modo WAL com synchronous = NORMAL e índices idx_documents_file_hash, idx_documents_organization_id e idx_documents_event_id; guarda 11 tipos no CHECK, datas, horas, validação e extracted_text."],
                 ["organizations", "Emissores únicos", "Evita duplicação com normalized_name (minúsculas sem acento) via organization_id."],
                 ["events", "Eventos únicos", "Deduplicados por normalized_name e ligados ao documento via event_id."],
                 ["people", "Pessoas ligadas", "Relacionadas por document_people com coluna role por documento e ON DELETE CASCADE."],
                 ["tags", "Marcadores", "Relacionados via document_tags para filtragem na tela Documentos e indexação no FTS5."],
                 ["documents_fts", "Índice textual", "Tabela virtual FTS5 com unicode61 remove_diacritics 2 cobrindo metadados e texto OCR."],
-                ["document_embeddings", "Vetores", "Armazena o nome do modelo (nomic-embed-text) e o BLOB de floats por document_id."]
+                ["document_embeddings", "Vetores", "Indexada por idx_document_embeddings_model; guarda o modelo (embeddinggemma) e o BLOB de floats por document_id."]
               ]
             },
             "es-UY": {
               cols: ["Tabla", "Rol", "Detalles clave"],
               rows: [
-                ["profile", "Identidad", "Fila única (id = 1) para nombre, correo, teléfono, residencia, enlaces (incluido google_scholar), resúmenes, headline, additional_info, photo_path, documents_dir y listas education, experience, skills y languages en JSON."],
-                ["documents", "Catálogo central", "Guarda type (11 valores en CHECK), fechas, workload_hours, validación, file_hash, file_path y extracted_text."],
+                ["profile", "Identidad", "Fila única (id = 1) para nombre, correo, teléfono, residencia, enlaces (incluido google_scholar), resúmenes, headline, additional_info, photo_path, documents_dir, listas de CV y cv_translations en JSON (en, pt-BR, es-UY)."],
+                ["documents", "Catálogo central", "Modo WAL con synchronous = NORMAL e índices idx_documents_file_hash, idx_documents_organization_id e idx_documents_event_id; guarda 11 tipos en CHECK, fechas, horas, validación y extracted_text."],
                 ["organizations", "Emisores", "Deduplicados por normalized_name (minúsculas sin tildes) y referenciados con organization_id."],
                 ["events", "Eventos", "Deduplicados por normalized_name y vinculados mediante event_id."],
                 ["people", "Personas", "Vinculadas en document_people con columna role por documento y ON DELETE CASCADE."],
                 ["tags", "Etiquetas", "Vinculadas mediante document_tags para filtrar en Documentos e indexar en FTS5."],
                 ["documents_fts", "Índice textual", "Tabla virtual FTS5 con unicode61 remove_diacritics 2 sobre metadatos y texto OCR."],
-                ["document_embeddings", "Vectores", "Guarda el nombre del modelo (nomic-embed-text) y el BLOB de floats por document_id."]
+                ["document_embeddings", "Vectores", "Indexada por idx_document_embeddings_model; guarda el modelo (embeddinggemma) y el BLOB de floats por document_id."]
               ]
             }
           },
@@ -2102,58 +2116,67 @@
             en: {
               cols: ["Path", "Layer", "Responsibility"],
               rows: [
-                ["src/App.tsx", "Frontend shell", "Profile completion gate, sticky sidebar navigation, and active view switching."],
+                ["src/App.tsx", "Frontend shell", "Profile completion gate, sticky sidebar across Documents, Resume, Chat, and Profile, and original photo preview."],
+                ["src/components/SidebarSettings.tsx", "Settings popover", "Sidebar footer popover switching interface language across en, pt-BR, and es-UY with Escape and outside-click dismissal."],
                 ["src/liquidGlass.css", "UI material", "Shared palette, translucent navigation, and legible content surfaces in the app and documentation."],
-                ["src/pages/Documents.tsx", "Documents view", "Search, multi-filter bar, separate list/form sub-views, duplicate SHA-256 check, report trigger, and CV generator toggle."],
-                ["src/components/CvGenerator.tsx", "CV controls", "Inline Liquid Glass panel selecting Academic or Professional templates and CV language to invoke generate_cv_pdf."],
-                ["src/pages/Chat.tsx", "Chat view", "3-turn history payload, assistant/fallback rendering, and file action cards."],
-                ["src/pages/Profile.tsx", "Profile view", "Required setup form, optional full-edit links and CV fields, photo upload, language switcher, and location selector."],
-                ["src/components/ProfileCvSections.tsx & src/profileCv.ts", "CV profile forms", "Repeatable education, experience, skill group, and language editors with payload normalization helpers."],
+                ["src/pages/Documents.tsx", "Documents view", "Search, multi-filter bar, separate list/form sub-views, binary prepare_document staging, and filtered PDF report export."],
+                ["src/pages/Resume.tsx", "Resume view", "Per-locale CV tabs (pt-BR, en, es-UY), optional Ollama translation, structured editors, sticky save bar, and CvGenerator panel."],
+                ["src/components/CvGenerator.tsx", "CV controls", "Inline Liquid Glass panel selecting Academic or Professional templates and CV language with empty-locale fallback notice."],
+                ["src/pages/Chat.tsx", "Chat view", "3-turn history payload, Tauri Channel streaming replies, unavailable fallback rendering, and Open / Show in folder cards."],
+                ["src/pages/Profile.tsx", "Profile view", "Required setup form, original-ratio photo preview and binary upload, documents folder, academic/social links, and location lookup."],
+                ["src/components/ProfileCvSections.tsx & src/profileCv.ts", "CV data helpers", "Repeatable education, experience, skill group, and language editors plus per-locale cv_translations state helpers."],
                 ["src/i18n.ts & src/i18n/*", "Localization", "System locale detection, certdex.locale storage, Intl formatting, and en/pt-BR/es-UY keys."],
-                ["src/report.ts", "PDF reports", "Formats profile header, active filter summary, document table, and hour sum via jsPDF."],
-                ["src-tauri/src/lib.rs & database.rs", "Tauri core", "Command registration, app.db migrations, startup file reorganization, and the background embedding worker."],
-                ["src-tauri/src/cv.rs & cv/", "CV generator", "Embedded Academic and Professional LaTeX templates, character escaping, document mapping, pdflatex compilation, and output saving."],
-                ["src-tauri/src/pdf.rs & regex_extraction.rs", "Extraction", "pdftotext, pdftoppm + Tesseract OCR, EXIF fix, and deterministic regex parsing."],
-                ["src-tauri/src/ollama.rs & document_analysis.rs", "Local LLM", "Structured qwen3:1.7b extraction and merge helper for DocumentAnalysis."],
-                ["src-tauri/src/search.rs & chat.rs", "Catalog search", "FTS5, semantic fallback, background embeddings, exact counts, and chat routing."]
+                ["src/report.ts", "PDF reports", "Formats profile header, active filter summary, document table, and hour sum via jsPDF for save_report_pdf."],
+                ["src-tauri/src/lib.rs & database.rs", "Tauri core", "Command and StagedDocuments registration, WAL SQLite setup, indexes, migrations, and background embedding worker."],
+                ["src-tauri/src/document.rs & managed_file.rs", "Document storage", "Binary IPC prepare_document staging, 64-byte chunk SHA-256, bulk load_documents, rollback-safe file moves, and binary report saving."],
+                ["src-tauri/src/cv.rs & cv/", "CV generator", "Embedded Academic and Professional LaTeX templates, character escaping, per-locale fallback resolution, pdflatex compilation, and output saving."],
+                ["src-tauri/src/pdf.rs & regex_extraction.rs", "Extraction", "pdftotext (80-char threshold), 200 DPI grayscale pdftoppm, parallel Tesseract OCR, selective EXIF rotation, and 8-field regex parsing."],
+                ["src-tauri/src/ollama.rs & document_analysis.rs", "Local LLM", "Scoped context/keep_alive calls, NDJSON chat streaming, batch /api/embed, CV translation, and grounded DocumentAnalysis merges."],
+                ["src-tauri/src/search.rs & chat.rs", "Catalog search", "Batch embedding worker (<= 16 docs), FTS5 + semantic fallback, local Rust intent routing, exact SQL counts/listings, and chat streaming."]
               ]
             },
             "pt-BR": {
               cols: ["Caminho", "Camada", "Responsabilidade"],
               rows: [
-                ["src/App.tsx", "Shell React", "Bloqueio inicial do perfil, barra lateral fixa e troca entre telas."],
+                ["src/App.tsx", "Shell React", "Bloqueio inicial do perfil, barra lateral com Documentos, Currículo, Chat e Perfil e prévia da foto original."],
+                ["src/components/SidebarSettings.tsx", "Menu Configurações", "Popover no rodapé da barra lateral para trocar entre en, pt-BR e es-UY com fechamento por Escape ou clique externo."],
                 ["src/liquidGlass.css", "Visual Liquid Glass", "Paleta compartilhada, navegação translúcida e superfícies de leitura no app e na documentação."],
-                ["src/pages/Documents.tsx", "Tela Documentos", "Busca, filtros combinados, subtelas separadas de lista e formulário, checagem de hash, relatório PDF e alternador do gerador de currículo."],
-                ["src/components/CvGenerator.tsx", "Controles de CV", "Painel Liquid Glass compacto para escolher modelo Acadêmico ou Profissional e idioma do currículo chamando generate_cv_pdf."],
-                ["src/pages/Chat.tsx", "Tela Chat", "Histórico de até 3 turnos, renderização de respostas e botões de ação nos cartões."],
-                ["src/pages/Profile.tsx", "Tela Perfil", "Cadastro obrigatório inicial, links e campos opcionais de currículo na edição completa, foto de perfil, idioma e residência."],
-                ["src/components/ProfileCvSections.tsx e src/profileCv.ts", "Listas do currículo", "Editores repetíveis de formação, experiência, habilidades e idiomas com helpers de serialização."],
+                ["src/pages/Documents.tsx", "Tela Documentos", "Busca, filtros combinados, subtelas separadas de lista e formulário, staging binário via prepare_document e relatórios em PDF."],
+                ["src/pages/Resume.tsx", "Tela Currículo", "Abas de conteúdo por idioma (pt-BR, en, es-UY), tradução opcional com Ollama, editores estruturados, barra fixa e CvGenerator."],
+                ["src/components/CvGenerator.tsx", "Controles de CV", "Painel Liquid Glass para escolher modelo Acadêmico ou Profissional e idioma com aviso de fallback quando a aba estiver vazia."],
+                ["src/pages/Chat.tsx", "Tela Chat", "Histórico de até 3 turnos, respostas em streaming via Tauri Channel, fallback offline e cartões com Abrir e Mostrar na pasta."],
+                ["src/pages/Profile.tsx", "Tela Perfil", "Cadastro inicial obrigatório, foto em proporção original via IPC binário, pasta de documentos, links e busca de residência."],
+                ["src/components/ProfileCvSections.tsx e src/profileCv.ts", "Dados do currículo", "Editores repetíveis de formação, experiência, habilidades e idiomas mais helpers por idioma de cv_translations."],
                 ["src/i18n.ts e src/i18n/*", "Localização", "Detecção automática, persistência em certdex.locale, Intl e dicionários en/pt-BR/es-UY."],
-                ["src/report.ts", "Relatórios PDF", "Monta cabeçalho do perfil, filtros ativos, tabela e carga horária total com jsPDF."],
-                ["src-tauri/src/lib.rs e database.rs", "Núcleo Tauri", "Registro de comandos, criação e migração das tabelas em app.db e indexação em segundo plano."],
-                ["src-tauri/src/cv.rs e cv/", "Gerador de CV", "Templates LaTeX Acadêmico e Profissional embutidos, escape de caracteres, mapeamento de documentos, compilação via pdflatex e salvamento do PDF."],
-                ["src-tauri/src/pdf.rs e regex_extraction.rs", "Extração", "pdftotext, pdftoppm + Tesseract OCR, rotação EXIF e regex para datas e códigos."],
-                ["src-tauri/src/ollama.rs e document_analysis.rs", "LLM local", "Extração em JSON com qwen3:1.7b e mescla com os campos de regex."],
-                ["src-tauri/src/search.rs e chat.rs", "Busca no catálogo", "FTS5, busca semântica, indexação em segundo plano, contagens exatas e roteamento do chat."]
+                ["src/report.ts", "Relatórios PDF", "Monta cabeçalho do perfil, filtros ativos, tabela e carga horária total com jsPDF para save_report_pdf."],
+                ["src-tauri/src/lib.rs e database.rs", "Núcleo Tauri", "Registro de comandos e StagedDocuments, SQLite em modo WAL, índices, migrações e worker em segundo plano."],
+                ["src-tauri/src/document.rs e managed_file.rs", "Armazenamento", "Staging binário prepare_document, SHA-256 sem clonar bytes, load_documents em lote, movimentação segura e salvamento de PDF."],
+                ["src-tauri/src/cv.rs e cv/", "Gerador de CV", "Templates LaTeX Acadêmico e Profissional embutidos, escape de caracteres, fallback de idioma, compilação pdflatex e salvamento."],
+                ["src-tauri/src/pdf.rs e regex_extraction.rs", "Extração", "pdftotext (limite de 80 chars), pdftoppm 200 DPI em cinza, OCR paralelo com Tesseract, rotação EXIF seletiva e regex de 8 campos."],
+                ["src-tauri/src/ollama.rs e document_analysis.rs", "LLM local", "Chamadas com num_ctx/keep_alive por fluxo, streaming NDJSON, /api/embed em lote, tradução de CV e grounding em DocumentAnalysis."],
+                ["src-tauri/src/search.rs e chat.rs", "Busca no catálogo", "Worker em lotes (<= 16 docs), FTS5 + busca semântica, roteamento local em Rust, contagens/listagens SQL e streaming no chat."]
               ]
             },
             "es-UY": {
               cols: ["Ruta", "Capa", "Responsabilidad"],
               rows: [
-                ["src/App.tsx", "Shell React", "Puerta de configuración inicial, barra lateral fija y cambio entre vistas."],
+                ["src/App.tsx", "Shell React", "Puerta de configuración inicial, barra lateral con Documentos, Currículum, Chat y Perfil y vista previa original de foto."],
+                ["src/components/SidebarSettings.tsx", "Menú Configuración", "Popover al pie de la barra lateral para cambiar idioma entre en, pt-BR y es-UY cerrando con Escape o clic afuera."],
                 ["src/liquidGlass.css", "Estilo Liquid Glass", "Paleta compartida, navegación translúcida y superficies de lectura en la app y en la documentación."],
-                ["src/pages/Documents.tsx", "Vista Documentos", "Buscador, filtros múltiples, subvistas separadas de lista y formulario, chequeo de hash, reporte PDF y botón para abrir el generador de CV."],
-                ["src/components/CvGenerator.tsx", "Controles de CV", "Panel Liquid Glass para elegir plantilla Académica o Profesional e idioma del currículum llamando a generate_cv_pdf."],
-                ["src/pages/Chat.tsx", "Vista Chat", "Historial de hasta 3 turnos, respuestas con respaldo y tarjetas con botones de archivo."],
-                ["src/pages/Profile.tsx", "Vista Perfil", "Formulario inicial obligatorio, enlaces y datos opcionales del CV en edición completa, foto de perfil, idioma y residencia offline."],
-                ["src/components/ProfileCvSections.tsx y src/profileCv.ts", "Secciones del CV", "Editores repetibles de educación, experiencia, habilidades e idiomas con helpers de normalización."],
+                ["src/pages/Documents.tsx", "Vista Documentos", "Buscador, filtros múltiples, subvistas separadas de lista y formulario, staging binario con prepare_document e informes PDF."],
+                ["src/pages/Resume.tsx", "Vista Currículum", "Pestañas por idioma (pt-BR, en, es-UY), traducción opcional con Ollama, editores estructurados, barra fija y CvGenerator."],
+                ["src/components/CvGenerator.tsx", "Controles de CV", "Panel Liquid Glass para elegir plantilla Académica o Profesional e idioma con aviso discreto ante pestaña vacía."],
+                ["src/pages/Chat.tsx", "Vista Chat", "Historial de hasta 3 turnos, streaming incremental vía Tauri Channel, respaldo offline y tarjetas con Abrir y Mostrar en carpeta."],
+                ["src/pages/Profile.tsx", "Vista Perfil", "Formulario inicial obligatorio, foto en proporción original por IPC binario, carpeta de documentos, enlaces y residencia offline."],
+                ["src/components/ProfileCvSections.tsx y src/profileCv.ts", "Secciones del CV", "Editores repetibles de educación, experiencia, habilidades e idiomas y helpers por idioma para cv_translations."],
                 ["src/i18n.ts y src/i18n/*", "Localización", "Detección de idioma, guardado en certdex.locale, formato Intl y diccionarios en/pt-BR/es-UY."],
-                ["src/report.ts", "Informes PDF", "Arma encabezado de perfil, filtros activos, tabla de documentos y total horario con jsPDF."],
-                ["src-tauri/src/lib.rs y database.rs", "Núcleo Tauri", "Registro de comandos, esquema y migraciones en app.db, reorganización de carpeta e indexación en segundo plano."],
-                ["src-tauri/src/cv.rs y cv/", "Generador de CV", "Plantillas LaTeX Académica y Profesional integradas, escape de caracteres, mapeo de documentos, compilación con pdflatex y guardado del PDF."],
-                ["src-tauri/src/pdf.rs y regex_extraction.rs", "Extracción", "pdftotext, pdftoppm + Tesseract OCR, corrección EXIF y patrones regex."],
-                ["src-tauri/src/ollama.rs y document_analysis.rs", "LLM local", "Extracción JSON con qwen3:1.7b y fusión con los campos determinísticos."],
-                ["src-tauri/src/search.rs y chat.rs", "Búsqueda en el catálogo", "FTS5, búsqueda semántica, indexación en segundo plano, recuentos exactos y enrutamiento del chat."]
+                ["src/report.ts", "Informes PDF", "Arma encabezado de perfil, filtros activos, tabla de documentos y total horario con jsPDF para save_report_pdf."],
+                ["src-tauri/src/lib.rs y database.rs", "Núcleo Tauri", "Registro de comandos y StagedDocuments, SQLite en modo WAL, índices, migraciones y worker de embeddings en segundo plano."],
+                ["src-tauri/src/document.rs y managed_file.rs", "Almacenamiento", "Staging binario prepare_document, SHA-256 sin clonar todo el archivo, load_documents en lote y movimientos seguros en disco."],
+                ["src-tauri/src/cv.rs y cv/", "Generador de CV", "Plantillas LaTeX Académica y Profesional integradas, escape de caracteres, respaldo por idioma, compilación pdflatex y guardado."],
+                ["src-tauri/src/pdf.rs y regex_extraction.rs", "Extracción", "pdftotext (umbral de 80 chars), pdftoppm 200 DPI gris, OCR paralelo con Tesseract, rotación EXIF selectiva y regex de 8 campos."],
+                ["src-tauri/src/ollama.rs y document_analysis.rs", "LLM local", "Peticiones con num_ctx/keep_alive ajustados, streaming NDJSON, /api/embed en lote, traducción de CV y grounding en DocumentAnalysis."],
+                ["src-tauri/src/search.rs y chat.rs", "Búsqueda en el catálogo", "Worker por lotes (<= 16 docs), FTS5 + respaldo semántico, enrutamiento local en Rust, recuentos/listados SQL y streaming del chat."]
               ]
             }
           },
@@ -2177,6 +2200,35 @@
               rows: [
                 ["public/locations/countries.json y countries/", "Catálogo offline", "Listado de países, departamentos o estados y ciudades incluido en la app (créditos y licencia en NOTICE.txt y ODbL.txt)."],
                 ["node scripts/build-location-data.mjs", "Script de actualización", "Regenera los archivos desde el catálogo combinado, exportación de ciudades y licencia."]
+              ]
+            }
+          },
+          env: {
+            en: {
+              cols: ["Variable", "Default", "Purpose"],
+              rows: [
+                ["CERTDEX_OLLAMA_MODEL", "qwen3.5:2b", "Overrides the local Ollama chat model used for metadata suggestions, chat replies, and Resume translation."],
+                ["CERTDEX_OLLAMA_EMBED_MODEL", "embeddinggemma", "Overrides the Ollama embedding model used for background indexing and semantic search."],
+                ["CERTDEX_OLLAMA_KEEP_ALIVE", "10m", "Configures Ollama model retention duration for analysis, CV translation, and chat requests (embeddings use 2m)."],
+                ["CERTDEX_OLLAMA_PORT", "11434 (localhost)", "Connects to a dedicated loopback port (127.0.0.1:<port>) instead of the default localhost:11434 service."]
+              ]
+            },
+            "pt-BR": {
+              cols: ["Variável", "Padrão", "Finalidade"],
+              rows: [
+                ["CERTDEX_OLLAMA_MODEL", "qwen3.5:2b", "Substitui o modelo de chat do Ollama usado na extração de metadados, respostas do chat e tradução do currículo."],
+                ["CERTDEX_OLLAMA_EMBED_MODEL", "embeddinggemma", "Substitui o modelo de embeddings do Ollama usado na indexação em segundo plano e busca semântica."],
+                ["CERTDEX_OLLAMA_KEEP_ALIVE", "10m", "Define o tempo de retenção do modelo no Ollama para análise, tradução e chat (embeddings usam 2m)."],
+                ["CERTDEX_OLLAMA_PORT", "11434 (localhost)", "Conecta a uma porta loopback dedicada (127.0.0.1:<porta>) no lugar do serviço padrão em localhost:11434."]
+              ]
+            },
+            "es-UY": {
+              cols: ["Variable", "Predeterminado", "Propósito"],
+              rows: [
+                ["CERTDEX_OLLAMA_MODEL", "qwen3.5:2b", "Reemplaza el modelo de chat en Ollama usado para extraer metadatos, responder en el chat y traducir el currículum."],
+                ["CERTDEX_OLLAMA_EMBED_MODEL", "embeddinggemma", "Reemplaza el modelo de embeddings en Ollama usado para la indexación en segundo plano y búsqueda semántica."],
+                ["CERTDEX_OLLAMA_KEEP_ALIVE", "10m", "Configura cuánto tiempo Ollama retiene el modelo en memoria para análisis, traducción y chat (embeddings usan 2m)."],
+                ["CERTDEX_OLLAMA_PORT", "11434 (localhost)", "Conecta a un puerto loopback dedicado (127.0.0.1:<puerto>) en vez del servicio estándar en localhost:11434."]
               ]
             }
           }

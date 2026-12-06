@@ -2,7 +2,7 @@
 
 Certdex is an offline desktop app for cataloging PDF and image certificates. It extracts text from each file, runs a local LLM through Ollama to fill in metadata, stores everything in a local SQLite database, and exports filtered PDF reports and LaTeX CVs.
 
-The interface, document types, chat search replies, PDF reports, and generated CVs support three languages: English (`en`), Brazilian Portuguese (`pt-BR`), and Uruguayan Spanish (`es-UY`). Certdex defaults to your system language (falling back to English) and lets you switch languages anytime in Profile.
+The interface, document types, chat search replies, PDF reports, and generated CVs support three languages: English (`en`), Brazilian Portuguese (`pt-BR`), and Uruguayan Spanish (`es-UY`). Certdex defaults to your system language (falling back to English) and lets you switch languages anytime from the sidebar **Settings** menu.
 
 The name combines "cert" (certificate) and "dex" (from Pokedex).
 
@@ -11,7 +11,7 @@ The name combines "cert" (certificate) and "dex" (from Pokedex).
 - Tauri 2 (Rust backend)
 - React 19, TypeScript, and Vite (frontend)
 - SQLite via `sqlx` (local database and FTS5 index)
-- Ollama with `qwen3:1.7b` by default and `nomic-embed-text` (local LLM and embeddings)
+- Ollama with `qwen3.5:2b` by default and `embeddinggemma` (local LLM and embeddings)
 - `poppler-utils` and `tesseract` (PDF text extraction and OCR)
 - `pdflatex` (optional local LaTeX compiler for academic and professional CV PDFs)
 
@@ -28,10 +28,10 @@ APT resolves the app's WebView, Poppler and Tesseract dependencies, including En
 For optional AI features, [install and start Ollama](https://ollama.com/download). With Ollama running, download the models once.
 
 ```bash
-ollama pull qwen3:1.7b && ollama pull nomic-embed-text
+ollama pull qwen3.5:2b && ollama pull embeddinggemma
 ```
 
-Certdex uses `qwen3:1.7b` by default for metadata suggestions and generated chat replies; set `CERTDEX_OLLAMA_MODEL` to use another installed model. It uses `nomic-embed-text` for semantic search. With both models downloaded, inference runs locally and works offline. Registration, text extraction, keyword search, exact catalog counts, PDF reports, and LaTeX CV generation (with `pdflatex`) also work without Ollama.
+Certdex uses `qwen3.5:2b` by default for metadata suggestions and generated chat replies; set `CERTDEX_OLLAMA_MODEL` to use another installed model, `CERTDEX_OLLAMA_EMBED_MODEL` to override the embedding model (`embeddinggemma` by default), and `CERTDEX_OLLAMA_KEEP_ALIVE` to adjust model retention (`10m` by default). It uses `embeddinggemma` for semantic search. With both models downloaded, inference runs locally and works offline. Registration, text extraction, keyword search, exact catalog counts, PDF reports, and LaTeX CV generation (with `pdflatex`) also work without Ollama.
 
 Native Tauri installers integrate with the desktop and its PDF tools. The release plan uses `.deb` on Debian-based Linux, `.msi` or a setup executable on Windows, and `.dmg` on macOS. Docker can provide a repeatable Linux build environment. Running the desktop app in a container would add display, file access and GPU configuration. Keeping Ollama and its optional model downloads separate also keeps installers smaller and allows users to reuse an existing service. A fully offline installation requires staging the installer, runtime dependencies and any desired models in advance. [Tauri distribution guide](https://v2.tauri.app/distribute/)
 
@@ -41,7 +41,7 @@ Optional CV PDF generation requires a local LaTeX installation providing `pdflat
 
 ## Optional isolated Ollama
 
-By default, Certdex connects to the shared Ollama on `http://localhost:11434`. The server controls its own memory retention. For a shorter idle timeout without changing the shared service, run a dedicated server on a separate loopback port. The following Linux example uses a separate model directory and releases models after about 30 seconds of inactivity.
+By default, Certdex connects to the shared Ollama on `http://localhost:11434`, sending `keep_alive` of `10m` (configurable via `CERTDEX_OLLAMA_KEEP_ALIVE`) for metadata extraction, CV translation, and chat, and `2m` for embeddings. For a shorter server-side idle timeout without changing the shared service, run a dedicated server on a separate loopback port. The following Linux example uses a separate model directory and releases models after about 30 seconds of inactivity.
 
 ```bash
 OLLAMA_HOST=127.0.0.1:11435 OLLAMA_KEEP_ALIVE=30s \
@@ -52,23 +52,23 @@ In another terminal, download the models into that instance once and launch Cert
 
 ```bash
 export OLLAMA_HOST=127.0.0.1:11435
-ollama pull qwen3:1.7b && ollama pull nomic-embed-text
-CERTDEX_OLLAMA_PORT=11435 CERTDEX_OLLAMA_MODEL=qwen3:1.7b certdex
+ollama pull qwen3.5:2b && ollama pull embeddinggemma
+CERTDEX_OLLAMA_PORT=11435 CERTDEX_OLLAMA_MODEL=qwen3.5:2b certdex
 ```
 
 When you close Certdex, the dedicated server still applies its idle timeout. Press Ctrl+C in its terminal if you also want to stop that server. A shorter timeout can increase latency on the first AI request after a pause. The dedicated model directory uses extra disk space when the same models are installed in the shared service. [Ollama local configuration and model retention](https://docs.ollama.com/faq)
 
 ## Document registration and chat
 
-On the Documents screen, clicking **New document** or **Edit** opens a dedicated form sub-view and returns to the list via **Back to documents** while keeping active filters. You can edit fields while Certdex reads the file; deterministic regex extraction handles Portuguese, English, and Spanish certificate patterns before AI analysis. Once the file is validated and read, you can save it while Ollama is still preparing suggestions. Suggestions fill untouched fields only. Saving uses the values currently visible in the form. Certdex commits the keyword index with the document and creates semantic embeddings in the background. Pending embeddings resume on the next launch or retry while the app is running. Updated documents are searchable by keyword immediately while their vectors are refreshed.
+On the Documents screen, clicking **New document** or **Edit** opens a dedicated form sub-view and returns to the list via **Back to documents** while keeping active filters. When you select a file, Certdex sends it via raw binary IPC (`prepare_document`) to validate its format, check for SHA-256 duplicates, stage it safely, extract text (using parallel 200 DPI grayscale OCR when needed), and apply deterministic regex extraction for Portuguese, English, and Spanish certificate patterns before AI analysis. Once the file is validated and read, you can save it while Ollama is still preparing suggestions. Suggestions fill untouched fields only. Saving uses the values currently visible in the form, reuses the staged file, commits the SQLite FTS5 keyword index with the document, and queues semantic embeddings in background batches (up to 16 documents per `/api/embed` request). Pending embeddings resume on the next launch or retry while the app is running. Updated documents are searchable by keyword immediately while their vectors are refreshed.
 
-Questions such as “How many certificates do I have?” and “How many documents do I have from 2025?” return a SQLite count, including zero. A certificate count includes only the `certificate` type. A document count includes all types. The year uses the issue date, then the start or end date when needed. Counts are currently supported for the whole catalog or a single year. For other catalog questions, chat looks up keywords first and tries semantic search when there are no keyword matches and vectors are available.
+Chat routes catalog questions locally in Rust without an extra LLM intent call and streams generated replies incrementally to the UI. Questions such as “How many certificates do I have?”, “How many documents do I have from 2025?”, and direct catalog listing requests return exact SQLite results directly, including zero counts and offline operation. A certificate count includes only the `certificate` type; a document count includes all types; and the year uses the issue date, falling back to start or end date. Counts cover the whole catalog or a single year. For other catalog questions, chat searches FTS5 keywords first and falls back to semantic search when there are no keyword matches and vectors are available.
 
-## Profile and CV generation
+## Profile, Resume, and CV generation
 
-Initial setup requires only basic contact and residence fields (`name`, `email`, `phone`, `city`, `state`, and `country`). In full editing mode, Profile unlocks optional CV fields persisted in SQLite (`headline`, `google_scholar`, `additional_info`, plus `education`, `experience`, `skills`, and `languages` lists) alongside social links, professional and academic summaries, profile photo, language, and documents folder.
+Initial setup requires only basic contact and residence fields (`name`, `email`, `phone`, `city`, `state`, and `country`). In full editing mode, **Profile** unlocks an original-ratio profile photo preview and binary upload, documents folder (`~/Certdex` by default), and social/academic links (`github`, `linkedin`, `orcid`, `google_scholar`, and `website`) protected by a sticky save bar for unsaved changes.
 
-From the Documents toolbar, click **Generate CV** to pick a template (`academic` or `professional`) and CV language (`en`, `pt-BR`, or `es-UY`, defaulting to the active app language). Clicking **Generate CV PDF** runs the Rust `generate_cv_pdf` command, populates the templates embedded from `cv/academic/` or `cv/professional/` with profile data and matching catalog documents (escaping LaTeX special characters and omitting empty sections), compiles with `pdflatex` in a temporary directory, writes `<documents_dir>/cv/cv-<template>-<locale>.pdf`, cleans up temporary files, and opens the PDF:
+On the dedicated **Resume** page, you can switch content tabs independently across English (`en`), Brazilian Portuguese (`pt-BR`), and Uruguayan Spanish (`es-UY`) to edit `headline`, `professional_summary`, `academic_summary`, `additional_info`, `education`, `experience`, `skills`, and `languages`, and optionally translate populated content into the active tab using local Ollama (`translate_cv_content`). Above the editor, the CV generator lets you choose a template (`academic` or `professional`) and CV language (`en`, `pt-BR`, or `es-UY`, defaulting to the active app language, with a notice when that locale's content is empty and falls back to another populated locale). Clicking **Generate CV PDF** runs `generate_cv_pdf`, populates the templates embedded from `cv/academic/` or `cv/professional/` with profile data and matching catalog documents (escaping LaTeX special characters and omitting empty sections), compiles with `pdflatex` in a temporary directory, writes `<documents_dir>/cv/cv-<template>-<locale>.pdf`, cleans up temporary files, and opens the PDF:
 
 - **Academic template**: includes `monitoring` records (in experience), `project`, academic output (`article`, `proceedings`, `presentation`, `event`), and `award` documents.
 - **Professional template**: includes `internship` records (in experience), `project`, certifications (`certificate`, `course`), and `award` documents (in additional information).
