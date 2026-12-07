@@ -22,3 +22,7 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Bundled runtime tools downloaded in CI
+src-tauri/resources/tools/*
+!src-tauri/resources/tools/.gitkeep

@@ -1,0 +1,26 @@
+\babel@toc {brazilian}{}\relax 
+\contentsline {section}{\numberline {1}Visão geral}{2}{section.1}%
+\contentsline {subsection}{\numberline {1.1}O que o aplicativo oferece}{2}{subsection.1.1}%
+\contentsline {section}{\numberline {2}Guia de uso}{3}{section.2}%
+\contentsline {subsection}{\numberline {2.1}Primeiro acesso, idioma e perfil}{3}{subsection.2.1}%
+\contentsline {subsection}{\numberline {2.2}Cadastro e edição de documentos}{3}{subsection.2.2}%
+\contentsline {subsection}{\numberline {2.3}Busca no catálogo e Chat}{4}{subsection.2.3}%
+\contentsline {subsection}{\numberline {2.4}Relatórios em PDF}{4}{subsection.2.4}%
+\contentsline {subsection}{\numberline {2.5}Currículos em LaTeX}{4}{subsection.2.5}%
+\contentsline {section}{\numberline {3}Por dentro do aplicativo}{5}{section.3}%
+\contentsline {subsection}{\numberline {3.1}Tela Documentos}{5}{subsection.3.1}%
+\contentsline {subsection}{\numberline {3.2}Tela Chat}{6}{subsection.3.2}%
+\contentsline {subsection}{\numberline {3.3}Tela Perfil}{7}{subsection.3.3}%
+\contentsline {section}{\numberline {4}Como os arquivos são lidos}{8}{section.4}%
+\contentsline {section}{\numberline {5}Busca e IA local}{9}{section.5}%
+\contentsline {subsection}{\numberline {5.1}Com o Ollama ativo}{9}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Com o Ollama desligado}{9}{subsection.5.2}%
+\contentsline {section}{\numberline {6}Banco de dados e estrutura}{10}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Tabelas do SQLite}{10}{subsection.6.1}%
+\contentsline {subsection}{\numberline {6.2}Organização do código}{11}{subsection.6.2}%
+\contentsline {subsection}{\numberline {6.3}Catálogo de localidades e variáveis de ambiente}{13}{subsection.6.3}%
+\contentsline {section}{\numberline {7}Instalação e comandos}{14}{section.7}%
+\contentsline {subsection}{\numberline {7.1}Ferramentas de PDF e OCR (Debian / Ubuntu)}{14}{subsection.7.1}%
+\contentsline {subsection}{\numberline {7.2}Modelos opcionais com o Ollama ativo}{14}{subsection.7.2}%
+\contentsline {subsection}{\numberline {7.3}Pacotes LaTeX opcionais para currículos (Debian / Ubuntu)}{14}{subsection.7.3}%
+\contentsline {subsection}{\numberline {7.4}Desenvolvimento, build e testes}{14}{subsection.7.4}%

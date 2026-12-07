@@ -1,0 +1,108 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish-tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: ubuntu-22.04
+            args: '--bundles appimage,deb'
+          - platform: windows-latest
+            args: '--bundles nsis,msi'
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: './src-tauri -> target'
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Install Linux dependencies and bundle Poppler and Tesseract
+        if: matrix.platform == 'ubuntu-22.04'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf poppler-utils tesseract-ocr
+          mkdir -p src-tauri/resources/tools/bin src-tauri/resources/tools/lib src-tauri/resources/tools/tessdata
+          cp /usr/bin/pdftotext /usr/bin/pdftoppm /usr/bin/tesseract src-tauri/resources/tools/bin/
+          chmod +x src-tauri/resources/tools/bin/*
+          for bin in src-tauri/resources/tools/bin/pdftotext src-tauri/resources/tools/bin/pdftoppm src-tauri/resources/tools/bin/tesseract; do
+            ldd "$bin" | awk '/=> \// { print $1, $3 }' | while read -r soname lib; do
+              case "$soname" in
+                libc.so.*|libm.so.*|libdl.so.*|librt.so.*|libpthread.so.*|libresolv.so.*|libnss_*.so.*|ld-linux*.so.*)
+                  continue
+                  ;;
+              esac
+              cp -L "$lib" "src-tauri/resources/tools/lib/$soname"
+            done
+          done
+          for lang in por eng spa; do
+            curl -fsSL "https://github.com/tesseract-ocr/tessdata_fast/raw/main/${lang}.traineddata" \
+              -o "src-tauri/resources/tools/tessdata/${lang}.traineddata"
+          done
+
+      - name: Bundle Poppler and Tesseract on Windows
+        if: matrix.platform == 'windows-latest'
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $binDir = "src-tauri/resources/tools/bin"
+          $tessdataDir = "src-tauri/resources/tools/tessdata"
+          New-Item -ItemType Directory -Force -Path $binDir, $tessdataDir | Out-Null
+
+          $headers = @{ "User-Agent" = "certdex-ci"; "Authorization" = "Bearer $env:GITHUB_TOKEN" }
+          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/oschwartz10612/poppler-windows/releases/latest" -Headers $headers
+          $popplerAsset = $release.assets | Where-Object { $_.name -like "*.zip" } | Select-Object -First 1
+          $popplerZip = Join-Path $env:RUNNER_TEMP "poppler.zip"
+          $popplerExtract = Join-Path $env:RUNNER_TEMP "poppler"
+          Invoke-WebRequest -Uri $popplerAsset.browser_download_url -OutFile $popplerZip
+          Expand-Archive -Path $popplerZip -DestinationPath $popplerExtract -Force
+          $popplerBin = Get-ChildItem -Path $popplerExtract -Recurse -Filter "pdftotext.exe" | Select-Object -First 1 -ExpandProperty DirectoryName
+          Copy-Item -Path (Join-Path $popplerBin "pdftotext.exe") -Destination $binDir -Force
+          Copy-Item -Path (Join-Path $popplerBin "pdftoppm.exe") -Destination $binDir -Force
+          Copy-Item -Path (Join-Path $popplerBin "*.dll") -Destination $binDir -Force
+
+          choco install tesseract --no-progress -y
+          $tesseractDir = "C:\Program Files\Tesseract-OCR"
+          Copy-Item -Path (Join-Path $tesseractDir "tesseract.exe") -Destination $binDir -Force
+          Copy-Item -Path (Join-Path $tesseractDir "*.dll") -Destination $binDir -Force
+
+          foreach ($lang in @("por", "eng", "spa")) {
+            Invoke-WebRequest -Uri "https://github.com/tesseract-ocr/tessdata_fast/raw/main/$lang.traineddata" -OutFile (Join-Path $tessdataDir "$lang.traineddata")
+          }
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tagName: v__VERSION__
+          releaseName: 'Certdex v__VERSION__'
+          releaseBody: 'See the assets to download and install this version.'
+          releaseDraft: true
+          prerelease: false
+          args: ${{ matrix.args }}

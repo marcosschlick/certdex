@@ -6,6 +6,14 @@ export const en = {
   "app.noProfilePhoto": "No profile photo",
   "app.mainNavigation": "Main navigation",
 
+  "ollamaRuntime.downloadingOllama": "Downloading Ollama…",
+  "ollamaRuntime.downloadingOllamaProgress": "Downloading Ollama… {percent}%",
+  "ollamaRuntime.extractingOllama": "Extracting Ollama…",
+  "ollamaRuntime.startingOllama": "Starting Ollama…",
+  "ollamaRuntime.pullingModel": "Downloading AI model ({model})…",
+  "ollamaRuntime.pullingModelProgress": "Downloading AI model ({model})… {percent}%",
+  "ollamaRuntime.setupError": "Could not prepare the local AI runtime.",
+
   "nav.documents": "Documents",
   "nav.resume": "Resume",
   "nav.chat": "Chat",
@@ -432,6 +440,10 @@ export const en = {
   "error.ollama.invalid_translation": "Invalid Ollama translation response.",
   "error.ollama.model_list_failed": "Could not check installed Ollama models.",
   "error.ollama.invalid_model_list_response": "Invalid Ollama model list response.",
+  "error.ollama_runtime.download_failed": "Could not download Ollama. Check your internet connection and try again.",
+  "error.ollama_runtime.extract_failed": "Could not extract the Ollama package.",
+  "error.ollama_runtime.start_failed": "Could not start the local Ollama server.",
+  "error.ollama_runtime.pull_failed": "Could not download the AI model. Check your internet connection and try again.",
   "error.search.empty_query": "Enter a search query.",
 
   "warning.pdf_text_extraction_failed": "PDF text extraction failed.",

@@ -8,6 +8,14 @@ export const ptBR: Dictionary = {
   "app.noProfilePhoto": "Sem foto de perfil",
   "app.mainNavigation": "Navegação principal",
 
+  "ollamaRuntime.downloadingOllama": "Baixando Ollama…",
+  "ollamaRuntime.downloadingOllamaProgress": "Baixando Ollama… {percent}%",
+  "ollamaRuntime.extractingOllama": "Extraindo Ollama…",
+  "ollamaRuntime.startingOllama": "Iniciando Ollama…",
+  "ollamaRuntime.pullingModel": "Baixando modelo de IA ({model})…",
+  "ollamaRuntime.pullingModelProgress": "Baixando modelo de IA ({model})… {percent}%",
+  "ollamaRuntime.setupError": "Não foi possível preparar o ambiente local de IA.",
+
   "nav.documents": "Documentos",
   "nav.resume": "Currículo",
   "nav.chat": "Chat",
@@ -434,6 +442,10 @@ export const ptBR: Dictionary = {
   "error.ollama.invalid_translation": "Resposta de tradução do Ollama inválida.",
   "error.ollama.model_list_failed": "Não foi possível verificar os modelos instalados no Ollama.",
   "error.ollama.invalid_model_list_response": "Resposta da lista de modelos do Ollama inválida.",
+  "error.ollama_runtime.download_failed": "Não foi possível baixar o Ollama. Verifique sua conexão com a internet e tente novamente.",
+  "error.ollama_runtime.extract_failed": "Não foi possível extrair o pacote do Ollama.",
+  "error.ollama_runtime.start_failed": "Não foi possível iniciar o servidor local do Ollama.",
+  "error.ollama_runtime.pull_failed": "Não foi possível baixar o modelo de IA. Verifique sua conexão com a internet e tente novamente.",
   "error.search.empty_query": "Digite uma consulta de busca.",
 
   "warning.pdf_text_extraction_failed": "Falha na extração de texto do PDF.",

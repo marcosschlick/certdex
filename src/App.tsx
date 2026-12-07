@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import OllamaStatusBar from "./components/OllamaStatusBar";
 import SetupLanguageBar from "./components/SetupLanguageBar";
 import SidebarSettings from "./components/SidebarSettings";
 import VaultSetup, { type VaultSelectionResult } from "./components/VaultSetup";
@@ -117,6 +118,7 @@ function App() {
       <main className="content">
         <div className="setup-shell">
           {(setup === "vault" || setup === "profile") && <SetupLanguageBar />}
+          <OllamaStatusBar />
           {setup === "vault" ? (
             <VaultSetup
               defaultPath={vaultPath ?? defaultVaultPath}
@@ -183,6 +185,7 @@ function App() {
         </div>
       </aside>
       <main className="content">
+        <OllamaStatusBar />
         <div key={`${page}-${vaultRevision}`} className="page-stage">
           {page === "documents" ? (
             <Documents />

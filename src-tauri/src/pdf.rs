@@ -2,12 +2,13 @@ use crate::document_analysis::{DocumentAnalysis, LlmDocumentAnalysis, combine_an
 use crate::regex_extraction::extract_with_regex;
 use image::{DynamicImage, ImageDecoder, ImageFormat, ImageReader, metadata::Orientation};
 use std::{
+    ffi::OsString,
     fs,
     io::Cursor,
     path::{Path, PathBuf},
     process::Command,
     sync::{
-        Mutex,
+        Mutex, OnceLock,
         atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering},
     },
 };
@@ -15,6 +16,122 @@ use std::{
 const MIN_TEXT_CHARS: usize = 80;
 const OCR_DPI: &str = "200";
 const MAX_OCR_WORKERS: usize = 4;
+static RESOURCE_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ToolPaths {
+    pdftotext: PathBuf,
+    pdftoppm: PathBuf,
+    tesseract: PathBuf,
+    tessdata_dir: Option<PathBuf>,
+    lib_dir: Option<PathBuf>,
+}
+
+pub(crate) fn set_resource_dir(path: PathBuf) {
+    let _ = RESOURCE_DIR.set(path);
+}
+
+fn executable_name(name: &str) -> String {
+    if cfg!(windows) {
+        format!("{name}.exe")
+    } else {
+        name.to_string()
+    }
+}
+
+fn resolve_executable(bin_dir: &Path, name: &str) -> PathBuf {
+    let candidate = bin_dir.join(executable_name(name));
+    if candidate.is_file() {
+        candidate
+    } else {
+        PathBuf::from(name)
+    }
+}
+
+fn has_traineddata(dir: &Path) -> bool {
+    fs::read_dir(dir)
+        .ok()
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|entry| {
+            let path = entry.path();
+            path.is_file()
+                && path
+                    .extension()
+                    .and_then(|ext| ext.to_str())
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("traineddata"))
+        })
+}
+
+fn resolve_tool_paths(resource_dir: Option<&Path>) -> ToolPaths {
+    let Some(tools_dir) = resource_dir.map(|dir| dir.join("tools")) else {
+        return ToolPaths {
+            pdftotext: PathBuf::from("pdftotext"),
+            pdftoppm: PathBuf::from("pdftoppm"),
+            tesseract: PathBuf::from("tesseract"),
+            tessdata_dir: None,
+            lib_dir: None,
+        };
+    };
+    let bin_dir = tools_dir.join("bin");
+    let tessdata = tools_dir.join("tessdata");
+    let lib = tools_dir.join("lib");
+    ToolPaths {
+        pdftotext: resolve_executable(&bin_dir, "pdftotext"),
+        pdftoppm: resolve_executable(&bin_dir, "pdftoppm"),
+        tesseract: resolve_executable(&bin_dir, "tesseract"),
+        tessdata_dir: (tessdata.is_dir() && has_traineddata(&tessdata)).then_some(tessdata),
+        lib_dir: lib.is_dir().then_some(lib),
+    }
+}
+
+fn current_tool_paths() -> ToolPaths {
+    resolve_tool_paths(RESOURCE_DIR.get().map(PathBuf::as_path))
+}
+
+fn prepend_env_path(key: &str, dirs: &[&Path]) -> Option<OsString> {
+    let mut paths: Vec<PathBuf> = dirs
+        .iter()
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .map(|dir| dir.to_path_buf())
+        .collect();
+    if paths.is_empty() {
+        return None;
+    }
+    if let Some(existing) = std::env::var_os(key) {
+        paths.extend(std::env::split_paths(&existing));
+    }
+    std::env::join_paths(paths).ok()
+}
+
+fn configure_tool_command(program: &Path, lib_dir: Option<&Path>) -> Command {
+    let mut command = Command::new(program);
+    #[cfg(unix)]
+    if let Some(lib_dir) = lib_dir
+        && let Some(value) = prepend_env_path("LD_LIBRARY_PATH", &[lib_dir])
+    {
+        command.env("LD_LIBRARY_PATH", value);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+        let mut dirs = Vec::new();
+        if let Some(parent) = program.parent().filter(|parent| !parent.as_os_str().is_empty()) {
+            dirs.push(parent);
+        }
+        if let Some(lib_dir) = lib_dir {
+            dirs.push(lib_dir);
+        }
+        if let Some(value) = prepend_env_path("PATH", &dirs) {
+            command.env("PATH", value);
+        }
+    }
+    #[cfg(not(any(unix, windows)))]
+    let _ = lib_dir;
+    command
+}
 
 #[derive(serde::Serialize)]
 pub struct ExtractedText {
@@ -45,9 +162,10 @@ fn build_extracted_text(
 }
 
 pub fn extract_text_with_quality(path: &Path) -> Result<ExtractedText, String> {
-    let (text, warning) = extract_pdf_text(path, Path::new("pdftotext"))
+    let tools = current_tool_paths();
+    let (text, warning) = extract_pdf_text(path, &tools.pdftotext, tools.lib_dir.as_deref())
         .unwrap_or_else(|error| (String::new(), Some(error)));
-    extract_with_ocr(text, warning, || extract_ocr(path))
+    extract_with_ocr(text, warning, || extract_ocr(path, &tools))
 }
 
 fn extract_with_ocr(
@@ -89,7 +207,7 @@ fn extract_with_ocr(
     ))
 }
 
-fn extract_ocr(path: &Path) -> Result<String, String> {
+fn extract_ocr(path: &Path, tools: &ToolPaths) -> Result<String, String> {
     let path = path
         .canonicalize()
         .map_err(|_| "document.pdf_read_failed".to_string())?;
@@ -97,8 +215,10 @@ fn extract_ocr(path: &Path) -> Result<String, String> {
     let result = run_ocr(
         &path,
         &directory,
-        Path::new("pdftoppm"),
-        Path::new("tesseract"),
+        &tools.pdftoppm,
+        &tools.tesseract,
+        tools.tessdata_dir.as_deref(),
+        tools.lib_dir.as_deref(),
     );
     match fs::remove_dir_all(&directory) {
         Ok(()) => result,
@@ -203,12 +323,14 @@ fn read_image_file(
     existing_path: Option<&Path>,
     data: &[u8],
     tesseract: &Path,
+    tessdata_dir: Option<&Path>,
+    lib_dir: Option<&Path>,
 ) -> Result<ExtractedText, String> {
     let (format, orientation, mut image) = inspect_supported_image(data)?;
     let ocr_result = if orientation == Orientation::NoTransforms {
         drop(image);
         if let Some(path) = existing_path {
-            run_tesseract_ocr(path, tesseract, false)
+            run_tesseract_ocr(path, tesseract, tessdata_dir, lib_dir, false)
         } else {
             let extension = match format {
                 ImageFormat::Png => "png",
@@ -219,7 +341,7 @@ fn read_image_file(
             let path = directory.join(format!("input.{extension}"));
             let result = fs::write(&path, data)
                 .map_err(|_| "document.ocr_prepare_failed".to_string())
-                .and_then(|()| run_tesseract_ocr(&path, tesseract, false));
+                .and_then(|()| run_tesseract_ocr(&path, tesseract, tessdata_dir, lib_dir, false));
             if fs::remove_dir_all(&directory).is_err() {
                 return Err(result
                     .err()
@@ -235,7 +357,7 @@ fn read_image_file(
             .save_with_format(&path, ImageFormat::Png)
             .map_err(|_| "document.ocr_prepare_failed".to_string());
         drop(image);
-        let result = saved.and_then(|()| run_tesseract_ocr(&path, tesseract, false));
+        let result = saved.and_then(|()| run_tesseract_ocr(&path, tesseract, tessdata_dir, lib_dir, false));
         if fs::remove_dir_all(&directory).is_err() {
             return Err(result
                 .err()
@@ -251,14 +373,21 @@ fn read_image_file(
 
 #[cfg(test)]
 fn read_image(data: &[u8], tesseract: &Path) -> Result<ExtractedText, String> {
-    read_image_file(None, data, tesseract)
+    read_image_file(None, data, tesseract, None, None)
 }
 
 pub(crate) fn read_document_file(path: &Path, data: &[u8]) -> Result<ExtractedText, String> {
     if data.starts_with(b"%PDF-") {
         extract_text_with_quality(path)
     } else {
-        read_image_file(Some(path), data, Path::new("tesseract"))
+        let tools = current_tool_paths();
+        read_image_file(
+            Some(path),
+            data,
+            &tools.tesseract,
+            tools.tessdata_dir.as_deref(),
+            tools.lib_dir.as_deref(),
+        )
     }
 }
 
@@ -267,8 +396,10 @@ fn run_ocr(
     directory: &Path,
     renderer: &Path,
     tesseract: &Path,
+    tessdata_dir: Option<&Path>,
+    lib_dir: Option<&Path>,
 ) -> Result<String, String> {
-    let output = Command::new(renderer)
+    let output = configure_tool_command(renderer, lib_dir)
         .arg("-png")
         .arg("-gray")
         .arg("-r")
@@ -300,7 +431,7 @@ fn run_ocr(
         return Err("document.pdf_render_failed".into());
     }
     if pages.len() == 1 {
-        return run_tesseract_ocr(&pages[0].1, tesseract, false);
+        return run_tesseract_ocr(&pages[0].1, tesseract, tessdata_dir, lib_dir, false);
     }
     let worker_count = pages
         .len()
@@ -322,7 +453,7 @@ fn run_ocr(
                     let Some((_, page)) = pages.get(index) else {
                         break;
                     };
-                    match run_tesseract_ocr(page, tesseract, true) {
+                    match run_tesseract_ocr(page, tesseract, tessdata_dir, lib_dir, true) {
                         Ok(page_text) => {
                             if let Ok(mut guard) = outputs.lock() {
                                 guard[index] = Some(page_text);
@@ -357,9 +488,11 @@ fn run_ocr(
 fn run_tesseract_ocr(
     image: &Path,
     tesseract: &Path,
+    tessdata_dir: Option<&Path>,
+    lib_dir: Option<&Path>,
     single_thread: bool,
 ) -> Result<String, String> {
-    let mut command = Command::new(tesseract);
+    let mut command = configure_tool_command(tesseract, lib_dir);
     command
         .arg(image)
         .arg("stdout")
@@ -367,6 +500,9 @@ fn run_tesseract_ocr(
         .arg("por+eng+spa")
         .arg("--psm")
         .arg("1");
+    if let Some(tessdata_dir) = tessdata_dir {
+        command.env("TESSDATA_PREFIX", tessdata_dir);
+    }
     if single_thread {
         command.env("OMP_THREAD_LIMIT", "1");
     }
@@ -388,18 +524,23 @@ fn has_sufficient_text(text: &str) -> bool {
 }
 
 pub fn extract_text(path: &Path) -> Result<String, String> {
-    let (text, warning) = extract_pdf_text(path, Path::new("pdftotext"))?;
+    let tools = current_tool_paths();
+    let (text, warning) = extract_pdf_text(path, &tools.pdftotext, tools.lib_dir.as_deref())?;
     match warning {
         Some(error) => Err(error),
         None => Ok(text),
     }
 }
 
-fn extract_pdf_text(path: &Path, program: &Path) -> Result<(String, Option<String>), String> {
+fn extract_pdf_text(
+    path: &Path,
+    program: &Path,
+    lib_dir: Option<&Path>,
+) -> Result<(String, Option<String>), String> {
     let path = path
         .canonicalize()
         .map_err(|_| "document.pdf_read_failed".to_string())?;
-    let output = Command::new(program)
+    let output = configure_tool_command(program, lib_dir)
         .arg("-enc")
         .arg("UTF-8")
         .arg(&path)
@@ -496,7 +637,7 @@ mod tests {
         fs::set_permissions(&program, fs::Permissions::from_mode(0o700)).unwrap();
         let input = root.join("input.pdf");
         fs::write(&input, b"%PDF-test").unwrap();
-        let (text, warning) = extract_pdf_text(&input, &program).unwrap();
+        let (text, warning) = extract_pdf_text(&input, &program, None).unwrap();
         assert_eq!(text, "Valid partial text");
         assert_eq!(warning.as_deref(), Some("pdf_text_extraction_failed"));
         let result = extract_with_ocr(text, warning, || Err("document.ocr_failed".into())).unwrap();
@@ -635,13 +776,15 @@ mod tests {
         for program in [&renderer, &tesseract] {
             fs::set_permissions(program, fs::Permissions::from_mode(0o700)).unwrap();
         }
-        let text = run_ocr(Path::new("input.pdf"), &root, &renderer, &tesseract).unwrap();
+        let text = run_ocr(Path::new("input.pdf"), &root, &renderer, &tesseract, None, None).unwrap();
         assert_eq!(text, "page-1.png\npage-2.png\npage-10.png");
         let error = run_ocr(
             Path::new("input.pdf"),
             &root,
             Path::new("/bin/false"),
             &tesseract,
+            None,
+            None,
         )
         .unwrap_err();
         assert_eq!(error, "document.pdf_render_failed");
@@ -650,6 +793,8 @@ mod tests {
             &root,
             &renderer,
             Path::new("/bin/false"),
+            None,
+            None,
         )
         .unwrap_err();
         assert_eq!(error, "document.ocr_failed");
@@ -767,14 +912,14 @@ mod tests {
         DynamicImage::new_rgb8(4, 2)
             .write_to(&mut Cursor::new(&mut normal_jpeg), ImageFormat::Jpeg)
             .unwrap();
-        let extracted = read_image_file(None, &normal_jpeg, &tesseract).unwrap();
+        let extracted = read_image_file(None, &normal_jpeg, &tesseract, None, None).unwrap();
         assert!(extracted.used_ocr);
         assert_eq!(fs::read_to_string(&captured_ext).unwrap(), "jpg");
         assert_eq!(fs::read(&captured_bytes).unwrap(), normal_jpeg);
 
         let existing_jpg = root.join("staged.jpg");
         fs::write(&existing_jpg, &normal_jpeg).unwrap();
-        read_image_file(Some(&existing_jpg), &normal_jpeg, &tesseract).unwrap();
+        read_image_file(Some(&existing_jpg), &normal_jpeg, &tesseract, None, None).unwrap();
         assert_eq!(
             fs::read_to_string(&captured_path).unwrap(),
             existing_jpg.to_string_lossy()
@@ -783,7 +928,7 @@ mod tests {
         let oriented_jpeg = jpeg_with_exif_orientation(4, 2, 6);
         let oriented_path = root.join("oriented.jpg");
         fs::write(&oriented_path, &oriented_jpeg).unwrap();
-        read_image_file(Some(&oriented_path), &oriented_jpeg, &tesseract).unwrap();
+        read_image_file(Some(&oriented_path), &oriented_jpeg, &tesseract, None, None).unwrap();
         assert_eq!(fs::read_to_string(&captured_ext).unwrap(), "png");
         assert_ne!(
             fs::read_to_string(&captured_path).unwrap(),
@@ -809,5 +954,79 @@ mod tests {
 
         let empty = extract_with_ocr("   ".into(), None, || Ok(String::new())).unwrap();
         assert!(empty.regex_analysis.is_none());
+    }
+
+    #[test]
+    fn resolves_bundled_tools_when_present_and_falls_back_to_system_path() {
+        let fallback = resolve_tool_paths(None);
+        assert_eq!(fallback.pdftotext, PathBuf::from("pdftotext"));
+        assert_eq!(fallback.pdftoppm, PathBuf::from("pdftoppm"));
+        assert_eq!(fallback.tesseract, PathBuf::from("tesseract"));
+        assert_eq!(fallback.tessdata_dir, None);
+        assert_eq!(fallback.lib_dir, None);
+
+        let root = create_temp_directory().unwrap();
+        let bin_dir = root.join("tools").join("bin");
+        let lib_dir = root.join("tools").join("lib");
+        let tessdata_dir = root.join("tools").join("tessdata");
+        fs::create_dir_all(&bin_dir).unwrap();
+        fs::create_dir_all(&lib_dir).unwrap();
+        fs::create_dir_all(&tessdata_dir).unwrap();
+
+        let partial = resolve_tool_paths(Some(&root));
+        assert_eq!(partial.pdftotext, PathBuf::from("pdftotext"));
+        assert_eq!(partial.tessdata_dir, None);
+        assert_eq!(partial.lib_dir, Some(lib_dir.clone()));
+
+        let pdftotext = bin_dir.join(executable_name("pdftotext"));
+        let pdftoppm = bin_dir.join(executable_name("pdftoppm"));
+        let tesseract = bin_dir.join(executable_name("tesseract"));
+        fs::write(&pdftotext, b"bin").unwrap();
+        fs::write(&pdftoppm, b"bin").unwrap();
+        fs::write(&tesseract, b"bin").unwrap();
+        fs::write(tessdata_dir.join("por.traineddata"), b"data").unwrap();
+
+        let bundled = resolve_tool_paths(Some(&root));
+        assert_eq!(bundled.pdftotext, pdftotext);
+        assert_eq!(bundled.pdftoppm, pdftoppm);
+        assert_eq!(bundled.tesseract, tesseract);
+        assert_eq!(bundled.tessdata_dir, Some(tessdata_dir));
+        assert_eq!(bundled.lib_dir, Some(lib_dir));
+
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn passes_tessdata_prefix_and_library_path_to_bundled_tesseract() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = create_temp_directory().unwrap();
+        let tesseract = root.join("tesseract");
+        let tessdata_dir = root.join("tessdata");
+        let lib_dir = root.join("lib");
+        fs::create_dir_all(&tessdata_dir).unwrap();
+        fs::create_dir_all(&lib_dir).unwrap();
+        let image = root.join("page.png");
+        fs::write(&image, b"png").unwrap();
+        fs::write(
+            &tesseract,
+            "#!/bin/sh\nprintf '%s|%s' \"$TESSDATA_PREFIX\" \"$LD_LIBRARY_PATH\"\n",
+        )
+        .unwrap();
+        fs::set_permissions(&tesseract, fs::Permissions::from_mode(0o700)).unwrap();
+
+        let output =
+            run_tesseract_ocr(&image, &tesseract, Some(&tessdata_dir), Some(&lib_dir), false)
+                .unwrap();
+        let (prefix, ld_path) = output.split_once('|').unwrap();
+        assert_eq!(prefix, tessdata_dir.to_string_lossy());
+        assert!(
+            ld_path
+                .split(':')
+                .next()
+                .is_some_and(|first| first == lib_dir.to_string_lossy())
+        );
+
+        fs::remove_dir_all(root).unwrap();
     }
 }

@@ -89,7 +89,7 @@ pub(crate) fn local_endpoint(path: &str) -> String {
     endpoint(path, std::env::var("CERTDEX_OLLAMA_PORT").ok().as_deref())
 }
 
-fn local_model() -> String {
+pub(crate) fn local_model() -> String {
     resolve_setting(
         std::env::var("CERTDEX_OLLAMA_MODEL").ok().as_deref(),
         DEFAULT_MODEL,

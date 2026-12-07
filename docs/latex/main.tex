@@ -1,0 +1,403 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazilian]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[a4paper,top=28mm,bottom=28mm,left=26mm,right=26mm,headheight=22pt]{geometry}
+\usepackage[parfill]{parskip}
+\usepackage{setspace}
+\setstretch{1.25}
+
+\usepackage{xcolor}
+\definecolor{textmain}{HTML}{222428}
+\definecolor{textmuted}{HTML}{5C6370}
+\definecolor{accent}{HTML}{2F5D8A}
+\definecolor{rulegray}{HTML}{E1E4E8}
+\definecolor{codebg}{HTML}{F6F8FA}
+
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{enumitem}
+\setlist[itemize]{leftmargin=1.4em,itemsep=3pt,topsep=4pt}
+\setlist[enumerate]{leftmargin=1.5em,itemsep=4pt,topsep=4pt}
+
+\usepackage{titlesec}
+\titleformat{\section}
+  {\Large\bfseries\color{textmain}}
+  {\color{accent}\thesection.}{0.6em}{}
+  [\vspace{3pt}{\color{rulegray}\hrule height 0.6pt}]
+\titlespacing*{\section}{0pt}{18pt}{10pt}
+
+\titleformat{\subsection}
+  {\large\bfseries\color{textmain}}
+  {\color{accent}\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{14pt}{6pt}
+
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{textmuted}Certdex}
+\fancyhead[R]{\small\color{textmuted}Documentação}
+\fancyfoot[C]{\small\color{textmuted}\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\small\color{textmain},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{rulegray},
+  framesep=6pt,
+  xleftmargin=6pt,
+  xrightmargin=6pt,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false
+}
+
+\usepackage[
+  colorlinks=true,
+  linkcolor=accent,
+  urlcolor=accent,
+  pdftitle={Documentação do Certdex},
+  pdfauthor={Certdex}
+]{hyperref}
+
+\begin{document}
+
+% ----------------------------------------------------------------------
+% Capa
+% ----------------------------------------------------------------------
+\begin{titlepage}
+  \thispagestyle{empty}
+  \vspace*{3.5cm}
+
+  {\small\color{accent}\textbf{GUIA OFFLINE}}\par
+  \vspace{0.5cm}
+  {\Huge\bfseries\color{textmain} Certdex\par}
+  \vspace{0.4cm}
+  {\Large\color{textmuted} Seus certificados organizados e pesquisáveis offline\par}
+
+  \vspace{1.2cm}
+  {\color{rulegray}\hrule height 0.8pt}
+  \vspace{1.2cm}
+
+  {\color{textmain}
+  O Certdex lê certificados em PDF, PNG e JPG, extrai o texto com Poppler e Tesseract OCR, preenche os dados localmente com expressões regulares e Ollama (\texttt{qwen3.5:2b}) e salva tudo em um banco SQLite dentro da sua pasta.
+  \par}
+
+  \vfill
+
+  {\small\color{textmuted}
+  Tauri 2, React 19, TypeScript, SQLite FTS5, Ollama local e LaTeX.\par
+  \vspace{0.3cm}
+  Projeto da disciplina de Tópicos Avançados no IFSul (Análise e Desenvolvimento de Sistemas).
+  \par}
+\end{titlepage}
+
+% ----------------------------------------------------------------------
+% Sumário
+% ----------------------------------------------------------------------
+\tableofcontents
+\newpage
+
+% ----------------------------------------------------------------------
+% 1. Visão geral
+% ----------------------------------------------------------------------
+\section{Visão geral}
+
+O Certdex funciona como um catálogo pessoal de certificados e documentos acadêmicos ou profissionais, rodando direto no seu computador sem depender da internet.
+
+Tudo fica guardado em uma pasta escolhida por você. Ao enviar um arquivo, o aplicativo verifica se ele já existe pelo hash SHA-256, renomeia a cópia de forma limpa e registra as informações no banco \texttt{.certdex/app.db}. Se você mover ou copiar essa pasta para outro lugar, o catálogo continua funcionando normalmente.
+
+\subsection{O que o aplicativo oferece}
+
+\begin{itemize}
+  \item \textbf{11 tipos de documento:} certificado, curso, artigo, anais, apresentação, evento, prêmio, projeto, estágio, monitoria e outro.
+  \item \textbf{3 idiomas:} Português do Brasil, Inglês e Espanhol do Uruguai na interface, no chat, nos relatórios em PDF e nas abas do currículo.
+  \item \textbf{Leitura automática:} extração de texto em PDFs e imagens, com preenchimento de datas, carga horária, cidade, país, códigos e links sem sair da máquina.
+  \item \textbf{Exportação pronta:} relatórios filtrados em PDF e currículos em PDF compilados com LaTeX.
+\end{itemize}
+
+\newpage
+
+% ----------------------------------------------------------------------
+% 2. Guia de uso
+% ----------------------------------------------------------------------
+\section{Guia de uso}
+
+\subsection{Primeiro acesso, idioma e perfil}
+
+Na primeira abertura, o Certdex pede duas coisas: o idioma da interface (\texttt{en}, \texttt{pt-BR} ou \texttt{es-UY}) e a pasta onde os arquivos ficarão guardados. Se você apontar para uma pasta que já tem um banco \texttt{.certdex/app.db}, ele abre os registros existentes. Se for uma pasta nova, cria o cofre sem aninhar pastas extras.
+
+Em seguida, o sistema pede nome, e-mail, telefone e residência (país, estado ou departamento e cidade, selecionados de uma lista offline). Depois de salvar esses dados obrigatórios, as outras telas são liberadas. Na aba \textbf{Perfil}, você também pode enviar ou remover sua foto (PNG, JPEG, GIF ou WebP) e cadastrar links como GitHub, LinkedIn, ORCID, Google Scholar e site pessoal.
+
+Para trocar o idioma ou mudar a pasta do cofre depois, basta abrir o menu \textbf{Configurações} no rodapé da barra lateral.
+
+\subsection{Cadastro e edição de documentos}
+
+Na tela \textbf{Documentos}, clique em \textbf{Novo documento} e escolha um arquivo PDF, PNG ou JPG. O formulário começa enxuto, pedindo apenas o arquivo, o tipo e o título.
+
+Enquanto isso, o Certdex lê o texto do documento e tenta preencher outros campos sozinho. Quando encontra algo (como data, carga horária ou instituição), o campo aparece na tela com um selo discreto de \textit{Detectado}, sem apagar o que você já tiver digitado. Se quiser incluir informações extras, clique em \textbf{Adicionar informação} para escolher entre 13 campos opcionais divididos em contexto, datas e local, e validação e vínculos.
+
+Se faltar algum campo obrigatório na hora de salvar, o arquivo já enviado continua guardado em espera no backend para você não precisar selecioná-lo de novo. Ao confirmar, o arquivo vai para:
+
+\begin{lstlisting}
+<cofre>/<ano>/<organizacao>/<titulo>_<organizacao>_<ano>.<ext>
+\end{lstlisting}
+
+Na edição de um documento já salvo, o formulário abre mostrando apenas os campos que realmente têm conteúdo preenchido.
+
+\newpage
+
+\subsection{Busca no catálogo e Chat}
+
+Para achar um certificado rapidamente, use a barra de busca na tela \textbf{Documentos}. Ela procura em título, papel, cidade, país, organização, evento, pessoas e tags, e pode ser combinada com os filtros de tipo, ano e tag.
+
+Se preferir perguntar com suas próprias palavras, abra a tela \textbf{Chat}. Perguntas diretas sobre quantidades ou listagens vão direto ao SQLite e respondem na hora, mesmo com o Ollama desligado. Perguntas mais abertas combinam busca textual (FTS5) e busca semântica (\texttt{embeddinggemma}), respondendo aos poucos com o modelo \texttt{qwen3.5:2b} e exibindo cartões com botões para abrir o arquivo ou mostrar a pasta.
+
+\subsection{Relatórios em PDF}
+
+Na própria tela \textbf{Documentos}, o botão \textbf{Gerar relatório em PDF} cria um documento com exatamente os registros visíveis na lista no momento. Se nenhum documento bater com os filtros ativos, o botão fica desabilitado para evitar relatórios vazios.
+
+O arquivo \texttt{certdex-report-YYYY-MM-DD.pdf} traz no topo os seus dados de perfil, os filtros que estavam aplicados, a tabela com título, instituição, data e horas de cada item e a soma total da carga horária.
+
+\subsection{Currículos em LaTeX}
+
+A tela \textbf{Currículo} guarda seus dados estruturados em abas separadas para Português, Inglês e Espanhol: título profissional, resumos, informações adicionais, formação (com 11 níveis de grau, mês/ano e opção de em andamento), experiência, grupos de habilidades e idiomas (nativo ou níveis de compreensão, fala, leitura e escrita).
+
+Se você já preencheu um idioma e quer preencher outro, o botão \textbf{Traduzir de ...} usa o Ollama local para traduzir o conteúdo preservando datas, códigos e URLs. Para gerar o arquivo final, escolha o modelo (\textbf{Acadêmico} ou \textbf{Profissional}) e o idioma desejado. O aplicativo preenche os templates internos, compila com o \texttt{pdflatex}, salva em \texttt{<cofre>/cv/cv-<modelo>-<idioma>.pdf} e abre o PDF pronto.
+
+\newpage
+
+% ----------------------------------------------------------------------
+% 3. Telas do aplicativo
+% ----------------------------------------------------------------------
+\section{Por dentro do aplicativo}
+
+A barra lateral divide o Certdex em quatro áreas principais: \textbf{Documentos}, \textbf{Currículo}, \textbf{Chat} e \textbf{Perfil}, além do menu de \textbf{Configurações} no rodapé.
+
+\subsection{Tela Documentos}
+
+É a área principal do catálogo. A soma da carga horária acompanha os filtros em tempo real, e os filtros continuam ativos mesmo quando você abre o formulário e volta para a lista. Em janelas menores que 680~px, a tabela se adapta para cartões.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{../screenshots/documents.png}
+  \caption{Tela Documentos com barra de busca, filtros, carga horária total e tabela de registros.}
+\end{figure}
+
+\newpage
+
+\subsection{Tela Chat}
+
+Permite fazer perguntas em linguagem natural com até 3 turnos recentes de contexto. O backend identifica contagens e listagens localmente e só chama o modelo quando precisa redigir uma resposta ou resumir resultados. Cada cartão citado traz os botões \textbf{Abrir} e \textbf{Mostrar na pasta}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{../screenshots/chat.png}
+  \caption{Tela Chat mostrando uma pergunta, a resposta em streaming e os cartões de documentos.}
+\end{figure}
+
+\newpage
+
+\subsection{Tela Perfil}
+
+Reúne seus dados de contato, residência offline, foto quadrada e links acadêmicos ou sociais. Uma barra fixa na parte inferior avisa quando há alterações não salvas e valida os campos antes de gravar.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\textwidth]{../screenshots/profile.png}
+  \caption{Tela Perfil com informações de contato, residência e links.}
+\end{figure}
+
+\newpage
+
+% ----------------------------------------------------------------------
+% 4. Como os arquivos são lidos
+% ----------------------------------------------------------------------
+\section{Como os arquivos são lidos}
+
+Quando você seleciona um PDF ou uma imagem, o Certdex executa cinco etapas em sequência para extrair e organizar as informações sem travar a interface.
+
+\begin{enumerate}
+  \item \textbf{Envio binário, SHA-256 e staging:} o React envia os bytes crus do arquivo via IPC binário, evitando conversões pesadas em JSON. O Rust calcula o hash SHA-256 em blocos de 64~bytes, bloqueia arquivos duplicados e guarda uma cópia temporária privada enquanto você preenche o formulário.
+
+  \item \textbf{Texto do PDF ou OCR paralelo:} em PDFs, o sistema tenta primeiro o \texttt{pdftotext}. Se o retorno tiver menos de 80 caracteres úteis ou algum aviso de leitura, o aplicativo converte as páginas em escala de cinza a 200~DPI com \texttt{pdftoppm} e roda até 4 processos paralelos do Tesseract (\texttt{por+eng+spa}). Imagens sem rotação EXIF pulam a recodificação em PNG para economizar tempo.
+
+  \item \textbf{Preenchimento de 8 campos com regex:} expressões regulares em português, inglês e espanhol localizam datas, separam horários de relógio da carga horária, identificam cidade e país no catálogo local e capturam códigos e URLs de validação.
+
+  \item \textbf{Inferência de 5 campos com \texttt{qwen3.5:2b}:} até 6.000 caracteres do texto (4.000 do início e 2.000 do final) seguem para o Ollama em temperatura~0 usando o esquema \texttt{document\_analysis.schema.json} para sugerir tipo, título, papel, organização e evento. O Rust descarta valores nulos e confere no texto original se títulos, instituições e eventos realmente existem lá.
+
+  \item \textbf{Nomes limpos, SQLite WAL e vetores:} ao salvar, o arquivo recebe um nome em \texttt{snake\_case} ASCII sem acentos nem palavras vazias, dando preferência a siglas entre parênteses e usando sufixos (\texttt{-1}) se houver colisão. Tudo grava em uma transação SQLite em modo WAL com índice FTS5, enquanto o \texttt{embeddinggemma} indexa lotes de até 16 documentos em segundo plano.
+\end{enumerate}
+
+\newpage
+
+% ----------------------------------------------------------------------
+% 5. Busca e IA local
+% ----------------------------------------------------------------------
+\section{Busca e IA local}
+
+O Certdex se conecta ao Ollama em \texttt{http://localhost:11434} (porta e modelos podem ser alterados por variáveis de ambiente). O backend em Rust decide sozinho qual caminho seguir para cada pergunta.
+
+\subsection{Com o Ollama ativo}
+
+O modelo \texttt{qwen3.5:2b} usa janelas de contexto enxutas (3.072 tokens na análise de documentos e 4.096 em tradução e chat) com \texttt{keep\_alive} de 10 minutos. O \texttt{embeddinggemma} roda com \texttt{keep\_alive} de 2 minutos e indexa até 16 registros por chamada.
+
+Nas buscas do chat, o SQLite FTS5 BM25 (\texttt{remove\_diacritics 2}) roda primeiro para achar títulos, códigos, cidades, pessoas e tags mesmo sem acentos. Quando o FTS5 volta vazio ou precisa de sinônimos, entra a similaridade de cosseno com os vetores do \texttt{embeddinggemma} (até 6 candidatos).
+
+Depois que o modelo gera a resposta, o arquivo \texttt{chat.rs} confere cada ID citado contra a lista exata de documentos que foi enviada no prompt, evitando citações inventadas.
+
+\subsection{Com o Ollama desligado}
+
+Quase todo o aplicativo continua funcionando normalmente sem o Ollama: envio de arquivos, leitura de PDF, OCR a 200~DPI, preenchimento dos 8 campos por regex, edição, exclusão, filtros, contagens e listagens SQLite, relatórios em PDF, edição de currículo e compilação LaTeX.
+
+No Chat, totais, listagens e buscas por palavras-chave no FTS5 continuam disponíveis. Se uma pergunta precisar de texto gerado pela IA, o chat mostra um aviso discreto de indisponibilidade e entrega os cartões encontrados para você abrir os arquivos.
+
+\newpage
+
+% ----------------------------------------------------------------------
+% 6. Banco de dados e estrutura
+% ----------------------------------------------------------------------
+\section{Banco de dados e estrutura}
+
+O banco SQLite fica em \texttt{.certdex/app.db} dentro da pasta do cofre, configurado em modo WAL com \texttt{synchronous = NORMAL}.
+
+\subsection{Tabelas do SQLite}
+
+{\small
+\begin{longtable}{>{\ttfamily\raggedright\arraybackslash}p{3.8cm} >{\raggedright\arraybackslash}p{2.6cm} p{8.0cm}}
+  \toprule
+  \normalfont\textbf{Tabela} & \textbf{Função} & \textbf{Detalhes principais} \\
+  \midrule
+  \endhead
+  profile & Identidade & Linha única (\texttt{id = 1}) com nome, e-mail, telefone, residência, links, resumos, \texttt{headline}, \texttt{photo\_path}, \texttt{documents\_dir} e JSONs estruturados de currículo e traduções. \\
+  documents & Catálogo central & Guarda os 11 tipos permitidos, datas, carga horária, dados de validação e \texttt{extracted\_text}, com índices por hash, organização e evento. \\
+  organizations & Emissores & Evita duplicatas usando \texttt{normalized\_name} em minúsculas sem acentos. \\
+  events & Eventos & Deduplicados por \texttt{normalized\_name} e ligados via \texttt{event\_id}. \\
+  people & Pessoas & Ligadas aos documentos por \texttt{document\_people} com papel específico e exclusão em cascata. \\
+  tags & Marcadores & Relacionadas por \texttt{document\_tags} para filtros e busca textual. \\
+  documents\_fts & Índice textual & Tabela virtual FTS5 (\texttt{unicode61 remove\_diacritics 2}) cobrindo metadados e texto OCR. \\
+  document\_embeddings & Vetores & Guarda o modelo (\texttt{embeddinggemma}) e o vetor de floats em BLOB por \texttt{document\_id}. \\
+  \bottomrule
+\end{longtable}
+}
+
+\newpage
+
+\subsection{Organização do código}
+
+{\small
+\begin{longtable}{>{\ttfamily\raggedright\arraybackslash}p{5.8cm} >{\raggedright\arraybackslash}p{2.4cm} p{6.2cm}}
+  \toprule
+  \normalfont\textbf{Caminho} & \textbf{Camada} & \textbf{Responsabilidade} \\
+  \midrule
+  \endhead
+  src/App.tsx & Shell React & Controle de pasta e perfil inicial, barra lateral e prévia da foto. \\
+  src/components/VaultSetup.tsx & Setup inicial & Seletor de idioma e escolha da pasta Certdex sem aninhamento. \\
+  src/components/SidebarSettings.tsx & Configurações & Popover no rodapé da barra lateral para trocar idioma e pasta. \\
+  src/formValidation.ts & Validação & Regras compartilhadas para campos obrigatórios e formatos. \\
+  src/liquidGlass.css & Estilo & Paleta de cores e superfícies translúcidas do app e da documentação HTML. \\
+  src/pages/Documents.tsx & Documentos & Busca, filtros, formulário progressivo e geração de relatórios PDF. \\
+  src/components/DocumentFieldPicker.tsx & Campos extras & Menu agrupado com os 13 campos opcionais e mesclagem da análise. \\
+  src/pages/Resume.tsx & Currículo & Abas por idioma, tradução via Ollama, editores e gerador de CV. \\
+  src/components/CvGenerator.tsx & Gerador de CV & Seleção de modelo Acadêmico ou Profissional e idioma do PDF. \\
+  src/pages/Chat.tsx & Chat & Histórico de até 3 turnos, streaming e cartões com ações de arquivo. \\
+  src/pages/Profile.tsx & Perfil & Cadastro inicial, foto quadrada, links e busca de residência. \\
+  src/i18n.ts e src/i18n/* & Idiomas & Detecção automática, persistência e dicionários \texttt{en}, \texttt{pt-BR} e \texttt{es-UY}. \\
+  src/report.ts & Relatório PDF & Monta perfil, filtros, tabela e soma de horas via \texttt{jsPDF}. \\
+  src-tauri/src/lib.rs e database.rs & Núcleo Tauri & Registro de comandos, estado do cofre, SQLite WAL e worker em segundo plano. \\
+  src-tauri/src/vault.rs & Cofre & Resolução da pasta, criação do banco e seletor nativo. \\
+  src-tauri/src/profile.rs & Perfil (Rust) & CRUD do perfil, dados estruturados do CV e foto. \\
+  src-tauri/src/document.rs e managed\_file.rs & Arquivos & Staging binário, SHA-256, nomes em \texttt{snake\_case} e gravação segura. \\
+  src-tauri/src/cv.rs e cv/ & Currículo (Rust) & Templates LaTeX, escape de caracteres e compilação com \texttt{pdflatex}. \\
+  src-tauri/src/pdf.rs e regex\_extraction.rs & Extração & \texttt{pdftotext}, \texttt{pdftoppm}, Tesseract paralelo e regex de 8 campos. \\
+  src-tauri/src/ollama.rs e document\_analysis.rs & LLM local & Chamadas ao Ollama, streaming NDJSON, embeddings em lote e validação. \\
+  src-tauri/src/search.rs e chat.rs & Busca e Chat & Worker de indexação, FTS5, busca semântica e roteamento de perguntas. \\
+  \bottomrule
+\end{longtable}
+}
+
+\newpage
+
+\subsection{Catálogo de localidades e variáveis de ambiente}
+
+As listas de países, estados e cidades vêm empacotadas em \texttt{public/locations/countries.json} e \texttt{public/locations/countries/} (com créditos em \texttt{NOTICE.txt} e \texttt{ODbL.txt}). Para atualizar esses dados a partir da fonte combinada, execute:
+
+\begin{lstlisting}
+node scripts/build-location-data.mjs
+\end{lstlisting}
+
+Quando precisar ajustar o comportamento do Ollama sem mexer no código, use as variáveis de ambiente abaixo:
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \begin{tabular}{>{\ttfamily\raggedright\arraybackslash}p{5.8cm} >{\ttfamily\raggedright\arraybackslash}p{2.8cm} p{5.8cm}}
+    \toprule
+    \normalfont\textbf{Variável} & \normalfont\textbf{Padrão} & \textbf{Finalidade} \\
+    \midrule
+    CERTDEX\_OLLAMA\_MODEL & qwen3.5:2b & Modelo usado na extração, chat e tradução do currículo. \\
+    CERTDEX\_OLLAMA\_EMBED\_MODEL & embeddinggemma & Modelo usado nos vetores de busca semântica. \\
+    CERTDEX\_OLLAMA\_KEEP\_ALIVE & 10m & Tempo de retenção do modelo na memória (embeddings usam \texttt{2m}). \\
+    CERTDEX\_OLLAMA\_PORT & 11434 & Porta local (\texttt{127.0.0.1:<porta>}) caso rode outra instância. \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\newpage
+
+% ----------------------------------------------------------------------
+% 7. Instalação e comandos
+% ----------------------------------------------------------------------
+\section{Instalação e comandos}
+
+No Debian ou Ubuntu, o pacote \texttt{.deb} gerado pelo Tauri já configura o aplicativo junto ao sistema:
+
+\begin{lstlisting}
+sudo apt install ./Certdex_0.1.0_amd64.deb
+\end{lstlisting}
+
+Se estiver rodando a partir do código-fonte ou quiser garantir as dependências externas manualmente, os comandos principais estão listados abaixo.
+
+\subsection{Ferramentas de PDF e OCR (Debian / Ubuntu)}
+
+\begin{lstlisting}
+sudo apt install poppler-utils tesseract-ocr tesseract-ocr-por tesseract-ocr-eng tesseract-ocr-spa
+\end{lstlisting}
+
+\subsection{Modelos opcionais com o Ollama ativo}
+
+\begin{lstlisting}
+ollama pull qwen3.5:2b && ollama pull embeddinggemma
+\end{lstlisting}
+
+\subsection{Pacotes LaTeX opcionais para currículos (Debian / Ubuntu)}
+
+\begin{lstlisting}
+sudo apt install texlive-latex-base texlive-latex-extra texlive-lang-portuguese texlive-lang-spanish
+\end{lstlisting}
+
+\subsection{Desenvolvimento, build e testes}
+
+Requer Node.js 22.12+ e Rust instalados:
+
+\begin{lstlisting}
+npm ci && npm run tauri dev
+\end{lstlisting}
+
+Para compilar o frontend e rodar as suítes de teste do JavaScript e do Rust:
+
+\begin{lstlisting}
+npm run build && node --test tests/*.test.mjs && cargo test --manifest-path src-tauri/Cargo.toml
+\end{lstlisting}
+
+\end{document}

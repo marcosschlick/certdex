@@ -110,6 +110,7 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
   const FilePicker = function FilePicker() {};
   const ProfileCvSections = function ProfileCvSections() {};
   const ProfileLocation = function ProfileLocation() {};
+  const OllamaStatusBar = function OllamaStatusBar() {};
   const SetupLanguageBar = function SetupLanguageBar() {};
   const SidebarSettings = function SidebarSettings() {};
   const VaultSetup = function VaultSetup() {};
@@ -155,6 +156,7 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
       if (id === "../components/FilePicker") return { __esModule: true, default: FilePicker };
       if (id === "../components/ProfileCvSections") return { __esModule: true, default: ProfileCvSections };
       if (id === "../components/ProfileLocation") return { __esModule: true, default: ProfileLocation };
+      if (id === "./components/OllamaStatusBar") return { __esModule: true, default: OllamaStatusBar };
       if (id === "./components/SetupLanguageBar") return { __esModule: true, default: SetupLanguageBar };
       if (id === "./components/SidebarSettings") return { __esModule: true, default: SidebarSettings };
       if (id === "./components/VaultSetup") return { __esModule: true, default: VaultSetup };
@@ -174,7 +176,12 @@ export function createComponent(name, invoke, runEffects = false, props = {}, op
       if (id.endsWith(".css")) return {};
       throw new Error(`Unexpected import: ${id}`);
     },
-    window: { __TAURI__: { core: { invoke, Channel } } },
+    window: {
+      __TAURI__: {
+        core: { invoke, Channel },
+        event: options.listen ? { listen: options.listen } : undefined,
+      },
+    },
     document: options.document,
     Uint8Array,
     Intl,

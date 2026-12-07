@@ -13,6 +13,12 @@ declare global {
         ): Promise<T>;
         Channel: new <T>() => TauriChannel<T>;
       };
+      event?: {
+        listen<T>(
+          event: string,
+          handler: (event: { payload: T }) => void,
+        ): Promise<() => void>;
+      };
     };
   }
 }
